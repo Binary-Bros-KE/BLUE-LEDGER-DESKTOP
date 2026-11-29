@@ -258,6 +258,8 @@ import {
   bulkSetPublishedOnline,
   updateDeliveryMethod as updateOnlineStoreDeliveryMethod,
   updateStoreConfig as updateOnlineStoreConfig,
+  getPesapalSettings as getOnlineStorePesapalSettings,
+  savePesapalSettings as saveOnlineStorePesapalSettings,
   updateTheme as updateOnlineStoreTheme,
   uploadProductImage as uploadOnlineStoreProductImage,
   uploadThemeImage as uploadOnlineStoreThemeImage
@@ -435,6 +437,7 @@ import {
   ONLINE_ORDER_STATUSES,
   type DeliveryMethodInput,
   type OnlineOrderStatus,
+  type PesapalSettingsInput,
   type ProductOnlinePatch,
   type StoreConfigPatch
 } from "@shared/types/online-store";
@@ -615,6 +618,10 @@ export function registerIpcHandlers(): void {
     updateOnlineStoreConfig(patch as StoreConfigPatch)
   );
   ipcMain.handle(ipcChannels.onlineStoreNewsletterList, () => listNewsletterSubscribers());
+  ipcMain.handle(ipcChannels.onlineStorePesapalGet, () => getOnlineStorePesapalSettings());
+  ipcMain.handle(ipcChannels.onlineStorePesapalSave, (_event, input: unknown) =>
+    saveOnlineStorePesapalSettings(input as PesapalSettingsInput)
+  );
   ipcMain.handle(ipcChannels.onlineStoreThemeUpdate, (_event, patch: unknown) =>
     updateOnlineStoreTheme(patch as Record<string, unknown>)
   );

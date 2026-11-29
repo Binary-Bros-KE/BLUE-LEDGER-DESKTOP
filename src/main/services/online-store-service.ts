@@ -18,7 +18,7 @@ import { getCurrentTenant } from "@main/services/tenant-service";
 import { getCloudIdentity } from "@main/services/sync-engine";
 import type { OnlineImageRef, Product } from "@shared/types/product";
 import type { SalePayment } from "@shared/types/sale";
-import type {
+import type { PesapalSettingsInput, PesapalSettingsView,
   ConvertOnlineOrderInput,
   ConvertOnlineOrderResult,
   EditOnlineOrderItemsInput,
@@ -105,6 +105,16 @@ export function getOverview(): Promise<StoreOwnerView> {
 
 export function updateStoreConfig(patch: StoreConfigPatch): Promise<StoreOwnerView> {
   return postShopAdmin<StoreOwnerView>("/shop-admin/store/update", patch);
+}
+
+/** The store's own Pesapal account (website card / Airtel Money). Cloud-only, never stored locally. */
+export function getPesapalSettings(): Promise<PesapalSettingsView> {
+  return postShopAdmin<PesapalSettingsView>("/shop-admin/pesapal/settings/get", {});
+}
+
+/** Saved only once Pesapal accepts the credentials (SERVER logs in and registers the IPN first). */
+export function savePesapalSettings(input: PesapalSettingsInput): Promise<PesapalSettingsView> {
+  return postShopAdmin<PesapalSettingsView>("/shop-admin/pesapal/settings/save", { settings: input });
 }
 
 /** Local write only — the sync engine propagates published_online / online_* to the cloud. */

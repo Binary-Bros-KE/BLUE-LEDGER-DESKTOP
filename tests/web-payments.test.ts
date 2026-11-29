@@ -11,7 +11,7 @@ test("website markup: a cheap item never rounds down to free (same as SERVER lib
 });
 
 test("website payment options: pay later on unless switched off, M-Pesa only when switched on", () => {
-  assert.deepEqual(readWebPaymentOptions({}), { mpesaOnline: false, payOnDelivery: true });
-  assert.deepEqual(readWebPaymentOptions(null), { mpesaOnline: false, payOnDelivery: true });
-  assert.deepEqual(readWebPaymentOptions({ mpesaOnline: true, payOnDelivery: false }), { mpesaOnline: true, payOnDelivery: false });
+  assert.deepEqual(readWebPaymentOptions({}), { mpesaOnline: false, payOnDelivery: true, pesapal: false });
+  assert.deepEqual(readWebPaymentOptions(null), { mpesaOnline: false, payOnDelivery: true, pesapal: false });
+  assert.deepEqual(readWebPaymentOptions({ mpesaOnline: true, payOnDelivery: false }), { mpesaOnline: true, payOnDelivery: false, pesapal: false });
 });

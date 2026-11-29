@@ -60,12 +60,28 @@ export function webMarkUp(cents: number, pricing: WebPricing): number {
 }
 
 /** How shoppers pay on the website (SERVER lib/web-payments.ts — keep in sync). */
-export type WebPaymentOptions = { mpesaOnline: boolean; payOnDelivery: boolean };
+export type WebPaymentOptions = { mpesaOnline: boolean; payOnDelivery: boolean; pesapal: boolean };
 
 export function readWebPaymentOptions(json: Record<string, unknown> | null | undefined): WebPaymentOptions {
   const o = json ?? {};
-  return { mpesaOnline: o.mpesaOnline === true, payOnDelivery: o.payOnDelivery !== false };
+  return { mpesaOnline: o.mpesaOnline === true, payOnDelivery: o.payOnDelivery !== false, pesapal: o.pesapal === true };
 }
+
+/** The store's own Pesapal account for website card / Airtel Money payments (SERVER
+ * services/online-pesapal-service.ts). The secret is write-only — only whether one is saved comes back. */
+export type PesapalSettingsView = {
+  configured: boolean;
+  environment: "sandbox" | "production";
+  consumerKey: string;
+  hasSecret: boolean;
+};
+
+/** `consumerSecret` blank = keep the saved one. */
+export type PesapalSettingsInput = {
+  environment: "sandbox" | "production";
+  consumerKey: string;
+  consumerSecret?: string;
+};
 
 /** Patch for POST /shop-admin/store/update — only the keys present are written. */
 export type StoreConfigPatch = {

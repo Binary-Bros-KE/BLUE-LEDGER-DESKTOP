@@ -34,7 +34,7 @@ import type {
 import type { MarkPointPreview, Product, ProductListItem, ProductStatus, ProductStockSummary, VariantGroupView } from "./product";
 import type {
   DeliveryMethodInput,
-  NewsletterSubscriber,
+  NewsletterSubscriber, PesapalSettingsInput, PesapalSettingsView,
   ProductOnlinePatch,
   StoreConfigPatch,
   StoreOwnerView,
@@ -420,6 +420,14 @@ export type IpcInvokeMap = {
   "online-store:newsletter-list": {
     args: [];
     result: NewsletterSubscriber[];
+  };
+  "online-store:pesapal-get": {
+    args: [];
+    result: PesapalSettingsView;
+  };
+  "online-store:pesapal-save": {
+    args: [input: PesapalSettingsInput];
+    result: PesapalSettingsView;
   };
   "online-store:theme-upload": {
     args: [slot: string];
@@ -1816,6 +1824,8 @@ export type BlueLedgerApi = {
     ) => Promise<IpcInvokeMap["online-store:theme-update"]["result"]>;
     themeUpload: (slot: string) => Promise<IpcInvokeMap["online-store:theme-upload"]["result"]>;
     newsletterList: () => Promise<IpcInvokeMap["online-store:newsletter-list"]["result"]>;
+    pesapalGet: () => Promise<IpcInvokeMap["online-store:pesapal-get"]["result"]>;
+    pesapalSave: (input: PesapalSettingsInput) => Promise<IpcInvokeMap["online-store:pesapal-save"]["result"]>;
     bulkPublish: (
       productIds: string[],
       published: boolean
