@@ -10,17 +10,22 @@ import type { OnlineOrder } from "@shared/types/online-store";
 // for "someone ordered on the website" while staying well inside /shop-admin's rate limit.
 const POLL_INTERVAL_MS = 60 * 1000;
 
+/** Paid in full already (the customer paid online at checkout). */
+function paidTag(o: OnlineOrder): string {
+  return o.totalCents > 0 && o.paidCents >= o.totalCents ? " · PAID" : "";
+}
+
 function describe(newOnes: OnlineOrder[]): { title: string; body: string } {
   if (newOnes.length === 1) {
     const [o] = newOnes;
     return {
       title: "New online order",
-      body: `${o!.orderNumber} from ${o!.customerName} — ${o!.items.length} item${o!.items.length === 1 ? "" : "s"}`
+      body: `${o!.orderNumber} from ${o!.customerName} — ${o!.items.length} item${o!.items.length === 1 ? "" : "s"}${paidTag(o!)}`
     };
   }
   return {
     title: `${newOnes.length} new online orders`,
-    body: newOnes.map((o) => `${o.orderNumber} (${o.customerName})`).join(", ")
+    body: newOnes.map((o) => `${o.orderNumber} (${o.customerName}${paidTag(o)})`).join(", ")
   };
 }
 

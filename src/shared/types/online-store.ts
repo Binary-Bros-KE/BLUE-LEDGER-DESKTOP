@@ -53,7 +53,18 @@ export const NO_WEB_MARKUP: WebPricing = { markupPercent: 0, roundTo: 1 };
 export function webMarkUp(cents: number, pricing: WebPricing): number {
   if (!pricing.markupPercent) return cents;
   const step = pricing.roundTo * 100;
-  return Math.round((cents * (1 + pricing.markupPercent / 100)) / step) * step;
+  const marked = cents * (1 + pricing.markupPercent / 100);
+  const rounded = Math.round(marked / step) * step;
+  // A cheap item never rounds down to free: below one step it rounds up to the whole unit.
+  return rounded === 0 && cents > 0 ? Math.ceil(marked / 100) * 100 : rounded;
+}
+
+/** How shoppers pay on the website (SERVER lib/web-payments.ts — keep in sync). */
+export type WebPaymentOptions = { mpesaOnline: boolean; payOnDelivery: boolean };
+
+export function readWebPaymentOptions(json: Record<string, unknown> | null | undefined): WebPaymentOptions {
+  const o = json ?? {};
+  return { mpesaOnline: o.mpesaOnline === true, payOnDelivery: o.payOnDelivery !== false };
 }
 
 /** Patch for POST /shop-admin/store/update — only the keys present are written. */

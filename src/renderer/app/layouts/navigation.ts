@@ -286,8 +286,8 @@ export const navGroups: NavGroup[] = [
       },
       {
         key: "website-delivery",
-        label: "Delivery Options",
-        description: "Delivery choices & fees at checkout",
+        label: "Delivery & Payments",
+        description: "Delivery fees & how customers pay",
         icon: Truck,
         permissionModule: "online_store"
       },

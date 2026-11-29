@@ -242,7 +242,7 @@ function DeliveryDetailsModal({
           />
         ) : (
           <p className="text-xs font-semibold text-muted">
-            No delivery options are set up — the fee will be to be arranged (0). Add options under Delivery Options.
+            No delivery options are set up — the fee will be to be arranged (0). Add options under Delivery &amp; Payments.
           </p>
         )}
         <div className="flex justify-end gap-2 border-t border-line pt-4">

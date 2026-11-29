@@ -703,7 +703,8 @@ function historyText(entry: OnlineOrderHistoryEntry, money: (cents: number) => s
       return `${label}${entry.rider ? ` — rider ${entry.rider}` : ""}`;
     }
     case "payment":
-      return `Payment ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}`;
+      // Online payments (paid by the customer on the website) carry their M-Pesa receipt.
+      return `Payment ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}${entry.receipt ? ` · ${entry.receipt}` : ""}`;
     case "payment_removed":
       return `Payment removed ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}`;
     case "fulfilment":

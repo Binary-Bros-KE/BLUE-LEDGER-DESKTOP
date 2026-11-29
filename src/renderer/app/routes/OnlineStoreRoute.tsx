@@ -34,6 +34,7 @@ import { DeliveryPanel } from "./online-store/DeliveryPanel";
 import { ThemePanel } from "./online-store/ThemePanel";
 import { AdiaHomePanel } from "./online-store/AdiaHomePanel";
 import { NewsletterPanel } from "./online-store/NewsletterPanel";
+import { PaymentsCard } from "./online-store/PaymentsCard";
 import { PricingCard } from "./online-store/PricingCard";
 
 type PublishFilter = "all" | "published" | "unpublished";
@@ -346,7 +347,10 @@ export function OnlineStoreRoute({ section = "products" }: { section?: WebsiteSe
             onSaved={loadOverview}
           />
         ) : (
-          <DeliveryPanel />
+          <div className="flex flex-col gap-4">
+            <PaymentsCard store={overview.store} canEdit={canEdit} onSaved={setOverview} />
+            <DeliveryPanel />
+          </div>
         )
       ) : (
       /* Product list --------------------------------------------------------------- */
