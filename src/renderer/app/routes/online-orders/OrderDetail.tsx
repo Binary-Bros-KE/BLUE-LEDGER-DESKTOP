@@ -42,6 +42,7 @@ import { HoldStorefrontModal } from "./HoldStorefrontModal";
 import { OrderDocumentsModal, type OrderDocument } from "./OrderDocumentsModal";
 import type { OrderMessageRequest } from "./OrderMessageModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
+import { RefundModal } from "./RefundModal";
 import { ShipOrderModal } from "./ShipOrderModal";
 import {
   ADVANCE_LABEL,
@@ -102,6 +103,8 @@ export function OrderDetail({
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  /** refund a recorded payment, or (no payment) money owed outside the payments */
+  const [refund, setRefund] = useState<{ payment?: OnlineOrderPayment; maxCents: number } | null>(null);
   const [shipOpen, setShipOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
   const [documentOpen, setDocumentOpen] = useState<OrderDocument | null>(null);
@@ -255,6 +258,10 @@ export function OrderDetail({
   const pay = paymentState(order);
   const completed = order.status === "COMPLETED" || !!order.linkedSaleId;
   const paidPercent = order.totalCents > 0 ? Math.min(100, Math.round((order.paidCents / order.totalCents) * 100)) : 0;
+  // Owed back to the customer: everything paid on a cancelled order (refunded payment by payment) plus
+  // online money that never went on the order (refunded as an amount).
+  const refundDue = order.refundDueCents ?? 0;
+  const owedOutsidePayments = Math.max(0, refundDue - (order.status === "CANCELLED" ? order.paidCents : 0));
 
   return (
     <div className="h-fit overflow-hidden rounded-lg border border-line bg-white shadow-soft">
@@ -385,8 +392,26 @@ export function OrderDetail({
       </div>
 
       {/* payments */}
-      {order.status !== "CANCELLED" || order.payments.length > 0 ? (
+      {order.status !== "CANCELLED" || order.payments.length > 0 || refundDue > 0 ? (
         <div className="border-b border-line p-5">
+          {refundDue > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2.5">
+              <Undo2 className="size-4 flex-none text-danger" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-xs font-bold text-danger">
+                {money(refundDue)} to refund to {order.customerName}
+                <span className="block font-semibold text-muted">
+                  {owedOutsidePayments > 0
+                    ? "Paid online but couldn't go on the order (already paid / completed, or above the balance)."
+                    : "This order is cancelled — refund each payment below once you've sent the money back."}
+                </span>
+              </p>
+              {canEdit && owedOutsidePayments > 0 && (
+                <Button onClick={() => setRefund({ maxCents: owedOutsidePayments })} disabled={busy} className="h-8 px-3 text-xs">
+                  Record refund
+                </Button>
+              )}
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <SectionLabel>Payments</SectionLabel>
             {canEdit && open && order.balanceCents > 0 && (
@@ -426,6 +451,18 @@ export function OrderDetail({
                     </span>
                   </span>
                   <span className="text-sm font-extrabold tabular-nums text-ink">{money(p.amountCents)}</span>
+                  {canEdit && !completed && (
+                    <button
+                      type="button"
+                      onClick={() => setRefund({ payment: p, maxCents: p.amountCents })}
+                      disabled={busy}
+                      title="Refund this payment"
+                      className="grid size-7 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink cursor-pointer"
+                    >
+                      <Undo2 className="size-3.5" aria-hidden="true" />
+                      <span className="sr-only">Refund this payment</span>
+                    </button>
+                  )}
                   {canEdit && open && (
                     <button
                       type="button"
@@ -522,6 +559,20 @@ export function OrderDetail({
           )}
         </div>
       </div>
+
+      {refund && (
+        <RefundModal
+          order={order}
+          {...(refund.payment ? { payment: refund.payment } : {})}
+          maxCents={refund.maxCents}
+          money={money}
+          onClose={() => setRefund(null)}
+          onDone={(updated) => {
+            setRefund(null);
+            onChanged(updated);
+          }}
+        />
+      )}
 
       <RecordPaymentModal
         order={order}
@@ -707,6 +758,10 @@ function historyText(entry: OnlineOrderHistoryEntry, money: (cents: number) => s
       return `Payment ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}${entry.receipt ? ` · ${entry.receipt}` : ""}`;
     case "payment_removed":
       return `Payment removed ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}`;
+    case "refund_due":
+      return `Refund due ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}${entry.receipt ? ` · ${entry.receipt}` : ""}`;
+    case "refund":
+      return `Refunded ${money(entry.amountCents ?? 0)} · ${entry.method ?? ""}${entry.receipt ? ` · ${entry.receipt}` : ""}`;
     case "fulfilment":
       return entry.status === "pickup" ? "Switched to pick up from shop" : `Switched to delivery${entry.method ? ` — ${entry.method}` : ""}`;
     case "items":

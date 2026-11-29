@@ -34,6 +34,7 @@ import { DeliveryPanel } from "./online-store/DeliveryPanel";
 import { ThemePanel } from "./online-store/ThemePanel";
 import { AdiaHomePanel } from "./online-store/AdiaHomePanel";
 import { NewsletterPanel } from "./online-store/NewsletterPanel";
+import { OnlinePaymentsPanel } from "./online-store/OnlinePaymentsPanel";
 import { PaymentsCard } from "./online-store/PaymentsCard";
 import { PricingCard } from "./online-store/PricingCard";
 
@@ -57,7 +58,7 @@ function effectivePriceCents(product: ProductListItem | Product, pricing: WebPri
   return product.onlinePriceCents ?? webMarkUp(product.sellingPriceCents, pricing);
 }
 
-type WebsiteSection = "products" | "home" | "look" | "delivery" | "subscribers";
+type WebsiteSection = "products" | "home" | "look" | "delivery" | "subscribers" | "payments";
 
 /** Website Manager screens (one per sidebar entry) — store status on every one, then the section. */
 export function OnlineStoreRoute({ section = "products" }: { section?: WebsiteSection }): React.JSX.Element {
@@ -326,7 +327,7 @@ export function OnlineStoreRoute({ section = "products" }: { section?: WebsiteSe
         <PricingCard pricing={pricing} currency={currency} canEdit={canEdit} onSaved={setOverview} />
       ) : null}
 
-      {tab === "look" || tab === "delivery" || tab === "home" || tab === "subscribers" ? (
+      {tab === "look" || tab === "delivery" || tab === "home" || tab === "subscribers" || tab === "payments" ? (
         !overview?.store ? (
           <p className="rounded-lg border border-line bg-white p-5 text-sm font-semibold text-muted shadow-soft">
             Your online store isn&apos;t set up yet — once Blue Ledger provisions it you can configure it here.
@@ -339,6 +340,8 @@ export function OnlineStoreRoute({ section = "products" }: { section?: WebsiteSe
           />
         ) : tab === "subscribers" ? (
           <NewsletterPanel />
+        ) : tab === "payments" ? (
+          <OnlinePaymentsPanel />
         ) : tab === "look" ? (
           <ThemePanel
             themeJson={overview.store.themeJson}

@@ -164,6 +164,8 @@ export function App(): React.JSX.Element {
         <OnlineStoreRoute section="delivery" />
       ) : activeNavKey === "website-subscribers" ? (
         <OnlineStoreRoute section="subscribers" />
+      ) : activeNavKey === "website-payments" ? (
+        <OnlineStoreRoute section="payments" />
       ) : activeNavKey === "online-orders" ? (
         <OnlineOrdersRoute />
       ) : activeNavKey === "categories" ? (

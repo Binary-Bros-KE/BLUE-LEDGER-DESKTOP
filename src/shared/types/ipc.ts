@@ -34,7 +34,7 @@ import type {
 import type { MarkPointPreview, Product, ProductListItem, ProductStatus, ProductStockSummary, VariantGroupView } from "./product";
 import type {
   DeliveryMethodInput,
-  NewsletterSubscriber, PesapalSettingsInput, PesapalSettingsView,
+  NewsletterSubscriber, OnlinePaymentsReport, PesapalSettingsInput, PesapalSettingsView, RefundOnlineOrderInput,
   ProductOnlinePatch,
   StoreConfigPatch,
   StoreOwnerView,
@@ -476,6 +476,14 @@ export type IpcInvokeMap = {
   "online-orders:remove-payment": {
     args: [orderId: string, paymentId: string];
     result: OnlineOrder;
+  };
+  "online-orders:refund": {
+    args: [input: RefundOnlineOrderInput];
+    result: OnlineOrder;
+  };
+  "online-store:payments-report": {
+    args: [from: string, to: string];
+    result: OnlinePaymentsReport;
   };
   "online-orders:set-fulfilment": {
     args: [input: OnlineOrderFulfilmentInput];
@@ -1859,6 +1867,8 @@ export type BlueLedgerApi = {
       orderId: string,
       paymentId: string
     ) => Promise<IpcInvokeMap["online-orders:remove-payment"]["result"]>;
+    refund: (input: RefundOnlineOrderInput) => Promise<IpcInvokeMap["online-orders:refund"]["result"]>;
+    paymentsReport: (from: string, to: string) => Promise<IpcInvokeMap["online-store:payments-report"]["result"]>;
     setFulfilment: (
       input: OnlineOrderFulfilmentInput
     ) => Promise<IpcInvokeMap["online-orders:set-fulfilment"]["result"]>;

@@ -250,6 +250,8 @@ import {
   onlineOrderSummary,
   recordOnlineOrderPayment,
   removeOnlineOrderPayment,
+  refundOnlineOrder,
+  getOnlinePaymentsReport,
   setOnlineOrderFulfilment,
   editOnlineOrderItems,
   setOnlineOrderStatus,
@@ -689,6 +691,21 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.onlineOrdersRemovePayment, (_event, orderId: unknown, paymentId: unknown) => {
     if (typeof orderId !== "string" || typeof paymentId !== "string") throw new Error("Payment not found");
     return removeOnlineOrderPayment(orderId, paymentId);
+  });
+  ipcMain.handle(ipcChannels.onlineOrdersRefund, (_event, input: unknown) => {
+    const i = (input ?? {}) as Record<string, unknown>;
+    if (typeof i.orderId !== "string" || typeof i.method !== "string") throw new Error("Choose how the money went back");
+    return refundOnlineOrder({
+      orderId: i.orderId,
+      ...(typeof i.paymentId === "string" ? { paymentId: i.paymentId } : {}),
+      ...(typeof i.amountCents === "number" ? { amountCents: i.amountCents } : {}),
+      method: i.method,
+      reference: optionalString(i.reference)
+    });
+  });
+  ipcMain.handle(ipcChannels.onlineStorePaymentsReport, (_event, from: unknown, to: unknown) => {
+    if (typeof from !== "string" || typeof to !== "string") throw new Error("Choose a date range");
+    return getOnlinePaymentsReport(from, to);
   });
   ipcMain.handle(ipcChannels.onlineOrdersSetFulfilment, (_event, input: unknown) => {
     const i = (input ?? {}) as Record<string, unknown>;

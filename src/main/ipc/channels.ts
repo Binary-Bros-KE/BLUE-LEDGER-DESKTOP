@@ -95,6 +95,8 @@ export const ipcChannels = {
   onlineOrdersConvertToSale: "online-orders:convert-to-sale",
   onlineOrdersAddPayment: "online-orders:add-payment",
   onlineOrdersRemovePayment: "online-orders:remove-payment",
+  onlineOrdersRefund: "online-orders:refund",
+  onlineStorePaymentsReport: "online-store:payments-report",
   onlineOrdersSetFulfilment: "online-orders:set-fulfilment",
   onlineOrdersEditItems: "online-orders:edit-items",
   mainStoreProductList: "main-store:product-list",

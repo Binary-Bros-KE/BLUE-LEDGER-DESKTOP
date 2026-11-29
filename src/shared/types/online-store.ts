@@ -441,9 +441,44 @@ export type OnlineOrderPayment = {
   notes: string | null;
 };
 
+/** Recording money given back to a website customer (SERVER /shop-admin/orders/refund). With
+ * paymentId the recorded payment is refunded; without, `amountCents` of money owed outside the
+ * order's payments. */
+export type RefundOnlineOrderInput = {
+  orderId: string;
+  paymentId?: string;
+  amountCents?: number;
+  /** how it went back: "M-Pesa", "Cash", … */
+  method: string;
+  reference?: string | null;
+};
+
+/** SERVER services/online-payments-report-service.ts */
+export type OnlinePaymentRow = {
+  at: string;
+  channel: "mpesa" | "pesapal";
+  orderId: string;
+  orderNumber: string | null;
+  customerName: string | null;
+  amountCents: number;
+  status: string;
+  reference: string | null;
+  detail: string | null;
+  credited: boolean;
+};
+
+export type OnlinePaymentsReport = {
+  rows: OnlinePaymentRow[];
+  totals: { receivedCents: number; creditedCents: number; pendingCount: number; failedCount: number; successCount: number };
+  refundsDue: { orderId: string; orderNumber: string; customerName: string; status: string; refundDueCents: number }[];
+};
+
 export type OnlineOrderHistoryEntry = {
   at: string;
-  kind: "status" | "payment" | "payment_removed" | "fulfilment" | "items";
+  /** refund_due: money the customer paid online that the shop owes back; refund: money given back
+   * (fromPayment: a recorded payment was refunded and taken off the order) */
+  kind: "status" | "payment" | "payment_removed" | "fulfilment" | "items" | "refund_due" | "refund";
+  fromPayment?: boolean;
   /** the new status (kind "status") or "pickup"/"delivery" (kind "fulfilment") */
   status?: string;
   amountCents?: number;
@@ -487,6 +522,8 @@ export type OnlineOrder = {
   payments: OnlineOrderPayment[];
   paidCents: number;
   balanceCents: number;
+  /** what the shop still owes the customer back (absent on an older server = 0) */
+  refundDueCents?: number;
   history: OnlineOrderHistoryEntry[];
   /** rider it was shipped with (delivery orders) */
   riderId: string | null;

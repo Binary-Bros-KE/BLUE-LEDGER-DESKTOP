@@ -18,7 +18,7 @@ import { getCurrentTenant } from "@main/services/tenant-service";
 import { getCloudIdentity } from "@main/services/sync-engine";
 import type { OnlineImageRef, Product } from "@shared/types/product";
 import type { SalePayment } from "@shared/types/sale";
-import type { PesapalSettingsInput, PesapalSettingsView,
+import type { OnlinePaymentsReport, RefundOnlineOrderInput, PesapalSettingsInput, PesapalSettingsView,
   ConvertOnlineOrderInput,
   ConvertOnlineOrderResult,
   EditOnlineOrderItemsInput,
@@ -538,6 +538,24 @@ export async function removeOnlineOrderPayment(orderId: string, paymentId: strin
     actorName: actor().name
   });
   return withLocalProductInfo(order);
+}
+
+export async function refundOnlineOrder(input: RefundOnlineOrderInput): Promise<OnlineOrder> {
+  requirePermission("online_store", "edit");
+  const order = await postShopAdmin<OnlineOrder>("/shop-admin/orders/refund", {
+    id: input.orderId,
+    ...(input.paymentId ? { paymentId: input.paymentId } : { amountCents: input.amountCents }),
+    method: input.method.trim(),
+    reference: input.reference?.trim() || null,
+    actorName: actor().name
+  });
+  return withLocalProductInfo(order);
+}
+
+/** Every online payment attempt in [from, to) + orders owing refunds (ISO instants). */
+export function getOnlinePaymentsReport(from: string, to: string): Promise<OnlinePaymentsReport> {
+  requirePermission("online_store", "view");
+  return postShopAdmin<OnlinePaymentsReport>("/shop-admin/online-payments/report", { from, to });
 }
 
 export async function setOnlineOrderFulfilment(input: OnlineOrderFulfilmentInput): Promise<OnlineOrder> {

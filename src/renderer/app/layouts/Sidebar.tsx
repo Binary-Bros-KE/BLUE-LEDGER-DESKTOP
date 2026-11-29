@@ -13,7 +13,7 @@ import { useHasDropshipSuppliers } from "@renderer/shared/hooks/use-dropship-sou
 /** Entries that only a store dropshipping from a supplier gets. */
 const DROPSHIP_KEYS = new Set(["reports-dropship-prices"]);
 /** Website Manager entries — all need the tenant's online store to be on. */
-const WEBSITE_KEYS = new Set(["online-orders", "online-store", "website-home", "website-look", "website-delivery", "website-subscribers"]);
+const WEBSITE_KEYS = new Set(["online-orders", "online-store", "website-home", "website-look", "website-delivery", "website-subscribers", "website-payments"]);
 /** Entries that only exist on some website templates. */
 const TEMPLATE_ONLY: Record<string, string[]> = { "website-home": ["adia"], "website-subscribers": ["adia"] };
 import { useStockRequestAlertsStore } from "@renderer/shared/stores/stock-request-alerts-store";

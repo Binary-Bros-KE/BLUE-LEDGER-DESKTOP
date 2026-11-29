@@ -264,6 +264,13 @@ export const navGroups: NavGroup[] = [
         permissionModule: "online_store"
       },
       {
+        key: "website-payments",
+        label: "Online Payments",
+        description: "Every website payment, and refunds owed",
+        icon: CreditCard,
+        permissionModule: "online_store"
+      },
+      {
         key: "online-store",
         label: "Website Products",
         description: "Publish products, photos & online prices",
