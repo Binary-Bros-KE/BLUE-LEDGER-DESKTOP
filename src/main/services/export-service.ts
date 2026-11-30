@@ -39,7 +39,7 @@ export async function exportListToPdf(request: ExportListRequest): Promise<void>
     // ERR_INVALID_URL ceiling on a large export, not just the invoice/quotation case it was first
     // found on.
     await loadHtmlIntoWindow(win, html);
-    buffer = await win.webContents.printToPDF({ printBackground: true, landscape: true });
+    buffer = await win.webContents.printToPDF({ printBackground: true, landscape: false });
   } finally {
     win.destroy();
   }
@@ -175,8 +175,8 @@ function buildExportHtml(request: ExportListRequest): string {
 <meta charset="utf-8" />
 <style>
   * { box-sizing: border-box; }
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: Arial, Helvetica, sans-serif; color: ${INK}; margin: 0; padding: 24px; font-size: 12px; }
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: Arial, Helvetica, sans-serif; color: ${INK}; margin: 0; padding: 8px; font-size: 12px; }
   .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid ${BRAND_NAVY}; padding-bottom: 12px; }
   .title { font-size: 22px; font-weight: bold; color: ${BRAND_NAVY}; margin: 0; }
   .subtitle { font-size: 12px; color: ${BRAND_GOLD}; margin: 4px 0 0; }
@@ -186,8 +186,11 @@ function buildExportHtml(request: ExportListRequest): string {
   .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: ${BRAND_GOLD}; font-weight: bold; margin: 0; }
   .stat-value { font-size: 15px; font-weight: bold; color: ${INK}; margin: 4px 0 0; }
   table { width: 100%; border-collapse: collapse; margin-top: 18px; }
-  th { text-align: left; font-size: 10px; text-transform: uppercase; color: ${BRAND_GOLD}; border-bottom: 2px solid ${BRAND_BORDER}; padding: 6px 8px; }
-  td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+  /* Portrait page: compact cells so wide lists still fit; long text wraps instead of overflowing. */
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; font-size: 8px; text-transform: uppercase; color: ${BRAND_GOLD}; border-bottom: 2px solid ${BRAND_BORDER}; padding: 5px 4px; }
+  td { padding: 5px 4px; border-bottom: 1px solid #eee; font-size: 9.5px; overflow-wrap: anywhere; }
   tr:nth-child(even) td { background: #fafaf8; }
   .left { text-align: left; }
   .right { text-align: right; white-space: nowrap; }

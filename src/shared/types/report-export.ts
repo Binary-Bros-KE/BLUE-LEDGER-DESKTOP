@@ -61,6 +61,6 @@ export type ReportExportRequest = {
   subtitle?: string;
   sections: ReportExportSection[];
   fileBaseName: string;
-  /** PDF page orientation — landscape unless a report asks otherwise (Inventory prints portrait). */
+  /** PDF page orientation — portrait unless a report asks for landscape (none do). */
   orientation?: "portrait" | "landscape";
 };

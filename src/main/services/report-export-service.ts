@@ -52,7 +52,7 @@ export async function exportReportToPdf(request: ReportExportRequest): Promise<v
     // ERR_INVALID_URL ceiling on a large report, not just the invoice/quotation case it was first
     // found on.
     await loadHtmlIntoWindow(win, html);
-    buffer = await win.webContents.printToPDF({ printBackground: true, landscape: request.orientation !== "portrait" });
+    buffer = await win.webContents.printToPDF({ printBackground: true, landscape: request.orientation === "landscape" });
   } finally {
     win.destroy();
   }
@@ -210,7 +210,7 @@ function writeSectionSheet(sheet: ExcelJS.Worksheet, section: Extract<ReportExpo
 
 function buildReportHtml(request: ReportExportRequest): string {
   const body = request.sections.map((section) => renderSectionHtml(section)).join("");
-  const portrait = request.orientation === "portrait";
+  const portrait = request.orientation !== "landscape";
   // Portrait is ~2/3 the width: tighter padding and table text so a 10-column table still fits.
   const portraitCss = portrait
     ? `
