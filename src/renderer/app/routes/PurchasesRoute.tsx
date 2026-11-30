@@ -51,6 +51,7 @@ import {
 } from "@shared/types/purchase";
 import type { PurchaseRequisitionListItem } from "@shared/types/purchase-requisition";
 import {
+  SUPPLIER_TYPE_OPTIONS,
   supplierTypeLabel,
   type Supplier,
   type SupplierPickerOption,
@@ -266,9 +267,9 @@ function PurchaseRow({
   );
 }
 
-/** One supplier type per tab: Local Purchases (with requisitions, which have no supplier yet) or
- * International Purchases (navigation.ts). */
-export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.Element {
+/** Every purchase this role may see, local and international together, plus requisitions. Without
+ * International Suppliers the service only returns local purchases (purchase-service.ts). */
+export function PurchasesRoute(): React.JSX.Element {
   const { can, session } = usePermissions();
   const showStorefrontFilter = session?.branch == null;
   // Client request: one Purchases tab for the whole Requisition → Received document. Someone who can
@@ -286,13 +287,10 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
     can("local_credit_purchases", "create") ||
     can("local_credit_purchases", "edit");
   const canExport = can("purchases", "export");
-  const isLocal = scope === "local";
-  const scopeLabel = isLocal ? "Local" : "International";
+  const seesInternational = can("international_suppliers", "view");
 
   const [summary, setSummary] = useState<PurchaseSummary | null>(null);
   const [purchases, setPurchases] = useState<PurchaseListItem[] | null>(null);
-  // The other tab's purchases: an approved requisition whose purchase lives there drops out here too.
-  const [otherScopePurchaseIds, setOtherScopePurchaseIds] = useState<Set<string>>(() => new Set());
   const [suppliers, setSuppliers] = useState<SupplierPickerOption[]>([]);
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -307,6 +305,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
   const [supplierFilter, setSupplierFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<SupplierType | "">("");
   const [shipmentFilter, setShipmentFilter] = useState<ShipmentFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -324,10 +323,6 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
       setPurchases([]);
       return;
     }
-    const keepScope = (list: PurchaseListItem[]): PurchaseListItem[] => {
-      setOtherScopePurchaseIds(new Set(list.filter((purchase) => purchase.supplierType !== scope).map((purchase) => purchase.id)));
-      return list.filter((purchase) => purchase.supplierType === scope);
-    };
     try {
       if (localOnly) {
         const [purchaseList, supplierOptions, productList, locationList] = await Promise.all([
@@ -336,15 +331,16 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
           window.blueLedger.product.list(),
           window.blueLedger.location.list()
         ]);
-        setPurchases(keepScope(purchaseList));
-        setSuppliers(supplierOptions.filter((supplier) => supplier.supplierType === scope));
+        setPurchases(purchaseList);
+        setSuppliers(supplierOptions);
         setProducts(productList);
         setLocations(locationList);
         return;
       }
       const [summaryResult, purchaseList, supplierList, productList, locationList, methodList] =
         await Promise.all([
-          window.blueLedger.purchase.summary(scope),
+          // The cards follow the Supplier Type filter.
+          window.blueLedger.purchase.summary(typeFilter || undefined),
           window.blueLedger.purchase.list(),
           // Purchases can be ticked without the Suppliers tab: names are all this screen needs.
           can("suppliers", "view")
@@ -355,8 +351,8 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
           window.blueLedger.paymentMethod.list()
         ]);
       setSummary(summaryResult);
-      setPurchases(keepScope(purchaseList));
-      setSuppliers(supplierList.filter((supplier) => supplier.supplierType === scope));
+      setPurchases(purchaseList);
+      setSuppliers(supplierList);
       setProducts(productList);
       setLocations(locationList);
       setPaymentMethods(methodList);
@@ -367,7 +363,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
     }
     // can is stable per session; the two flags above are what actually change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewPurchases, localOnly, scope]);
+  }, [canViewPurchases, localOnly, typeFilter]);
 
   useEffect(() => {
     void loadAll();
@@ -406,6 +402,9 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
       // "Cancelled" status filter explicitly still shows it (the branch above, untouched).
       list = list.filter((purchase) => purchase.status !== "cancelled");
     }
+    if (typeFilter) {
+      list = list.filter((purchase) => purchase.supplierType === typeFilter);
+    }
     if (supplierFilter) {
       list = list.filter((purchase) => purchase.supplierId === supplierFilter);
     }
@@ -441,6 +440,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
     return list;
   }, [
     purchases,
+    typeFilter,
     statusFilter,
     supplierFilter,
     locationFilter,
@@ -453,10 +453,9 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
   ]);
 
   const filteredRequisitions = useMemo(() => {
-    // Requisitions have no supplier until approved, so they live on the Local tab.
-    if (!requisitions || !isLocal) return [];
-    // Supplier / payment / shipment only describe purchases — a requisition has none of them yet.
-    if (supplierFilter || paymentStatusFilter !== "all" || shipmentFilter !== "all")
+    if (!requisitions) return [];
+    // Supplier / type / payment / shipment only describe purchases — a requisition has none of them yet.
+    if (supplierFilter || typeFilter || paymentStatusFilter !== "all" || shipmentFilter !== "all")
       return [];
     const shownPurchaseIds = new Set((purchases ?? []).map((purchase) => purchase.id));
     const fromTime = dateFrom ? new Date(dateFrom).getTime() : null;
@@ -469,7 +468,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
       if (
         requisition.status === "approved" &&
         requisition.purchaseId &&
-        (shownPurchaseIds.has(requisition.purchaseId) || otherScopePurchaseIds.has(requisition.purchaseId))
+        shownPurchaseIds.has(requisition.purchaseId)
       ) {
         return false;
       }
@@ -496,8 +495,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
   }, [
     requisitions,
     purchases,
-    otherScopePurchaseIds,
-    isLocal,
+    typeFilter,
     statusFilter,
     supplierFilter,
     locationFilter,
@@ -529,11 +527,12 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
     (requisition) => requisition.status === "pending"
   ).length;
   const isLoading = (canViewPurchases && purchases === null) || requisitions === null;
-  const hasAnything = (purchases?.length ?? 0) > 0 || (isLocal && (requisitions?.length ?? 0) > 0);
+  const hasAnything = (purchases?.length ?? 0) > 0 || (requisitions?.length ?? 0) > 0;
 
   const exportRequest = useMemo<ExportListRequest | null>(() => {
     if (!filteredPurchases) return null;
     const filterParts: string[] = [];
+    if (typeFilter) filterParts.push(`Supplier Type: ${supplierTypeLabel(typeFilter)}`);
     if (statusFilter !== "all") filterParts.push(`Status: ${filterLabel(statusFilter)}`);
     if (paymentStatusFilter !== "all") filterParts.push(`Payment Status: ${paymentStatusFilter}`);
     if (supplierFilter) {
@@ -552,8 +551,8 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
 
     return {
       module: "purchases",
-      title: `${scopeLabel} Purchases`,
-      subtitle: filterParts.length > 0 ? filterParts.join(" · ") : `All ${scopeLabel.toLowerCase()} purchase orders`,
+      title: "Purchases",
+      subtitle: filterParts.length > 0 ? filterParts.join(" · ") : "All purchase orders",
       columns: [
         { key: "poNumber", header: "PO #" },
         { key: "supplier", header: "Supplier" },
@@ -595,6 +594,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
   }, [
     filteredPurchases,
     summary,
+    typeFilter,
     statusFilter,
     paymentStatusFilter,
     supplierFilter,
@@ -611,6 +611,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
     setSearchTerm("");
     setStatusFilter("all");
     setSupplierFilter("");
+    setTypeFilter("");
     setLocationFilter("");
     setPaymentStatusFilter("all");
     setShipmentFilter("all");
@@ -697,15 +698,13 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
       />
 
       {canViewPurchases && summary && (
-        <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4", isLocal ? "lg:grid-cols-7" : "lg:grid-cols-6")}>
-          {isLocal && (
-            <StatTile
-              icon={ClipboardPen}
-              label="Requisitions"
-              value={String(pendingRequisitionCount)}
-              tone="warning"
-            />
-          )}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <StatTile
+            icon={ClipboardPen}
+            label="Requisitions"
+            value={String(pendingRequisitionCount)}
+            tone="warning"
+          />
           <StatTile
             icon={ShoppingBag}
             label="Total Purchases"
@@ -749,18 +748,16 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">
-              {scopeLabel} Purchases
+              Purchases
             </p>
             <h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold">
               <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
-              {canViewPurchases ? `${scopeLabel} Purchases` : "Requisitions"}
+              {canViewPurchases ? "Purchases" : "Requisitions"}
             </h2>
             <p className="mt-1 text-xs font-semibold text-muted">
               {!canViewPurchases
                 ? "Ask for stock to be bought for your storefront. Follow it here until it's received."
-                : isLocal
-                  ? "From requisition to received stock — approve a requisition to turn it into a purchase."
-                  : "Goods you import — from order to shipping to received stock."}
+                : "From requisition to received stock — approve a requisition to turn it into a purchase."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -787,7 +784,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
                 Statement
               </Button>
             )}
-            {requisitionFlow.canCreate && isLocal && (
+            {requisitionFlow.canCreate && (
               <Button
                 type="button"
                 onClick={requisitionFlow.openCreate}
@@ -845,11 +842,11 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
             onChange={(value) => setStatusFilter(value as StatusFilter)}
             options={[
               { value: "all", label: "All Stages" },
-              ...(isLocal ? [{ value: "requisitions", label: "Requisitions (awaiting approval)" }] : []),
+              { value: "requisitions", label: "Requisitions (awaiting approval)" },
               ...PURCHASE_STATUS_OPTIONS.filter(
                 (option) => (canViewPurchases && !localOnly) || option.value !== "draft"
               ),
-              ...(isLocal ? [{ value: "requisitions_closed", label: "Rejected / Cancelled requisitions" }] : [])
+              { value: "requisitions_closed", label: "Rejected / Cancelled requisitions" }
             ]}
           />
           <SelectField
@@ -878,6 +875,14 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
                   { value: "overdue", label: "Overdue Shipments" }
                 ]}
               />
+              {seesInternational && (
+                <SelectField
+                  label="Supplier Type"
+                  value={typeFilter}
+                  onChange={(value) => setTypeFilter(value as SupplierType | "")}
+                  options={[{ value: "", label: "Local & International" }, ...SUPPLIER_TYPE_OPTIONS]}
+                />
+              )}
               <SelectField
                 label="Supplier"
                 value={supplierFilter}
@@ -947,7 +952,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
                   : "Need stock bought for your storefront? Raise a requisition and a manager will approve it."}
               </p>
               <div className="mt-5 flex gap-2">
-                {requisitionFlow.canCreate && isLocal && (
+                {requisitionFlow.canCreate && (
                   <Button
                     type="button"
                     onClick={requisitionFlow.openCreate}
@@ -1073,7 +1078,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
                         purchase={row.purchase}
                         canEdit={canEdit}
                         localOnly={localOnly}
-                        showSupplierType={false}
+                        showSupplierType={seesInternational}
                         onOpen={() => void openView(row.purchase.id)}
                         onEdit={() => void openEditModal(row.purchase.id)}
                       />
@@ -1162,7 +1167,7 @@ export function PurchasesRoute({ scope }: { scope: SupplierType }): React.JSX.El
         locations={locations}
         lockedLocationId={session?.branch?.id ?? null}
         localOnly={localOnly}
-        supplierType={scope}
+        supplierType={typeFilter || "local"}
         canReceiveNow={canReceiveGoods}
         onSupplierCreated={handleSupplierCreated}
         onProductCreated={handleProductCreated}

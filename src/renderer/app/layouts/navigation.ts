@@ -25,7 +25,6 @@ import {
   ReceiptText,
   RefreshCw,
   Settings,
-  Ship,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -51,14 +50,11 @@ export type NavItem = {
   /** A second module whose "view" also opens this item — for a screen that hosts two modules' work
    * (Purchases also carries purchase requisitions, so a requisition-only Cashier still gets it). */
   alsoVisibleWith?: PermissionModuleKey[];
-  /** Also needed on top of the above (the International tabs need International Suppliers). */
-  requires?: PermissionModuleKey;
   badge?: string;
 };
 
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
 export function canViewNavItem(item: NavItem, can: (module: PermissionModuleKey, action: "view") => boolean): boolean {
-  if (item.requires && !can(item.requires, "view")) return false;
   return can(item.permissionModule, "view") || (item.alsoVisibleWith?.some((module) => can(module, "view")) ?? false);
 }
 
@@ -200,40 +196,24 @@ export const navGroups: NavGroup[] = [
         icon: PackageCheck,
         permissionModule: "inventory"
       },
-      // Client request: local and international suppliers/purchases on separate tabs. Same screens
-      // and services, each scoped to one supplier type; a role without International Suppliers only
-      // ever gets the Local pair (the services filter the rest out regardless).
+      // One Suppliers and one Purchases tab (local and international together, client request
+      // 2026-11-30). Permissions decide what's in them: without International Suppliers the services
+      // only return local suppliers and their purchases.
       {
-        key: "local-suppliers",
-        label: "Local Suppliers",
-        description: "Suppliers you buy from locally",
+        key: "suppliers",
+        label: "Suppliers",
+        description: "Vendors & purchase orders",
         icon: Truck,
         permissionModule: "suppliers"
       },
       {
-        key: "suppliers",
-        label: "International Suppliers",
-        description: "Suppliers you import from",
-        icon: Globe,
-        permissionModule: "suppliers",
-        requires: "international_suppliers"
-      },
-      {
         // Requisitions live here too (client request: one document, Requisition → Received).
-        key: "local-supplier-purchases",
-        label: "Local Purchases",
-        description: "Requisitions, local purchase orders & receiving",
+        key: "purchases",
+        label: "Purchases",
+        description: "Requisitions, purchase orders & receiving",
         icon: ShoppingBag,
         permissionModule: "purchases",
         alsoVisibleWith: ["purchase_requisitions", "local_credit_purchases"]
-      },
-      {
-        key: "purchases",
-        label: "International Purchases",
-        description: "Imports — purchase orders, shipping & receiving",
-        icon: Ship,
-        permissionModule: "purchases",
-        requires: "international_suppliers"
       },
       {
         key: "local-purchases",

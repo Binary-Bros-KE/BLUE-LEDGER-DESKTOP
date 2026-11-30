@@ -631,7 +631,7 @@ export function SalesReportRoute(): React.JSX.Element {
                 overview={overview}
                 onNavigateToProducts={() => setActiveNavKey("reports-products")}
                 onNavigateToExpenses={() => setActiveNavKey("expenses")}
-                onNavigateToPurchases={() => setActiveNavKey("local-supplier-purchases")}
+                onNavigateToPurchases={() => setActiveNavKey("purchases")}
                 onNavigateToSalaries={() => setActiveNavKey("salaries")}
               />
             </>

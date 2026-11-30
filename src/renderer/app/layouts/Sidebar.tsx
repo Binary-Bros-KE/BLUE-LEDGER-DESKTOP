@@ -193,7 +193,7 @@ export function Sidebar(): React.JSX.Element {
                       badgeCount={
                         item.key === "stock-requests"
                           ? pendingStockRequestCount
-                          : item.key === "local-supplier-purchases"
+                          : item.key === "purchases"
                             ? pendingRequisitionCount
                           : item.key === "online-orders"
                             ? newOnlineOrderCount

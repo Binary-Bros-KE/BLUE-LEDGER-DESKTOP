@@ -34,6 +34,7 @@ import {
   SUPPLIER_PAYMENT_OPTION_OPTIONS,
   type Supplier,
   SUPPLIER_TYPE_OPTIONS,
+  supplierTypeLabel,
   type SupplierPaymentOption,
   type SupplierType
 } from "@shared/types/supplier";
@@ -123,15 +124,15 @@ function paymentOptionLabel(value: string): string {
   return SUPPLIER_PAYMENT_OPTION_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
 
-/** One supplier type per tab: Local Suppliers or International Suppliers (navigation.ts). */
-export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.Element {
+/** Every supplier this role may see, local and international together. Without International
+ * Suppliers the service only returns local ones, so nothing here needs to filter for permissions. */
+export function SuppliersRoute(): React.JSX.Element {
   const { can } = usePermissions();
   const canCreate = can("suppliers", "create");
   const canEdit = can("suppliers", "edit");
   const canExport = can("suppliers", "export");
   // Without it the service only returns local suppliers, and the form can't make anything else.
   const seesInternational = can("international_suppliers", "view");
-  const scopeLabel = scope === "local" ? "Local" : "International";
 
   const [suppliers, setSuppliers] = useState<Supplier[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -151,6 +152,7 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [paymentOptionFilter, setPaymentOptionFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState<SupplierType | "">("");
 
   const loadSuppliers = useCallback(async () => {
     setLoadError(null);
@@ -159,14 +161,14 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
         window.blueLedger.supplier.list(),
         window.blueLedger.paymentMethod.list()
       ]);
-      setSuppliers(list.filter((supplier) => supplier.supplierType === scope));
+      setSuppliers(list);
       setPaymentMethods(methodList);
     } catch (err) {
       const message = getErrorMessage(err, "Failed to load suppliers");
       setLoadError(message);
       showErrorToast(message);
     }
-  }, [scope]);
+  }, []);
 
   useEffect(() => {
     void loadSuppliers();
@@ -178,18 +180,24 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
     return () => clearTimeout(timer);
   }, [actionError]);
 
+  // The type filter narrows the stat tiles too, so "Total Owed" can be read per type.
+  const typedSuppliers = useMemo(
+    () => (suppliers && typeFilter ? suppliers.filter((supplier) => supplier.supplierType === typeFilter) : suppliers),
+    [suppliers, typeFilter]
+  );
+
   const stats = useMemo(() => {
-    const total = suppliers?.length ?? 0;
-    const active = suppliers?.filter((supplier) => supplier.status === "active").length ?? 0;
+    const total = typedSuppliers?.length ?? 0;
+    const active = typedSuppliers?.filter((supplier) => supplier.status === "active").length ?? 0;
     const inactive = total - active;
     const totalOwedCents =
-      suppliers?.reduce((sum, supplier) => sum + supplier.balanceCents, 0) ?? 0;
+      typedSuppliers?.reduce((sum, supplier) => sum + supplier.balanceCents, 0) ?? 0;
     return { total, active, inactive, totalOwedCents };
-  }, [suppliers]);
+  }, [typedSuppliers]);
 
   const filteredSuppliers = useMemo(() => {
-    if (!suppliers) return null;
-    let list = suppliers;
+    if (!typedSuppliers) return null;
+    let list = typedSuppliers;
 
     if (statusFilter !== "all") {
       list = list.filter((supplier) => supplier.status === statusFilter);
@@ -206,11 +214,12 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
       });
     }
     return list;
-  }, [suppliers, statusFilter, paymentOptionFilter, searchTerm]);
+  }, [typedSuppliers, statusFilter, paymentOptionFilter, searchTerm]);
 
   const exportRequest = useMemo<ExportListRequest | null>(() => {
     if (!filteredSuppliers) return null;
     const filterParts: string[] = [];
+    if (typeFilter) filterParts.push(`Type: ${supplierTypeLabel(typeFilter)}`);
     if (statusFilter !== "all") filterParts.push(`Status: ${statusFilter}`);
     if (paymentOptionFilter)
       filterParts.push(`Payment Option: ${paymentOptionLabel(paymentOptionFilter)}`);
@@ -218,8 +227,8 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
 
     return {
       module: "suppliers",
-      title: `${scopeLabel} Suppliers`,
-      subtitle: filterParts.length > 0 ? filterParts.join(" · ") : `All ${scopeLabel.toLowerCase()} suppliers`,
+      title: "Suppliers",
+      subtitle: filterParts.length > 0 ? filterParts.join(" · ") : "All suppliers",
       columns: [
         { key: "code", header: "Code" },
         { key: "businessName", header: "Business Name" },
@@ -250,9 +259,9 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
           value: formatCents(filteredSuppliers.reduce((sum, s) => sum + s.balanceCents, 0))
         }
       ],
-      fileBaseName: `${scopeLabel}_Suppliers_${new Date().toISOString().slice(0, 10)}`
+      fileBaseName: `Suppliers_${new Date().toISOString().slice(0, 10)}`
     };
-  }, [filteredSuppliers, stats, statusFilter, paymentOptionFilter, searchTerm, scopeLabel]);
+  }, [filteredSuppliers, stats, typeFilter, statusFilter, paymentOptionFilter, searchTerm]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]): void {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -260,7 +269,7 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
 
   function openCreateModal(): void {
     setEditingSupplier(null);
-    setForm({ ...emptyForm(), supplierType: scope });
+    setForm({ ...emptyForm(), supplierType: typeFilter || "local" });
     setError(null);
     setShowBalanceAdjustModal(false);
     setModalOpen(true);
@@ -387,16 +396,16 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">
-              {scopeLabel} Suppliers
+              Suppliers
             </p>
             <h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold">
               <Truck className="size-5 text-primary" aria-hidden="true" />
-              {scopeLabel} Supplier Directory
+              Supplier Directory
             </h2>
             <p className="mt-1 text-xs font-semibold text-muted">
-              {scope === "local"
-                ? "The businesses you buy from locally."
-                : "The businesses you import from. Only roles with International Suppliers ticked see this tab."}
+              {seesInternational
+                ? "The businesses you buy from, locally and from abroad."
+                : "The businesses you buy from locally."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -481,6 +490,16 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
               ]}
               className="w-full sm:w-48"
             />
+
+            {seesInternational && (
+              <SelectField
+                label="Supplier Type"
+                value={typeFilter}
+                onChange={(value) => setTypeFilter(value as SupplierType | "")}
+                options={[{ value: "", label: "Local & International" }, ...SUPPLIER_TYPE_OPTIONS]}
+                className="w-full sm:w-48"
+              />
+            )}
           </div>
         )}
 
@@ -570,6 +589,11 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
                       <td className="truncate px-4 py-3 font-extrabold">
                         <div className="flex flex-col gap-0.5">
                           <span>{supplier.businessName}</span>
+                          {seesInternational && (
+                            <span className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                              {supplierTypeLabel(supplier.supplierType)}
+                            </span>
+                          )}
                           <span className="text-xs font-semibold text-muted">
                             {supplier.contactPerson ?? "—"}
                           </span>
@@ -780,9 +804,8 @@ export function SuppliersRoute({ scope }: { scope: SupplierType }): React.JSX.El
                   className="mt-4 sm:max-w-xs"
                 />
                 <p className="mt-1 text-[11px] font-semibold text-muted">
-                  Changing it moves the supplier, and its purchases, to the{" "}
-                  {form.supplierType === "local" ? "Local" : "International"} tabs. Only roles with
-                  International Suppliers ticked can see International ones.
+                  Only roles with International Suppliers ticked can see international suppliers and
+                  their purchases.
                 </p>
               </>
             )}
