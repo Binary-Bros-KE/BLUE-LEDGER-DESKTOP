@@ -79,7 +79,8 @@ export function ProductDetailModal({
   currency,
   locations,
   initialLocationId,
-  onClose
+  onClose,
+  onStockChanged
 }: {
   product: ProductListItem;
   currency: string;
@@ -88,6 +89,8 @@ export function ProductDetailModal({
    * own movement filter should default to that same one instead of "All Locations". */
   initialLocationId?: string | undefined;
   onClose: () => void;
+  /** Called after a movement or transfer is recorded, so the Products list behind shows the new stock. */
+  onStockChanged?: () => void;
 }): React.JSX.Element {
   const { can } = usePermissions();
   const canRecordMovement = can("inventory", "edit");
@@ -207,6 +210,7 @@ export function ProductDetailModal({
       showSuccessToast("Stock movement recorded");
       setSingleForm(emptySingleForm());
       await Promise.all([refresh(), loadMovements()]);
+      onStockChanged?.();
     } catch (err) {
       const message = getErrorMessage(err, "Failed to record movement");
       setRecordError(message);
@@ -246,6 +250,7 @@ export function ProductDetailModal({
       showSuccessToast("Stock transferred");
       setTransferForm(emptyTransferForm());
       await Promise.all([refresh(), loadMovements()]);
+      onStockChanged?.();
     } catch (err) {
       const message = getErrorMessage(err, "Failed to record transfer");
       setRecordError(message);

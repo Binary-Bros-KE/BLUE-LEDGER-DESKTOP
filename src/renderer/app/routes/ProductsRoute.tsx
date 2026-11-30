@@ -843,6 +843,7 @@ export function ProductsRoute(): React.JSX.Element {
           locations={locations}
           initialLocationId={storefrontFilter || undefined}
           onClose={() => setDetailProduct(null)}
+          onStockChanged={() => void loadAll()}
         />
       )}
       {infoProduct && <ProductInfoModal product={infoProduct} onClose={() => setInfoProduct(null)} />}
