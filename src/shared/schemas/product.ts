@@ -63,12 +63,8 @@ const unitConfigSchema = z
   .optional();
 
 const productFieldsSchema = z.object({
-  sku: z
-    .string()
-    .trim()
-    .min(1, "SKU is required")
-    .max(64)
-    .transform((value) => value.toUpperCase()),
+  // Ignored when saving: product-service.ts mints the SKU on create and keeps it on update.
+  sku: z.string().trim().max(64).optional().default(""),
   barcode: optionalText(64),
   supplierSku: optionalText(64),
   name: z.string().trim().min(1, "Product name is required").max(200),

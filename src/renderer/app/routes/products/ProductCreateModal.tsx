@@ -141,8 +141,7 @@ export function ProductCreateModal({
     });
     setOpeningStock({});
     setError(null);
-    // Prefills the next auto-generated SKU so nobody has to track the latest number by hand — still a
-    // normal editable field, so it can be overridden for a tenant with their own existing SKU scheme.
+    // Shows the SKU this product will most likely get; the service mints the real one on save.
     void window.blueLedger.product.nextSku().then((sku) => {
       setForm((prev) => (prev.sku === "" ? { ...prev, sku } : prev));
     }).catch(() => {});
@@ -370,11 +369,11 @@ export function ProductCreateModal({
             required
           />
           <Field
-            label="SKU"
+            label="SKU (automatic)"
             value={form.sku}
-            onChange={(value) => updateField("sku", value)}
-            placeholder="e.g. BEV-COKE-500"
-            required
+            onChange={() => {}}
+            placeholder="Assigned when saved"
+            disabled
           />
           <Field
             label="Barcode"

@@ -54,8 +54,7 @@ export function QuickCreateProductModal({
   useEffect(() => {
     if (!open) return;
     if (initialName) setName(initialName);
-    // Prefills the next auto-generated SKU so nobody has to track the latest number by hand — still a
-    // normal editable field, so it can be overridden for a tenant with their own existing SKU scheme.
+    // Shows the SKU this product will most likely get; the service mints the real one on save.
     void window.blueLedger.product.nextSku().then(setSku).catch(() => {});
   }, [open, initialName]);
 
@@ -121,7 +120,7 @@ export function QuickCreateProductModal({
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="SKU" value={sku} onChange={setSku} placeholder="e.g. SKU-001" required />
+          <Field label="SKU (automatic)" value={sku} onChange={() => {}} placeholder="Assigned when saved" disabled />
           <Field
             label="Barcode (optional)"
             value={barcode}

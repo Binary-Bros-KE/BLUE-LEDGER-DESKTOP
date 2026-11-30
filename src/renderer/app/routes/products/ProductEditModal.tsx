@@ -316,11 +316,10 @@ export function ProductEditModal({
             required
           />
           <Field
-            label="SKU"
+            label="SKU (automatic)"
             value={form.sku}
-            onChange={(value) => updateField("sku", value)}
-            placeholder="e.g. BEV-COKE-500"
-            required
+            onChange={() => {}}
+            disabled
           />
           <Field
             label="Barcode"

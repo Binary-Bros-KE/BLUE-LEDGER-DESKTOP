@@ -199,13 +199,11 @@ function assertOpeningStockLocationsAllowed(
   }
 }
 
-/** A peek at the next auto-generated SKU (e.g. "PROD-000042") — used to prefill the Create Product
- * form so nobody has to track the latest number by hand as the catalog grows into the thousands. The
- * form field stays a normal editable text input, so a tenant with their own existing SKU scheme can
- * still override it. */
-export function nextProductSku(): string {
-  requirePermission("products", "create");
-  const { tenantId } = getCurrentTenant();
+/** SKUs are always generated, never typed: the number carries this device's tag ("PROD-D8-000123"),
+ * so two devices can never mint the same one, while a typed SKU could be used on two devices before
+ * they sync. The cloud doesn't refuse that, and every desktop's UNIQUE(tenant_id, sku) then can't
+ * pull the second product, nor any sale or stock movement of it. */
+function mintProductSku(tenantId: string): string {
   return generateDocumentNumber({
     tenantId,
     prefix: "PROD",
@@ -214,10 +212,17 @@ export function nextProductSku(): string {
   });
 }
 
+/** The SKU the Create Product form shows (read-only); createProduct mints its own when it saves. */
+export function nextProductSku(): string {
+  requirePermission("products", "create");
+  return mintProductSku(getCurrentTenant().tenantId);
+}
+
 export function createProduct(input: unknown): Product {
   requirePermission("products", "create");
-  const parsed = productCreateSchema.parse(input);
   const { tenantId } = getCurrentTenant();
+  // Whatever SKU was sent (a form, an imported file) is ignored: see mintProductSku.
+  const parsed = { ...productCreateSchema.parse(input), sku: mintProductSku(tenantId) };
   const performedBy = getCurrentEmployeeId();
   const branchScope = getCurrentBranchScope();
 
@@ -275,11 +280,12 @@ export function createProduct(input: unknown): Product {
 
 export function updateProduct(id: string, input: unknown): Product {
   requirePermission("products", "edit");
-  const parsed = productUpdateSchema.parse(input);
   const existing = productRepository.findProductRowById(id);
   if (!existing) {
     throw new Error("Product not found");
   }
+  // A product keeps the SKU it was created with (see mintProductSku).
+  const parsed = { ...productUpdateSchema.parse(input), sku: existing.sku };
 
   const { tenantId } = getCurrentTenant();
   assertCategoryBelongsToTenant(parsed.categoryId, tenantId);
