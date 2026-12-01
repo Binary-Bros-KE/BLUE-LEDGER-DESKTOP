@@ -87,6 +87,7 @@ import {
   type QuotationStockCheckItem,
   type QuotationSummary
 } from "@shared/types/quotation";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 
 type FilterTab = "all" | QuotationStatus;
 
@@ -177,6 +178,10 @@ export function QuotationsRoute(): React.JSX.Element {
   // Admin "Invoice stock from Main Store" toggle — only then does Convert to Invoice offer a per-line Stock select.
   const canChooseStockSource = Boolean(tenantContext?.invoiceStockFromMainStore);
   const { can, session } = usePermissions();
+  // Customer Order Requests: no quotation → sale, and quotation → invoice only for approvers (main's
+  // order-approvals-guard.ts refuses both otherwise).
+  const orderApprovals = hasProfileFeature(tenantContext?.customProfiles, "orderApprovals");
+  const canDirectInvoice = !orderApprovals || can("order_requests", "approve");
   const showStorefrontFilter = session?.branch == null;
   const canCreate = can("quotations", "create");
   const canEdit = can("quotations", "edit");
@@ -1894,14 +1899,16 @@ export function QuotationsRoute(): React.JSX.Element {
               </div>
             )}
 
-            {canConvert && (
+            {canConvert && canDirectInvoice && (
               <div className="mt-3 rounded-lg border border-line bg-soft p-3">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Convert Quotation</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
+                  {!orderApprovals && (
                   <Button type="button" onClick={() => void openConvert("sale")} className="h-9 text-xs">
                     <ShoppingCart className="mr-1.5 size-3.5" aria-hidden="true" />
                     Convert to Sale
                   </Button>
+                  )}
                   <Button
                     type="button"
                     onClick={() => void openConvert("invoice")}

@@ -1,0 +1,531 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, PackageCheck, Truck, XCircle, type LucideIcon } from "lucide-react";
+import { Button } from "@renderer/shared/components/Button";
+import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
+import { Modal } from "@renderer/shared/components/Modal";
+import { cn } from "@renderer/shared/lib/cn";
+import { getErrorMessage } from "@renderer/shared/lib/errors";
+import { formatCents } from "@renderer/shared/lib/money";
+import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
+import type { Rider } from "@shared/types/rider";
+import type { OrderRequestDetail, OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
+
+/**
+ * Customer Order Requests (custom profile "orderApprovals"; SERVER order-request-service.ts) on the
+ * Invoices screen, which they replace for such a business — the same flow as the phone's Orders tab:
+ *
+ *   placed → awaiting approval → approved (invoice made, stock deducted) → dispatched with a delivery
+ *   note → delivered → completed;  or rejected with a reason.
+ *
+ * Every button is one SERVER said this employee may press right now (`actions`), and SERVER
+ * re-checks it: if someone else got there first, the message says so and the order reloads.
+ */
+
+export const STATUS_LABEL: Record<OrderRequestStatus, string> = {
+  pending: "New · awaiting approval",
+  approved: "Approved · to dispatch",
+  released: "Dispatched",
+  delivered: "Delivered",
+  completed: "Completed",
+  rejected: "Rejected"
+};
+
+/** One colour per stage, the same as the phone and the notification headlines: orange new, green
+ * approved, blue dispatched, purple delivered, grey completed, red rejected. */
+const STATUS_STYLE: Record<OrderRequestStatus, { color: string; icon: LucideIcon }> = {
+  pending: { color: "#f97316", icon: ClipboardList },
+  approved: { color: "#16a34a", icon: CheckCircle2 },
+  released: { color: "#2563eb", icon: Truck },
+  delivered: { color: "#9333ea", icon: PackageCheck },
+  completed: { color: "#64748b", icon: CheckCircle2 },
+  rejected: { color: "#dc2626", icon: XCircle }
+};
+
+type Filter = "all" | "mine" | OrderRequestStatus;
+
+const FILTERS: Array<{ key: Filter; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "mine", label: "Needs me" },
+  { key: "pending", label: "Pending" },
+  { key: "approved", label: "To dispatch" },
+  { key: "released", label: "Dispatched" },
+  { key: "delivered", label: "Delivered" },
+  { key: "completed", label: "Completed" },
+  { key: "rejected", label: "Rejected" }
+];
+
+const EVENT_LABEL: Record<string, string> = {
+  requested: "Placed",
+  edited: "Changed",
+  approved: "Approved",
+  rejected: "Rejected",
+  released: "Dispatched with delivery note",
+  delivered: "Delivered",
+  completed: "Completed"
+};
+
+/** Orders still moving come first (newest first), then completed, then rejected. */
+const STAGE_ORDER: Record<OrderRequestStatus, number> = { pending: 0, approved: 0, released: 0, delivered: 0, completed: 1, rejected: 2 };
+
+export function needsMe(item: OrderRequestListItem): boolean {
+  return Object.values(item.actions).some(Boolean) && !(item.status === "pending" && !item.actions.approve);
+}
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function StatusPill({ status }: { status: OrderRequestStatus }): React.JSX.Element {
+  const { color } = STATUS_STYLE[status];
+  return (
+    <span
+      className="whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide"
+      style={{ color, borderColor: color, backgroundColor: `${color}1a` }}
+    >
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+function PaymentLine({ order }: { order: OrderRequestListItem }): React.JSX.Element | null {
+  if (!order.payment) return null;
+  return order.payment.kind === "cash_before_delivery" ? (
+    <p className="text-xs font-extrabold text-success">Paid before delivery · {order.payment.methodName}</p>
+  ) : (
+    <p className="text-xs font-semibold text-muted">Pay within {order.payment.days} days</p>
+  );
+}
+
+/** The orders list at the top of the Invoices screen. */
+export function OrderRequestsPanel({
+  orders,
+  error,
+  currency,
+  onOpen
+}: {
+  orders: OrderRequestListItem[] | null;
+  error: string | null;
+  currency: string;
+  onOpen: (id: string) => void;
+}): React.JSX.Element {
+  const [filter, setFilter] = useState<Filter>("all");
+  const visible = useMemo(() => {
+    if (!orders) return null;
+    const list = filter === "all" ? orders : filter === "mine" ? orders.filter(needsMe) : orders.filter((order) => order.status === filter);
+    return [...list].sort((a, b) => STAGE_ORDER[a.status] - STAGE_ORDER[b.status] || b.requestedAt.localeCompare(a.requestedAt));
+  }, [orders, filter]);
+  const mineCount = orders?.filter(needsMe).length ?? 0;
+
+  return (
+    <div className="mt-5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+        {FILTERS.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            onClick={() => setFilter(option.key)}
+            className={cn(
+              "h-8 cursor-pointer rounded-lg px-3 text-xs font-extrabold transition",
+              filter === option.key ? "bg-primary text-white" : "text-muted hover:bg-soft"
+            )}
+          >
+            {option.key === "mine" && mineCount > 0 ? `${option.label} (${mineCount})` : option.label}
+          </button>
+        ))}
+      </div>
+
+      {error && <div className="mt-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{error}</div>}
+      {!orders && !error && <p className="py-6 text-center text-sm font-semibold text-muted">Loading orders…</p>}
+      {visible && visible.length === 0 && (
+        <p className="py-6 text-center text-sm font-semibold text-muted">{filter === "mine" ? "Nothing is waiting for you." : "No orders here."}</p>
+      )}
+
+      <div className="mt-3 grid gap-2.5 lg:grid-cols-2">
+        {visible?.map((order) => {
+          const { color, icon: Icon } = STATUS_STYLE[order.status];
+          return (
+            <button
+              key={order.id}
+              type="button"
+              onClick={() => onOpen(order.id)}
+              className="flex cursor-pointer items-start gap-3 rounded-lg border border-line border-l-4 bg-white p-3.5 text-left shadow-soft transition hover:bg-soft/60"
+              style={{ borderLeftColor: color }}
+            >
+              <span className="grid size-10 flex-none place-items-center rounded-full text-white" style={{ backgroundColor: color }}>
+                <Icon className="size-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-start justify-between gap-2">
+                  <span className="font-extrabold text-ink">{order.requestNumber}</span>
+                  <span className="whitespace-nowrap font-extrabold text-ink">
+                    {currency} {formatCents(order.totalCents)}
+                  </span>
+                </span>
+                <span className="block truncate text-sm font-bold text-ink" data-no-relabel>
+                  {order.customerName}
+                </span>
+                <span className="block text-xs font-semibold text-muted">
+                  {order.requestedByName} · {when(order.requestedAt)} · Stock from{" "}
+                  {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}
+                </span>
+                <PaymentLine order={order} />
+                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <StatusPill status={order.status} />
+                  {order.invoiceNumber && <span className="text-[11px] font-bold text-muted">{order.invoiceNumber}</span>}
+                  {order.invoiceCancelled && <span className="text-[11px] font-bold text-danger">Invoice cancelled</span>}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One order: what was asked for, where it stands, its history, and this employee's next step. */
+export function OrderRequestModal({
+  id,
+  currency,
+  onClose,
+  onEdit,
+  onOpenDocument,
+  onChanged
+}: {
+  id: string;
+  currency: string;
+  onClose: () => void;
+  onEdit: (order: OrderRequestDetail) => void;
+  onOpenDocument: (saleId: string) => void;
+  onChanged: () => void;
+}): React.JSX.Element {
+  const [order, setOrder] = useState<OrderRequestDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [releasing, setReleasing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setOrder(await window.blueLedger.orderRequest.get(id));
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "Could not load this order request"));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(name: string, action: () => Promise<OrderRequestDetail>, done: string): Promise<boolean> {
+    setBusy(name);
+    setActionError(null);
+    try {
+      setOrder(await action());
+      showSuccessToast(done);
+      onChanged();
+      return true;
+    } catch (err) {
+      const message = getErrorMessage(err, "That didn't go through");
+      setActionError(message);
+      showErrorToast(message);
+      // Someone else may have acted on it meanwhile: show where it really stands now.
+      void load();
+      onChanged();
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const money = (cents: number): string => `${currency} ${formatCents(cents)}`;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={order ? `${order.requestNumber} · ${STATUS_LABEL[order.status]}` : "Order Request"}
+      {...(order ? { description: `${order.customerName} · ${money(order.totalCents)}` } : {})}
+      widthClassName="max-w-3xl"
+    >
+      {loadError && <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{loadError}</div>}
+      {!order && !loadError && <p className="py-8 text-center text-sm font-semibold text-muted">Loading…</p>}
+      {order && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill status={order.status} />
+            {order.edited && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-extrabold text-accent">Changed before approval</span>}
+            {order.invoiceCancelled && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-extrabold text-danger">Invoice cancelled</span>}
+          </div>
+
+          {order.status === "pending" && order.stockProblem && (
+            <div className="flex gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-sm font-bold text-danger">
+              <AlertTriangle className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+              <span>Can&apos;t be approved yet: {order.stockProblem}</span>
+            </div>
+          )}
+          {order.refundDueCents > 0 && (
+            <div className="rounded-lg border-2 border-danger bg-danger-soft px-3.5 py-3 text-sm font-extrabold text-danger">
+              Refund {money(order.refundDueCents)} to the customer: they paid before delivery
+              {order.payment?.kind === "cash_before_delivery"
+                ? ` (${order.payment.methodName}${order.payment.reference ? ` · ${order.payment.reference}` : ""})`
+                : ""}
+              .
+            </div>
+          )}
+          {order.status === "rejected" && order.rejectReason && (
+            <div className="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-sm font-bold text-danger">
+              Rejected by {order.decidedByName}: {order.rejectReason}
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-1 rounded-lg bg-soft p-3.5 text-xs font-semibold text-muted">
+              <p className="text-sm font-extrabold text-ink" data-no-relabel>
+                {order.customerName}
+              </p>
+              <p>Billed from {order.locationName}</p>
+              <p className="font-extrabold text-accent">Stock from {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}</p>
+              <PaymentLine order={order} />
+              <p>Due {new Date(order.dueDate).toLocaleDateString("en-GB")}</p>
+              <p>
+                Placed by {order.requestedByName} · {when(order.requestedAt)}
+              </p>
+              {order.invoiceNumber && <p className="font-extrabold text-ink">Invoice {order.invoiceNumber}</p>}
+              {order.deliveryNoteNumber && order.status !== "approved" && <p>Delivery note {order.deliveryNoteNumber}</p>}
+            </div>
+            <div>
+              <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted">History</p>
+              <ol className="space-y-1.5 border-l-2 border-dashed border-line pl-3">
+                {order.events.map((event, index) => (
+                  <li key={`${event.at}-${index}`} className="text-xs font-semibold text-muted">
+                    <span className="font-extrabold text-ink">{EVENT_LABEL[event.action] ?? event.action}</span> · {event.byName} · {when(event.at)}
+                    {event.note && event.action !== "edited" && (
+                      <span className="block" data-no-relabel>
+                        {event.note}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-line">
+            {order.lines.map((line, index) => (
+              <div key={`${line.productId}-${index}`} className="flex items-start justify-between gap-3 border-b border-line px-3.5 py-2.5 last:border-b-0">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-ink" data-no-relabel>
+                    {line.productName}
+                  </p>
+                  <p className="text-xs font-semibold text-muted">
+                    {line.quantity} × {money(line.unitPriceCents)}
+                    {line.discountAmountCents > 0 && ` · −${money(line.discountAmountCents)}`}
+                  </p>
+                </div>
+                <p className="flex-none text-sm font-extrabold text-ink">{money(line.lineTotalCents)}</p>
+              </div>
+            ))}
+            {order.serviceCharges.map((charge, index) => (
+              <div key={`charge-${index}`} className="flex justify-between border-b border-line px-3.5 py-2 text-sm last:border-b-0">
+                <span className="font-semibold text-muted" data-no-relabel>
+                  {charge.name}
+                </span>
+                <span className="font-extrabold text-ink">{money(charge.feeCents)}</span>
+              </div>
+            ))}
+            {(order.delivery?.feeCents ?? 0) > 0 && (
+              <div className="flex justify-between border-b border-line px-3.5 py-2 text-sm last:border-b-0">
+                <span className="font-semibold text-muted">Delivery Fee</span>
+                <span className="font-extrabold text-ink">{money(order.delivery!.feeCents)}</span>
+              </div>
+            )}
+            <div className="flex justify-between bg-soft px-3.5 py-2.5">
+              <span className="text-sm font-extrabold text-muted">Total</span>
+              <span className="text-lg font-extrabold text-ink">{money(order.totalCents)}</span>
+            </div>
+          </div>
+
+          {order.invoiceNotes && (
+            <p className="rounded-lg bg-soft p-3.5 text-xs font-semibold text-muted" data-no-relabel>
+              {order.invoiceNotes}
+            </p>
+          )}
+
+          {actionError && <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{actionError}</div>}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+            {order.saleId && (
+              <Button type="button" onClick={() => onOpenDocument(order.saleId!)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+                <FileText className="mr-1.5 size-4" aria-hidden="true" />
+                Open invoice{order.deliveryNoteNumber ? " & delivery note" : ""}
+              </Button>
+            )}
+            {order.actions.edit && (
+              <Button type="button" onClick={() => onEdit(order)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+                {order.actions.approve ? "Edit before approving" : "Edit request"}
+              </Button>
+            )}
+            {order.actions.reject && (
+              <Button type="button" onClick={() => setRejecting(true)} className="h-9 border border-danger/40 bg-white text-xs text-danger shadow-none hover:bg-danger-soft">
+                <XCircle className="mr-1.5 size-4" aria-hidden="true" />
+                Reject
+              </Button>
+            )}
+            {order.actions.approve && (
+              <Button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void run("approve", () => window.blueLedger.orderRequest.approve(order.id), "Order approved: invoice created, stock deducted")}
+                className="h-9 bg-success text-xs hover:brightness-110 disabled:opacity-50"
+              >
+                {busy === "approve" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-1.5 size-4" aria-hidden="true" />}
+                Approve
+              </Button>
+            )}
+            {order.actions.release && (
+              <Button type="button" onClick={() => setReleasing(true)} className="h-9 text-xs">
+                <Truck className="mr-1.5 size-4" aria-hidden="true" />
+                Dispatch with delivery note
+              </Button>
+            )}
+            {order.actions.deliver && (
+              <Button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void run("deliver", () => window.blueLedger.orderRequest.deliver(order.id), "Marked delivered")}
+                className="h-9 text-xs disabled:opacity-50"
+              >
+                {busy === "deliver" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <PackageCheck className="mr-1.5 size-4" aria-hidden="true" />}
+                Mark delivered
+              </Button>
+            )}
+            {order.actions.complete && (
+              <Button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void run("complete", () => window.blueLedger.orderRequest.complete(order.id), "Order completed")}
+                className="h-9 text-xs disabled:opacity-50"
+              >
+                {busy === "complete" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-1.5 size-4" aria-hidden="true" />}
+                Complete order
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {order && rejecting && (
+        <Modal open onClose={() => setRejecting(false)} title={`Reject ${order.requestNumber}`} description="The person who placed it sees your reason.">
+          <TextAreaField label="Reason" value={rejectReason} onChange={setRejectReason} rows={3} />
+          <div className="mt-4 flex justify-end gap-2">
+            <Button type="button" onClick={() => setRejecting(false)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                if (!rejectReason.trim()) return showErrorToast("Give a reason for rejecting it");
+                void run("reject", () => window.blueLedger.orderRequest.reject(order.id, rejectReason.trim()), "Order rejected").then((ok) => {
+                  if (ok) setRejecting(false);
+                });
+              }}
+              className="h-9 bg-danger text-xs hover:brightness-110 disabled:opacity-50"
+            >
+              {busy === "reject" && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+              Reject
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {order && releasing && (
+        <DispatchModal
+          order={order}
+          busy={busy === "release"}
+          onClose={() => setReleasing(false)}
+          onDispatch={(input) =>
+            void run("release", () => window.blueLedger.orderRequest.release(order.id, input), "Dispatched with delivery note").then((ok) => {
+              if (ok) setReleasing(false);
+            })
+          }
+        />
+      )}
+    </Modal>
+  );
+}
+
+/** The stock location's dispatch: who receives the goods and where — the delivery note that prints
+ * with the invoice. Its fee was fixed when the order was approved. */
+function DispatchModal({
+  order,
+  busy,
+  onClose,
+  onDispatch
+}: {
+  order: OrderRequestDetail;
+  busy: boolean;
+  onClose: () => void;
+  onDispatch: (input: { riderId?: string; recipientName: string; country: string; town: string; physicalAddress: string; notes: string }) => void;
+}): React.JSX.Element {
+  const [riders, setRiders] = useState<Rider[]>([]);
+  const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
+  const [recipientName, setRecipientName] = useState(order.delivery?.recipientName ?? order.customerName);
+  const [physicalAddress, setPhysicalAddress] = useState(order.delivery?.physicalAddress ?? "");
+  const [town, setTown] = useState(order.delivery?.town ?? "");
+  const [country, setCountry] = useState(order.delivery?.country ?? "");
+  const [notes, setNotes] = useState(order.delivery?.notes ?? "");
+
+  useEffect(() => {
+    void window.blueLedger.rider
+      .list()
+      .then((list) => setRiders(list.filter((rider) => rider.status === "active")))
+      .catch(() => setRiders([]));
+  }, []);
+
+  return (
+    <Modal open onClose={onClose} title={`Dispatch ${order.requestNumber}`} description="Attach the delivery note for these goods." widthClassName="max-w-xl">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Recipient" value={recipientName} onChange={setRecipientName} required />
+        <Field label="Delivery address" value={physicalAddress} onChange={setPhysicalAddress} required />
+        <Field label="Town" value={town} onChange={setTown} />
+        <Field label="Country" value={country} onChange={setCountry} />
+        <SelectField
+          label="Rider"
+          value={riderId}
+          onChange={setRiderId}
+          options={[{ value: "", label: "No rider" }, ...riders.map((rider) => ({ value: rider.id, label: rider.name }))]}
+        />
+        <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={2} className="sm:col-span-2" />
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button type="button" onClick={onClose} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+          Back
+        </Button>
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (!recipientName.trim() || !physicalAddress.trim()) return showErrorToast("Recipient and delivery address are required");
+            onDispatch({
+              ...(riderId ? { riderId } : {}),
+              recipientName: recipientName.trim(),
+              physicalAddress: physicalAddress.trim(),
+              town: town.trim(),
+              country: country.trim(),
+              notes: notes.trim()
+            });
+          }}
+          className="h-9 text-xs disabled:opacity-50"
+        >
+          {busy && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+          Dispatch goods
+        </Button>
+      </div>
+    </Modal>
+  );
+}

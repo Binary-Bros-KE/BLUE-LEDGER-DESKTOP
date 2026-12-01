@@ -49,6 +49,7 @@ function localItem<T extends OrderRequestListItem>(item: T): T {
   return {
     ...item,
     locationId: resolveLocalRef("locations", item.locationId) as string,
+    requestedById: resolveLocalRef("employees", item.requestedById) as string,
     stockLocationId: (resolveLocalRef("locations", item.stockLocationId) as string | null) ?? null
   };
 }

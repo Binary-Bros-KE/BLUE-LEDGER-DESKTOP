@@ -12,6 +12,7 @@ import { Sidebar } from "./Sidebar";
 import { useSyncStatusWidget } from "./useSyncStatusWidget";
 import { useOnlineOrderAlerts } from "./useOnlineOrderAlerts";
 import { useStockRequestAlerts } from "./useStockRequestAlerts";
+import { useOrderRequestAlerts } from "./useOrderRequestAlerts";
 import { usePurchaseRequisitionAlerts } from "./usePurchaseRequisitionAlerts";
 import { useSubscriptionReminderAlerts } from "./useSubscriptionReminderAlerts";
 import { useUpdateStatusWidget } from "./useUpdateStatusWidget";
@@ -49,6 +50,7 @@ export function AppShell({ children }: PropsWithChildren): React.JSX.Element {
   const snapshot = useSyncStatusWidget();
   const updateStatus = useUpdateStatusWidget();
   useStockRequestAlerts();
+  useOrderRequestAlerts();
   usePurchaseRequisitionAlerts();
   useSubscriptionReminderAlerts();
   useOnlineOrderAlerts();

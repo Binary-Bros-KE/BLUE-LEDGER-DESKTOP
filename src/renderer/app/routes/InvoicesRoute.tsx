@@ -81,6 +81,10 @@ import type { Customer } from "@shared/types/customer";
 import type { SupplierPickerOption } from "@shared/types/supplier";
 import type { ExportListRequest } from "@shared/types/export";
 import type { InvoiceListItem, InvoiceSummary } from "@shared/types/invoice";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import type { OrderPaymentTermsInput, OrderRequestContent, OrderRequestDetail, OrderRequestListItem, OrderStockSource } from "@shared/types/order-request";
+import { useOrderRequestAlertsStore } from "@renderer/shared/stores/order-request-alerts-store";
+import { OrderRequestModal, OrderRequestsPanel } from "./invoices/OrderRequests";
 import type { InvoiceDraftListItem } from "@shared/types/invoice-draft";
 import { mpesaCodeKey } from "@shared/lib/mpesa-verification";
 import type { MpesaVerifications } from "@shared/types/mpesa";
@@ -249,9 +253,57 @@ export function InvoicesRoute(): React.JSX.Element {
   const showStorefrontFilter = session?.branch == null;
   const canCreate = can("sales", "create");
   const canEdit = can("sales", "edit");
-  const canEditInvoice = canEdit && !tenantContext?.invoiceEditsDisabled;
+  // Customer Order Requests: only someone who can approve them edits or duplicates an invoice directly
+  // (main's order-approvals-guard.ts refuses it anyway).
+  const canEditInvoice =
+    canEdit &&
+    !tenantContext?.invoiceEditsDisabled &&
+    (!hasProfileFeature(tenantContext?.customProfiles, "orderApprovals") || can("order_requests", "approve"));
   // Admin "Invoice stock from Main Store" toggle — only then does each line offer a Stock select.
   const canChooseStockSource = Boolean(tenantContext?.invoiceStockFromMainStore);
+  // Customer Order Requests (custom profile "orderApprovals"): this screen shows the orders first
+  // (invoices/OrderRequests.tsx) and its form places order requests — one stock source per order,
+  // Cash before delivery or pay later instead of a due date and an initial payment.
+  const orderMode = hasProfileFeature(tenantContext?.customProfiles, "orderApprovals");
+  const lineStockChoice = canChooseStockSource && !orderMode;
+  const canApproveOrders = can("order_requests", "approve");
+  const canDuplicate = canCreate && (!orderMode || canApproveOrders);
+  const [orders, setOrders] = useState<OrderRequestListItem[] | null>(null);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
+  const [orderStockSource, setOrderStockSource] = useState<OrderStockSource>("storefront");
+  const [orderPayMode, setOrderPayMode] = useState<"cash_before_delivery" | "pay_later">("pay_later");
+  const [orderPayDays, setOrderPayDays] = useState<number | "custom">(7);
+  const [orderCustomDays, setOrderCustomDays] = useState("");
+  // Editing an order already paid before delivery: its payment is fixed.
+  const [orderPaidLocked, setOrderPaidLocked] = useState<{ paymentMethodId: string; methodName: string; reference: string | null; amountCents: number } | null>(null);
+  const notifiedOrderId = useOrderRequestAlertsStore((state) => state.openOrderId);
+  const clearNotifiedOrder = useOrderRequestAlertsStore((state) => state.setOpenOrderId);
+
+  const loadOrders = useCallback(async (): Promise<void> => {
+    if (!orderMode) return;
+    try {
+      setOrders(await window.blueLedger.orderRequest.list());
+      setOrdersError(null);
+    } catch (err) {
+      setOrdersError(getErrorMessage(err, "Could not load order requests"));
+    }
+  }, [orderMode]);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
+
+  // A notification click (useOrderRequestAlerts) opens that order here.
+  useEffect(() => {
+    if (!notifiedOrderId) return;
+    setOpenOrderId(notifiedOrderId);
+    clearNotifiedOrder(null);
+  }, [notifiedOrderId, clearNotifiedOrder]);
+
+  const orderSaleIds = useMemo(() => new Set((orders ?? []).map((order) => order.saleId).filter((id): id is string => Boolean(id))), [orders]);
   const canExport = can("sales", "export");
   // Cancelling outright (no approval step) is gated the same as approving one — whoever can approve
   // someone else's cancellation request can just as well skip the request step themselves. Matches
@@ -484,7 +536,8 @@ export function InvoicesRoute(): React.JSX.Element {
 
   const filteredInvoices = useMemo(() => {
     if (!invoices) return null;
-    let list = invoices;
+    // With order requests on, an order's own invoice is shown on its order card, not again below.
+    let list = orderMode ? invoices.filter((invoice) => !orderSaleIds.has(invoice.id)) : invoices;
 
     if (activeTab === "outstanding") {
       list = list.filter((invoice) => ["unpaid", "partially_paid", "overdue"].includes(invoice.paymentStatus));
@@ -529,7 +582,7 @@ export function InvoicesRoute(): React.JSX.Element {
     });
 
     return sorted;
-  }, [invoices, activeTab, searchTerm, yearFilter, locationFilter, sortKey, sortDir]);
+  }, [invoices, activeTab, searchTerm, yearFilter, locationFilter, sortKey, sortDir, orderMode, orderSaleIds]);
 
   const exportRequest = useMemo<ExportListRequest | null>(() => {
     if (!filteredInvoices) return null;
@@ -1059,8 +1112,19 @@ export function InvoicesRoute(): React.JSX.Element {
     };
   }, [effectiveCreateLocationId]);
 
+  function resetOrderForm(): void {
+    setEditingOrderId(null);
+    setOrderRequestId(crypto.randomUUID());
+    setOrderStockSource("storefront");
+    setOrderPayMode("pay_later");
+    setOrderPayDays(7);
+    setOrderCustomDays("");
+    setOrderPaidLocked(null);
+  }
+
   function openCreateModal(): void {
     resetMpesaVerification();
+    resetOrderForm();
     setEditingInvoiceId(null);
     setEditingDraftId(null);
     setCreateCustomerId(null);
@@ -1092,6 +1156,7 @@ export function InvoicesRoute(): React.JSX.Element {
    * "record an initial payment" sections stay hidden in this mode (see the JSX below) — a storefront
    * is fixed at creation, and a payment can't be recorded through an edit. */
   function openEditInvoice(sale: Sale): void {
+    resetOrderForm();
     setEditingInvoiceId(sale.id);
     setEditingDraftId(null);
     setCreateCustomerId(sale.customerId);
@@ -1162,6 +1227,99 @@ export function InvoicesRoute(): React.JSX.Element {
         }
         : null
     );
+    setProductSearch("");
+    setIncludeInitialPayment(false);
+    setInitialPaymentMethodId("");
+    setInitialPaymentAmount("");
+    setInitialPaymentReference("");
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  /** The same form, filled from a pending order request — its line prices were frozen by SERVER
+   * when it was saved, so they come back as the lines' prices. Notes sections aren't part of a
+   * request (SERVER doesn't keep them), so none are shown. */
+  function openEditOrder(order: OrderRequestDetail): void {
+    resetMpesaVerification();
+    resetOrderForm();
+    setOpenOrderId(null);
+    setEditingInvoiceId(null);
+    setEditingDraftId(null);
+    setEditingOrderId(order.id);
+    const p = order.payload;
+    setCreateCustomerId(p.customerId);
+    setCreateStorefrontId(order.locationId);
+    setCustomerSearch("");
+    setCreateTransactionType(p.transactionType);
+    setCreateNotes(p.invoiceNotes ?? "");
+    setCreateIncludeTaxBreakdown(p.includeTaxBreakdown);
+    setCreateIncludeBusinessInfo(p.includeBusinessInfo);
+    setCreateItems(
+      p.items.map((item) => {
+        const product = productById.get(item.productId);
+        const factor = unitFactor(product?.unitConfig ?? null, item.unitCode ?? null);
+        return {
+          key: crypto.randomUUID(),
+          productId: item.productId,
+          variantKey: item.variantKey ?? null,
+          name: product?.name ?? "",
+          sku: product?.sku ?? "",
+          quantity: item.quantity,
+          unitCode: item.unitCode ?? null,
+          discount: fromCents(item.discountAmountCents ?? 0),
+          priceOverride: item.unitPriceCents !== undefined ? fromCents(Math.round(item.unitPriceCents * factor)) : "",
+          stockSource: "storefront" as const,
+          isLocallySourced: item.isLocallySourced ?? false,
+          localCost: totalCentsToUnitCostText(item.localCostCents ?? null, item.quantity / factor),
+          localSupplierId: item.localSupplierId ?? null,
+          taxInclusiveOverride: null,
+          sectionLabel: item.sectionLabel ?? null
+        };
+      })
+    );
+    setActiveSectionLabel("");
+    setNewSectionNameDraft("");
+    setIsAddingNewSection(false);
+    setCreateNotesSections([]);
+    setCreateServiceCharges(
+      p.serviceCharges.map((charge) => ({
+        key: crypto.randomUUID(),
+        name: charge.name,
+        fee: fromCents(charge.feeCents),
+        cost: fromCents(charge.costCents),
+        taxType: "none" as const,
+        taxInclusive: null
+      }))
+    );
+    setCreateDelivery(
+      p.delivery
+        ? {
+          riderId: p.delivery.riderId ?? null,
+          recipientName: p.delivery.recipientName,
+          country: p.delivery.country ?? "",
+          town: p.delivery.town ?? "",
+          physicalAddress: p.delivery.physicalAddress,
+          notes: p.delivery.notes ?? "",
+          fee: fromCents(p.delivery.feeCents),
+          cost: fromCents(p.delivery.costCents)
+        }
+        : null
+    );
+    setOrderStockSource(p.stockSource);
+    if (p.paymentTerms.kind === "cash_before_delivery") {
+      setOrderPayMode("cash_before_delivery");
+      setOrderPaidLocked({
+        paymentMethodId: p.paymentTerms.paymentMethodId,
+        methodName: p.paymentTerms.paymentMethodName,
+        reference: p.paymentTerms.reference,
+        amountCents: p.paymentTerms.amountCents
+      });
+    } else if ([7, 14, 21, 30].includes(p.paymentTerms.days)) {
+      setOrderPayDays(p.paymentTerms.days);
+    } else {
+      setOrderPayDays("custom");
+      setOrderCustomDays(String(p.paymentTerms.days));
+    }
     setProductSearch("");
     setIncludeInitialPayment(false);
     setInitialPaymentMethodId("");
@@ -1453,6 +1611,85 @@ export function InvoicesRoute(): React.JSX.Element {
     setCreateNotesSections((prev) => prev.filter((section) => section.key !== key));
   }
 
+  /** Order mode's save: the form's content as an order request (SERVER validates and prices it again). */
+  async function submitOrderRequest(approveNow: boolean): Promise<void> {
+    function fail(message: string): void {
+      setCreateError(message);
+      showErrorToast(message);
+      setCreateSaving(false);
+    }
+    const days = orderPayDays === "custom" ? Number(orderCustomDays) : orderPayDays;
+    let paymentTerms: OrderPaymentTermsInput;
+    if (orderPaidLocked) {
+      paymentTerms = { kind: "cash_before_delivery", paymentMethodId: orderPaidLocked.paymentMethodId, reference: orderPaidLocked.reference ?? undefined };
+    } else if (orderPayMode === "pay_later") {
+      if (!Number.isInteger(days) || days < 1 || days > 365) return fail("Enter how many days the customer has to pay (1–365)");
+      paymentTerms = { kind: "pay_later", days };
+    } else {
+      if (!initialPaymentMethodId) return fail("Choose how the customer paid");
+      if (selectedInitialMethod?.requiresReference && !initialPaymentReference.trim()) return fail(`${selectedInitialMethod.name} needs its reference`);
+      paymentTerms = { kind: "cash_before_delivery", paymentMethodId: initialPaymentMethodId, reference: initialPaymentReference.trim() || undefined, mpesaClaimKey };
+    }
+
+    const content: OrderRequestContent = {
+      customerId: createCustomerId!,
+      transactionType: createTransactionType,
+      invoiceNotes: createNotes.trim() || undefined,
+      includeTaxBreakdown: createIncludeTaxBreakdown,
+      includeBusinessInfo: createIncludeBusinessInfo,
+      locationId: session && !session.branch ? createStorefrontId || undefined : undefined,
+      items: createItems.map((line) => {
+        const factor = unitFactor(productById.get(line.productId)?.unitConfig ?? null, line.unitCode);
+        return {
+          productId: line.productId,
+          quantity: line.quantity,
+          discountAmountCents: toCents(line.discount),
+          unitPriceCents: line.priceOverride.trim() ? toCents(line.priceOverride) / factor : undefined,
+          unitCode: line.unitCode,
+          isLocallySourced: line.isLocallySourced,
+          localCostCents: line.isLocallySourced && line.localCost.trim() ? unitCostToTotalCents(line.localCost, line.quantity / factor) : undefined,
+          localSupplierId: line.localSupplierId,
+          sectionLabel: line.sectionLabel,
+          variantKey: line.variantKey
+        };
+      }),
+      serviceCharges: createServiceCharges.map((charge) => ({ name: charge.name, feeCents: toCents(charge.fee), costCents: toCents(charge.cost) })),
+      delivery: createDelivery
+        ? {
+          riderId: createDelivery.riderId,
+          recipientName: createDelivery.recipientName,
+          country: createDelivery.country,
+          town: createDelivery.town,
+          physicalAddress: createDelivery.physicalAddress,
+          notes: createDelivery.notes,
+          feeCents: toCents(createDelivery.fee),
+          costCents: toCents(createDelivery.cost)
+        }
+        : undefined,
+      stockSource: orderStockSource,
+      paymentTerms
+    };
+
+    try {
+      const saved = editingOrderId
+        ? await window.blueLedger.orderRequest.update(editingOrderId, content)
+        : await window.blueLedger.orderRequest.create({ ...content, id: orderRequestId, approveNow });
+      setCreateOpen(false);
+      setEditingOrderId(null);
+      await loadOrders();
+      setOpenOrderId(saved.id);
+      showSuccessToast(
+        editingOrderId ? "Order request updated" : saved.status === "approved" ? "Order approved: invoice created, stock deducted" : "Order request placed: waiting for approval"
+      );
+    } catch (err) {
+      const message = getErrorMessage(err, editingOrderId ? "Failed to update the order request" : "Failed to place the order request");
+      setCreateError(message);
+      showErrorToast(message);
+    } finally {
+      setCreateSaving(false);
+    }
+  }
+
   async function submitCreateInvoice(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setCreateSaving(true);
@@ -1488,6 +1725,12 @@ export function InvoicesRoute(): React.JSX.Element {
       return;
     }
 
+    if (orderMode) {
+      const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+      await submitOrderRequest(submitter?.dataset.approve === "1");
+      return;
+    }
+
     const payload = {
       customerId: createCustomerId,
       transactionType: createTransactionType,
@@ -1514,7 +1757,7 @@ export function InvoicesRoute(): React.JSX.Element {
         variantKey: line.variantKey,
         // Only sent when the per-line Stock select is shown — omitted keeps an edited line's current
         // source (and means "storefront" on create), so a tenant with the toggle off never sends it.
-        stockSource: canChooseStockSource ? line.stockSource : undefined
+        stockSource: lineStockChoice ? line.stockSource : undefined
       })),
       serviceCharges: createServiceCharges.map((charge) => ({
         name: charge.name,
@@ -1627,7 +1870,7 @@ export function InvoicesRoute(): React.JSX.Element {
               <FileBarChart className="mr-1.5 size-4" aria-hidden="true" />
               Statement
             </Button>
-            {canCreate && (
+            {canCreate && !orderMode && (
               <Button
                 type="button"
                 onClick={() => {
@@ -1645,10 +1888,10 @@ export function InvoicesRoute(): React.JSX.Element {
                 )}
               </Button>
             )}
-            {canCreate && (
+            {(orderMode ? can("order_requests", "create") : canCreate) && (
               <Button type="button" onClick={openCreateModal} className="h-9 text-xs">
                 <Plus className="mr-1.5 size-4" aria-hidden="true" />
-                New Invoice
+                {orderMode ? "New Order Request" : "New Invoice"}
               </Button>
             )}
           </div>
@@ -1678,6 +1921,10 @@ export function InvoicesRoute(): React.JSX.Element {
             <StatTile icon={FileText} label="Total Invoices" value={String(summary.totalInvoices)} tone="accent" />
           </div>
         )}
+
+        {orderMode && <OrderRequestsPanel orders={orders} error={ordersError} currency={currency} onOpen={setOpenOrderId} />}
+
+        {orderMode && <p className="mt-8 text-[11px] font-extrabold uppercase tracking-wider text-muted">Earlier documents</p>}
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-line pb-3">
           {FILTER_TABS.map((tab) => (
@@ -2247,8 +2494,8 @@ export function InvoicesRoute(): React.JSX.Element {
               hasDeliveryNote={viewingSale.delivery !== null}
             />
 
-            {(canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled") || canCreate ? (
-              <div className={cn("mt-2 grid gap-2", canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && canCreate ? "grid-cols-2" : "grid-cols-1")}>
+            {(canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled") || canDuplicate ? (
+              <div className={cn("mt-2 grid gap-2", canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && canDuplicate ? "grid-cols-2" : "grid-cols-1")}>
                 {canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && (
                   <Button
                     type="button"
@@ -2259,7 +2506,7 @@ export function InvoicesRoute(): React.JSX.Element {
                     Edit Invoice
                   </Button>
                 )}
-                {canCreate && (
+                {canDuplicate && (
                   <Button
                     type="button"
                     onClick={() => void handleDuplicateInvoice()}
@@ -2609,14 +2856,43 @@ export function InvoicesRoute(): React.JSX.Element {
         </form>
       </Modal>
 
+      {openOrderId && (
+        <OrderRequestModal
+          id={openOrderId}
+          currency={currency}
+          onClose={() => setOpenOrderId(null)}
+          onEdit={openEditOrder}
+          onOpenDocument={(saleId) => {
+            setOpenOrderId(null);
+            void openView(saleId);
+          }}
+          onChanged={() => {
+            void loadOrders();
+            void loadAll();
+          }}
+        />
+      )}
+
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={editingInvoiceId ? "Edit Invoice" : editingDraftId ? "New Invoice (from draft)" : "New Invoice"}
+        title={
+          orderMode
+            ? editingOrderId
+              ? "Edit Order Request"
+              : "New Order Request"
+            : editingInvoiceId
+              ? "Edit Invoice"
+              : editingDraftId
+                ? "New Invoice (from draft)"
+                : "New Invoice"
+        }
         description={
-          editingInvoiceId
-            ? "Only available while nothing has been paid yet — the storefront and items are re-priced from scratch on save."
-            : "Goods are considered delivered now — payment can be collected in full or over time."
+          orderMode
+            ? "Nothing is deducted until it's approved. Approval creates the invoice and takes the stock."
+            : editingInvoiceId
+              ? "Only available while nothing has been paid yet — the storefront and items are re-priced from scratch on save."
+              : "Goods are considered delivered now — payment can be collected in full or over time."
         }
         widthClassName="max-w-7xl"
       >
@@ -2703,10 +2979,132 @@ export function InvoicesRoute(): React.JSX.Element {
                 { value: "wholesale_sale", label: "Wholesale Sale" }
               ]}
             />
-            <Field label="Due Date" type="date" value={createDueDate} onChange={setCreateDueDate} required />
+            {!orderMode && <Field label="Due Date" type="date" value={createDueDate} onChange={setCreateDueDate} required />}
           </div>
 
-          {canChooseStockSource && (
+          {orderMode && (
+            <div className="mt-4 space-y-4 rounded-lg border border-line bg-soft/60 p-3.5">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Stock from</span>
+                <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg bg-white p-1">
+                  {(["storefront", "main_store"] as const).map((source) => (
+                    <button
+                      key={source}
+                      type="button"
+                      onClick={() => setOrderStockSource(source)}
+                      disabled={source === "main_store" && !canChooseStockSource}
+                      className={cn(
+                        "h-8 cursor-pointer rounded-md text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40",
+                        orderStockSource === source ? "bg-primary text-white" : "text-muted hover:bg-soft"
+                      )}
+                    >
+                      {source === "storefront" ? "Storefront" : "Main Store"}
+                    </button>
+                  ))}
+                </div>
+                {!canChooseStockSource && (
+                  <p className="mt-1 text-[11px] font-semibold text-muted">Main Store orders need the admin "Invoice stock from Main Store" setting.</p>
+                )}
+              </div>
+
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Payment</span>
+                {orderPaidLocked ? (
+                  <p className="mt-1.5 text-xs font-extrabold text-success">
+                    Paid before delivery · {orderPaidLocked.methodName}
+                    {orderPaidLocked.reference ? ` · ${orderPaidLocked.reference}` : ""} · {currency} {formatCents(orderPaidLocked.amountCents)}. The total can't change.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg bg-white p-1">
+                      {(
+                        [
+                          ["cash_before_delivery", "Cash before delivery"],
+                          ["pay_later", "Pay later"]
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setOrderPayMode(mode)}
+                          disabled={Boolean(editingOrderId) && mode === "cash_before_delivery"}
+                          className={cn(
+                            "h-8 cursor-pointer rounded-md text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40",
+                            orderPayMode === mode ? "bg-primary text-white" : "text-muted hover:bg-soft"
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {orderPayMode === "pay_later" ? (
+                      <div className="mt-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {[7, 14, 21, 30].map((days) => (
+                            <button
+                              key={days}
+                              type="button"
+                              onClick={() => setOrderPayDays(days)}
+                              className={cn(
+                                "h-8 cursor-pointer rounded-full border px-3 text-xs font-extrabold",
+                                orderPayDays === days ? "border-primary bg-primary text-white" : "border-line bg-white text-ink"
+                              )}
+                            >
+                              {days} days
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setOrderPayDays("custom")}
+                            className={cn(
+                              "h-8 cursor-pointer rounded-full border px-3 text-xs font-extrabold",
+                              orderPayDays === "custom" ? "border-primary bg-primary text-white" : "border-line bg-white text-ink"
+                            )}
+                          >
+                            Custom
+                          </button>
+                        </div>
+                        {orderPayDays === "custom" && (
+                          <Field label="Days to pay" type="number" value={orderCustomDays} onChange={setOrderCustomDays} placeholder="e.g. 45" className="mt-2.5" />
+                        )}
+                      </div>
+                    ) : (
+                      <div className="mt-2.5 grid grid-cols-2 gap-3">
+                        <p className="col-span-2 text-xs font-semibold text-ink">
+                          The customer pays the full {currency} {formatCents(createTotals.grandTotalCents)} now.
+                        </p>
+                        <SelectField
+                          label="Paid by"
+                          value={initialPaymentMethodId}
+                          onChange={setInitialPaymentMethodId}
+                          options={[
+                            { value: "", label: "Select payment method" },
+                            ...activePaymentMethods.map((method) => ({ value: method.id, label: method.name }))
+                          ]}
+                        />
+                        {selectedInitialMethod?.requiresReference && (
+                          <Field label="Reference" value={initialPaymentReference} onChange={setInitialPaymentReference} placeholder="e.g. M-Pesa code" />
+                        )}
+                        {selectedInitialMethod?.code === "MPESA" && (
+                          <div className="col-span-2">
+                            {renderMpesaVerify(
+                              createMpesaState,
+                              effectiveCreateLocationId,
+                              initialPaymentReference,
+                              createTotals.grandTotalCents,
+                              setInitialPaymentReference
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {lineStockChoice && (
             <p className="mt-3 text-[11px] font-semibold text-muted">
               Each product line can take its stock from this storefront or straight from the Main Store (this storefront's earmarked stock first, then unallocated) — use the line's Stock select. No transfer needed.
             </p>
@@ -2782,7 +3180,7 @@ export function InvoicesRoute(): React.JSX.Element {
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />
 
-          {!editingInvoiceId && (
+          {!editingInvoiceId && !orderMode && (
             <div className="mt-4">
               <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-soft px-3.5 py-2.5">
                 <input
@@ -2994,7 +3392,7 @@ export function InvoicesRoute(): React.JSX.Element {
                               ? createLineStock.get(line.productId)?.find((b) => b.locationId === effectiveCreateLocationId)
                               : undefined;
                             const mainStoreQuantity = createMainStoreAvailability.get(line.productId);
-                            const activeSource: InvoiceStockSource | null = line.isLocallySourced ? null : canChooseStockSource ? line.stockSource : "storefront";
+                            const activeSource: InvoiceStockSource | null = line.isLocallySourced ? null : lineStockChoice ? line.stockSource : "storefront";
                             const pills: Array<{ key: InvoiceStockSource; label: string; quantity: number; title: string }> = [];
                             if (storefrontBalance) {
                               pills.push({
@@ -3112,7 +3510,7 @@ export function InvoicesRoute(): React.JSX.Element {
                               />
                               Sourced
                             </label>
-                            {canChooseStockSource && !line.isLocallySourced && (
+                            {lineStockChoice && !line.isLocallySourced && (
                               <select
                                 value={line.stockSource}
                                 onChange={(event) => updateCreateStockSource(line.key, event.target.value as InvoiceStockSource)}
@@ -3236,7 +3634,7 @@ export function InvoicesRoute(): React.JSX.Element {
             >
               Cancel
             </Button>
-            {!editingInvoiceId && (
+            {!editingInvoiceId && !orderMode && (
               <Button
                 type="button"
                 onClick={() => void saveAsDraft()}
@@ -3248,9 +3646,29 @@ export function InvoicesRoute(): React.JSX.Element {
                 {editingDraftId ? "Update Draft" : "Save as Draft"}
               </Button>
             )}
+            {orderMode && canApproveOrders && !editingOrderId && (
+              <Button type="submit" data-approve="1" disabled={createSaving} className="h-9 bg-success text-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+                {createSaving ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+                Create &amp; Approve
+              </Button>
+            )}
             <Button type="submit" disabled={createSaving || savingDraft} className="h-9 text-xs disabled:cursor-not-allowed disabled:opacity-50">
               {createSaving ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
-              {editingInvoiceId ? (createSaving ? "Saving..." : "Save Changes") : createSaving ? "Creating..." : "Create Invoice"}
+              {orderMode
+                ? editingOrderId
+                  ? createSaving
+                    ? "Saving..."
+                    : "Save Changes"
+                  : createSaving
+                    ? "Sending..."
+                    : "Submit for Approval"
+                : editingInvoiceId
+                  ? createSaving
+                    ? "Saving..."
+                    : "Save Changes"
+                  : createSaving
+                    ? "Creating..."
+                    : "Create Invoice"}
             </Button>
               </div>
             </div>

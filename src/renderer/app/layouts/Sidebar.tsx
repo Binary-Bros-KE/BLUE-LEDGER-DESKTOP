@@ -21,7 +21,9 @@ import { usePurchaseRequisitionAlertsStore } from "@renderer/shared/stores/purch
 import { useSubscriptionAlertsStore } from "@renderer/shared/stores/subscription-alerts-store";
 import { cn } from "@renderer/shared/lib/cn";
 import { smallLogoBoxClassName } from "@renderer/shared/lib/logo";
-import { canViewNavItem, navGroups, type NavItem } from "./navigation";
+import { canViewNavItem, HIDDEN_WITH_ORDER_APPROVALS, navGroups, type NavItem } from "./navigation";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import { useOrderRequestAlertsStore } from "@renderer/shared/stores/order-request-alerts-store";
 
 const EXPANDED_WIDTH = 272;
 const COLLAPSED_WIDTH = 80;
@@ -43,6 +45,8 @@ export function Sidebar(): React.JSX.Element {
   const pendingRequisitionCount = usePurchaseRequisitionAlertsStore((state) => state.pending.length);
   const pendingSubscriptionReminders = useSubscriptionAlertsStore((state) => state.pendingCount);
   const newOnlineOrderCount = useOnlineOrderAlertsStore((state) => state.newCount);
+  const orderApprovals = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "orderApprovals"));
+  const ordersNeedingMe = useOrderRequestAlertsStore((state) => state.needsMeCount);
   const templateId = useWebsiteStore((state) => state.templateId);
   const setTemplateId = useWebsiteStore((state) => state.setTemplateId);
   const canViewWebsite = can("online_store", "view");
@@ -66,13 +70,14 @@ export function Sidebar(): React.JSX.Element {
           items: group.items.filter(
             (item) =>
               canViewNavItem(item, can) &&
+              (!orderApprovals || !HIDDEN_WITH_ORDER_APPROVALS.has(item.key)) &&
               (!DROPSHIP_KEYS.has(item.key) || hasDropship) &&
               (!WEBSITE_KEYS.has(item.key) || ecommerceEnabled) &&
               (!TEMPLATE_ONLY[item.key] || (templateId !== null && TEMPLATE_ONLY[item.key]!.includes(templateId)))
           )
         }))
         .filter((group) => group.items.length > 0),
-    [can, hasDropship, ecommerceEnabled, templateId]
+    [can, hasDropship, ecommerceEnabled, templateId, orderApprovals]
   );
 
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
@@ -199,6 +204,8 @@ export function Sidebar(): React.JSX.Element {
                             ? newOnlineOrderCount
                           : item.key === "subscriptions"
                             ? pendingSubscriptionReminders
+                          : item.key === "invoices" && orderApprovals
+                            ? ordersNeedingMe
                             : 0
                       }
                       onSelect={() => setActiveNavKey(item.key)}
