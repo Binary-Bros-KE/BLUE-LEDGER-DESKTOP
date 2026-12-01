@@ -13,6 +13,8 @@ export type DeliveryNoteRow = {
   rider_phone: string | null;
   rider_company: string | null;
   rider_vehicle_description: string | null;
+  /** JSON array of rider ids going out with the main one (migration 120). */
+  other_rider_ids: string;
   recipient_name: string;
   country: string | null;
   town: string | null;
@@ -163,6 +165,29 @@ export function setDeliveryNoteDeliveredRow(id: string, delivered: boolean): Del
   return row;
 }
 
+/** The other riders' ids, in the order they were picked (unknown ids dropped). */
+export function parseOtherRiderIds(value: string | null | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** "Name · phone" for each other rider still on this device. */
+function otherRiderLabels(value: string | null | undefined): string[] {
+  const ids = parseOtherRiderIds(value);
+  if (ids.length === 0) return [];
+  const rows = getDatabase()
+    .prepare(`SELECT id, name, phone FROM riders WHERE id IN (${ids.map(() => "?").join(", ")})`)
+    .all(...ids) as Array<{ id: string; name: string; phone: string | null }>;
+  return ids
+    .map((id) => rows.find((rider) => rider.id === id))
+    .filter((rider): rider is { id: string; name: string; phone: string | null } => Boolean(rider))
+    .map((rider) => [rider.name, rider.phone].filter(Boolean).join(" · "));
+}
+
 export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
   return {
     id: row.id,
@@ -172,6 +197,7 @@ export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
     riderPhone: row.rider_phone,
     riderCompany: row.rider_company,
     riderVehicleDescription: row.rider_vehicle_description,
+    otherRiders: otherRiderLabels(row.other_rider_ids),
     recipientName: row.recipient_name,
     country: row.country,
     town: row.town,

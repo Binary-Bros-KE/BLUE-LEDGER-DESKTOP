@@ -90,6 +90,8 @@ export type SaleDelivery = {
   riderPhone: string | null;
   riderCompany: string | null;
   riderVehicleDescription: string | null;
+  /** Riders going out with the main one, "Name · phone" (custom profile feature "multipleRiders"). */
+  otherRiders: string[];
   recipientName: string;
   country: string | null;
   town: string | null;

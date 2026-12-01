@@ -34,6 +34,8 @@ export type DeliveryNoteViewModel = {
   riderPhone: string | null;
   riderCompany: string | null;
   riderVehicleDescription: string | null;
+  /** Riders going out with the main one, "Name · phone". */
+  otherRiders: string[];
   isDelivered: boolean;
   deliveredAt: string | null;
 };
@@ -60,6 +62,7 @@ export function buildDeliveryNoteViewModel(
     riderPhone: delivery.riderPhone,
     riderCompany: delivery.riderCompany,
     riderVehicleDescription: delivery.riderVehicleDescription,
+    otherRiders: delivery.otherRiders ?? [],
     isDelivered: delivery.isDelivered,
     deliveredAt: delivery.deliveredAt
   };

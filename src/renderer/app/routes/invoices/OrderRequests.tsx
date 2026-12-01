@@ -8,7 +8,9 @@ import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { formatCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { Rider } from "@shared/types/rider";
-import type { OrderRequestDetail, OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
+import type { OrderReleaseInput, OrderRequestDetail, OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 
 /**
  * Customer Order Requests (custom profile "orderApprovals"; SERVER order-request-service.ts) on the
@@ -318,6 +320,11 @@ export function OrderRequestModal({
               </p>
               {order.invoiceNumber && <p className="font-extrabold text-ink">Invoice {order.invoiceNumber}</p>}
               {order.deliveryNoteNumber && order.status !== "approved" && <p>Delivery note {order.deliveryNoteNumber}</p>}
+              {(order.dispatchRiders ?? []).length > 0 && (
+                <p data-no-relabel>
+                  {(order.dispatchRiders ?? []).length > 1 ? "Riders" : "Rider"} {(order.dispatchRiders ?? []).join(", ")}
+                </p>
+              )}
             </div>
             <div>
               <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted">History</p>
@@ -497,10 +504,13 @@ function DispatchModal({
   order: OrderRequestDetail;
   busy: boolean;
   onClose: () => void;
-  onDispatch: (input: { riderId?: string; recipientName: string; country: string; town: string; physicalAddress: string; notes: string }) => void;
+  onDispatch: (input: OrderReleaseInput) => void;
 }): React.JSX.Element {
+  const multipleRiders = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "multipleRiders"));
   const [riders, setRiders] = useState<Rider[]>([]);
   const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
+  const [otherRiderIds, setOtherRiderIds] = useState<string[]>([]);
+  const otherChoices = riders.filter((rider) => rider.id !== riderId);
   const [recipientName, setRecipientName] = useState(order.delivery?.recipientName ?? order.customerName);
   const [physicalAddress, setPhysicalAddress] = useState(order.delivery?.physicalAddress ?? "");
   const [town, setTown] = useState(order.delivery?.town ?? "");
@@ -527,6 +537,31 @@ function DispatchModal({
           onChange={setRiderId}
           options={[{ value: "", label: "No rider" }, ...riders.map((rider) => ({ value: rider.id, label: rider.name }))]}
         />
+        {multipleRiders && riderId && otherChoices.length > 0 && (
+          <div className="sm:col-span-2">
+            <p className="text-xs font-extrabold text-ink">Other riders going with them</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {otherChoices.map((rider) => {
+                const picked = otherRiderIds.includes(rider.id);
+                return (
+                  <button
+                    key={rider.id}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => setOtherRiderIds((ids) => (picked ? ids.filter((id) => id !== rider.id) : [...ids, rider.id]))}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-bold",
+                      picked ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:bg-soft"
+                    )}
+                    data-no-relabel
+                  >
+                    {rider.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={2} className="sm:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -540,6 +575,8 @@ function DispatchModal({
             if (!recipientName.trim() || !physicalAddress.trim()) return showErrorToast("Recipient and delivery address are required");
             onDispatch({
               ...(riderId ? { riderId } : {}),
+              // Only riders still picked and never the main one (it may have changed since).
+              ...(multipleRiders && riderId ? { otherRiderIds: otherRiderIds.filter((id) => id !== riderId) } : {}),
               recipientName: recipientName.trim(),
               physicalAddress: physicalAddress.trim(),
               town: town.trim(),

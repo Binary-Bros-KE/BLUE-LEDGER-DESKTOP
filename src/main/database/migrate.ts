@@ -3884,6 +3884,15 @@ const migrations = [
     ALTER TABLE expenses ADD COLUMN approval_decided_at TEXT;
     ALTER TABLE expenses ADD COLUMN approval_note TEXT;
   `
+  },
+  {
+    // Custom profile feature "multipleRiders" (shared/lib/custom-profiles.ts): riders going out with
+    // the main one (rider_id), a JSON array of rider ids. Synced as delivery.otherRiderIds.
+    version: 120,
+    name: "delivery_note_other_riders",
+    sql: `
+    ALTER TABLE delivery_notes ADD COLUMN other_rider_ids TEXT NOT NULL DEFAULT '[]';
+  `
   }
 ] as const;
 

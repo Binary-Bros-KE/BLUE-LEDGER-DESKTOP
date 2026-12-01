@@ -194,6 +194,7 @@ export function DeliveryNotePreview({
               <DeliveryField label="Phone" value={delivery.riderPhone} />
               <DeliveryField label="Company" value={delivery.riderCompany} />
               <DeliveryField label="Vehicle" value={delivery.riderVehicleDescription} />
+              {(delivery.otherRiders ?? []).length > 0 && <DeliveryField label="Also" value={(delivery.otherRiders ?? []).join(", ")} />}
             </div>
           </div>
         </div>

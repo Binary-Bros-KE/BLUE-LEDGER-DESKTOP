@@ -2386,6 +2386,7 @@ function buildDeliveryNoteHtml(vm: DeliveryNoteViewModel, logo: DocumentLogo): s
     ${deliveryNoteField("Name", vm.riderName ?? "Not assigned")}
     ${deliveryNoteField("Phone", vm.riderPhone)}
     ${deliveryNoteField("Vehicle", vm.riderVehicleDescription)}
+    ${vm.otherRiders.length > 0 ? deliveryNoteField("Also", vm.otherRiders.join(", ")) : ""}
 
     <div class="divider"></div>
     <div class="footer">
@@ -2449,6 +2450,7 @@ function buildDeliveryNoteThermalHtml(vm: DeliveryNoteViewModel): string {
     ${deliveryNoteThermalField("Name", vm.riderName ?? "Not assigned")}
     ${deliveryNoteThermalField("Phone", vm.riderPhone)}
     ${deliveryNoteThermalField("Vehicle", vm.riderVehicleDescription)}
+    ${vm.otherRiders.length > 0 ? deliveryNoteThermalField("Also", vm.otherRiders.join(", ")) : ""}
     <hr/>
     <p class="muted">
       ${escapeHtml(vm.sourceDocumentLabel)}: ${escapeHtml(vm.sourceDocumentNumber ?? "-")}<br/>

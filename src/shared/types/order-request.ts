@@ -105,6 +105,8 @@ export type OrderRequestContent = {
 
 export type OrderRequestDetail = OrderRequestListItem & {
   dueDate: string;
+  /** Once dispatched: every rider taking it, main one first (absent from an older server). */
+  dispatchRiders?: string[];
   invoiceNotes: string | null;
   lines: Array<{
     productId: string;
@@ -131,4 +133,13 @@ export type OrderRequestDetail = OrderRequestListItem & {
 };
 
 /** The delivery note the stock location attaches on dispatch (its fee was fixed at approval). */
-export type OrderReleaseInput = { riderId?: string | undefined; recipientName: string; country: string; town: string; physicalAddress: string; notes: string };
+export type OrderReleaseInput = {
+  riderId?: string | undefined;
+  /** Riders going out with the main one (custom profile feature "multipleRiders"). */
+  otherRiderIds?: string[] | undefined;
+  recipientName: string;
+  country: string;
+  town: string;
+  physicalAddress: string;
+  notes: string;
+};
