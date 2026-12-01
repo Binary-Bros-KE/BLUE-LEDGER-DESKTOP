@@ -25,6 +25,7 @@ function insideSkipped(element: Element | null): boolean {
 /**
  * Shows a custom profile's own wording (shared/lib/custom-profiles.ts) on every screen without each
  * screen knowing about it: rewrites visible text once, then again whenever React renders new text.
+ * Give it a softwareRelabeler, which only rewrites the software's own phrases, never data.
  * Idempotent (a replacement never contains its own usual word), so its own writes settle at once.
  * Returns a stop function; does nothing for a business without terms.
  */

@@ -4,7 +4,8 @@ import { join } from "node:path";
 import electron from "electron";
 import type { BrowserWindow as BrowserWindowType } from "electron";
 import * as tenantRepository from "@main/database/repositories/tenant-repository";
-import { relabeler, relabelHtml } from "@shared/lib/custom-profiles";
+import { relabelHtml, softwareRelabeler } from "@shared/lib/custom-profiles";
+import { SOFTWARE_PHRASES } from "@shared/lib/relabel-phrases.generated";
 
 const { app } = electron;
 
@@ -23,8 +24,9 @@ const { app } = electron;
  * pattern this replaces. */
 export async function loadHtmlIntoWindow(win: BrowserWindowType, html: string): Promise<void> {
   const tempPath = join(app.getPath("temp"), `blue-ledger-print-${randomUUID()}.html`);
-  // A custom profile's own wording (e.g. Invoice → Customer Order Request) on every PDF and printout.
-  const relabel = relabeler(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()));
+  // A custom profile's own wording (e.g. Invoice → Customer Order Request) on every PDF and printout;
+  // only the software's wording, never the document's data.
+  const relabel = softwareRelabeler(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), SOFTWARE_PHRASES);
   await writeFile(tempPath, relabelHtml(html, relabel), "utf-8");
   try {
     await win.loadFile(tempPath);

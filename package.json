@@ -4,9 +4,11 @@
   "description": "Offline-first multi-tenant POS desktop client for Blue Ledger.",
   "main": "./out/main/index.js",
   "scripts": {
+    "predev": "node scripts/relabel-phrases.mjs src src/shared/lib/custom-profiles.ts src/shared/lib/relabel-phrases.generated.ts",
     "dev": "electron-vite dev",
     "test": "node --no-warnings --import ./tests/register-ts.mjs --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "prebuild": "node scripts/relabel-phrases.mjs src src/shared/lib/custom-profiles.ts src/shared/lib/relabel-phrases.generated.ts",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "package": "npm run build && electron-builder --dir",
