@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, PackageCheck, Truck, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, PackageCheck, Truck, X, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
@@ -510,7 +510,12 @@ function DispatchModal({
   const [riders, setRiders] = useState<Rider[]>([]);
   const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
   const [otherRiderIds, setOtherRiderIds] = useState<string[]>([]);
-  const otherChoices = riders.filter((rider) => rider.id !== riderId);
+  // Picked riders show as chips; the dropdown offers only the rest, so a long rider list stays one control.
+  const pickedOthers = otherRiderIds
+    .filter((id) => id !== riderId)
+    .map((id) => riders.find((rider) => rider.id === id))
+    .filter((rider): rider is Rider => Boolean(rider));
+  const otherChoices = riders.filter((rider) => rider.id !== riderId && !otherRiderIds.includes(rider.id));
   const [recipientName, setRecipientName] = useState(order.delivery?.recipientName ?? order.customerName);
   const [physicalAddress, setPhysicalAddress] = useState(order.delivery?.physicalAddress ?? "");
   const [town, setTown] = useState(order.delivery?.town ?? "");
@@ -537,29 +542,39 @@ function DispatchModal({
           onChange={setRiderId}
           options={[{ value: "", label: "No rider" }, ...riders.map((rider) => ({ value: rider.id, label: rider.name }))]}
         />
-        {multipleRiders && riderId && otherChoices.length > 0 && (
+        {multipleRiders && riderId && (pickedOthers.length > 0 || otherChoices.length > 0) && (
           <div className="sm:col-span-2">
             <p className="text-xs font-extrabold text-ink">Other riders going with them</p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {otherChoices.map((rider) => {
-                const picked = otherRiderIds.includes(rider.id);
-                return (
-                  <button
-                    key={rider.id}
-                    type="button"
-                    aria-pressed={picked}
-                    onClick={() => setOtherRiderIds((ids) => (picked ? ids.filter((id) => id !== rider.id) : [...ids, rider.id]))}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-bold",
-                      picked ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:bg-soft"
-                    )}
-                    data-no-relabel
-                  >
+            {pickedOthers.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {pickedOthers.map((rider) => (
+                  <span key={rider.id} className="inline-flex items-center gap-1 rounded-full bg-primary py-1 pl-3 pr-1 text-xs font-bold text-white" data-no-relabel>
                     {rider.name}
-                  </button>
-                );
-              })}
-            </div>
+                    <button
+                      type="button"
+                      onClick={() => setOtherRiderIds((ids) => ids.filter((id) => id !== rider.id))}
+                      aria-label={`Remove ${rider.name}`}
+                      className="grid size-5 place-items-center rounded-full hover:bg-white/20"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {otherChoices.length > 0 && (
+              <SelectField
+                label=""
+                value=""
+                onChange={(picked) => {
+                  if (picked) setOtherRiderIds((ids) => [...ids, picked]);
+                }}
+                options={[
+                  { value: "", label: pickedOthers.length > 0 ? "Add another rider" : "Add a rider" },
+                  ...otherChoices.map((rider) => ({ value: rider.id, label: rider.name }))
+                ]}
+              />
+            )}
           </div>
         )}
         <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={2} className="sm:col-span-2" />
