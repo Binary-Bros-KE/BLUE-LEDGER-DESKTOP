@@ -4,7 +4,12 @@ import * as employeeRepository from "@main/database/repositories/employee-reposi
 import * as locationRepository from "@main/database/repositories/location-repository";
 import * as roleRepository from "@main/database/repositories/role-repository";
 import { hashSecret } from "@main/lib/password-hash";
-import { getCurrentBranchScope, getCurrentEmployeeId, requirePermission } from "@main/services/auth-service";
+import {
+  getCurrentBranchScope,
+  getCurrentEmployeeId,
+  getCurrentIsSuperAdmin,
+  requirePermission
+} from "@main/services/auth-service";
 import { deleteManagedEmployeePhoto, finalizeEmployeePhotoPath } from "@main/services/image-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import { employeeCreateSchema, employeeUpdateSchema, type EmployeeCreateInput } from "@shared/schemas/employee";
@@ -129,12 +134,17 @@ export function ensureDefaultSystemEmployee(tenantId: string): void {
   );
 }
 
+/** A Super Admin sees every branch's staff (as on the phone) even when assigned a home branch;
+ * everyone else only sees their own branch. */
+function employeeListScope(): string | null {
+  return getCurrentIsSuperAdmin() ? null : getCurrentBranchScope();
+}
+
 export function listEmployees(): EmployeeListItem[] {
   requirePermission("employees", "view");
   const { tenantId } = getCurrentTenant();
-  const locationId = getCurrentBranchScope();
   return employeeRepository
-    .findAllEmployeeRows(tenantId, locationId)
+    .findAllEmployeeRows(tenantId, employeeListScope())
     .map(employeeRepository.mapEmployeeListRow);
 }
 
@@ -144,9 +154,8 @@ export function listEmployees(): EmployeeListItem[] {
 export function listEmployeesForSalaryPicker(): EmployeeListItem[] {
   requirePermission("salaries", "create");
   const { tenantId } = getCurrentTenant();
-  const locationId = getCurrentBranchScope();
   return employeeRepository
-    .findAllEmployeeRows(tenantId, locationId)
+    .findAllEmployeeRows(tenantId, employeeListScope())
     .map(employeeRepository.mapEmployeeListRow);
 }
 
