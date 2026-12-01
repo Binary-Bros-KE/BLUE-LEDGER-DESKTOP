@@ -33,7 +33,7 @@ import { PRINTER_SETTINGS_STORAGE_KEY } from "@shared/constants/app";
 import { softwareRelabeler } from "@shared/lib/custom-profiles";
 import { SOFTWARE_PHRASES } from "@shared/lib/relabel-phrases.generated";
 import { formatDocumentDate } from "@shared/lib/date";
-import { buildDeliveryNoteViewModel, type DeliveryNoteViewModel } from "@shared/lib/delivery-note";
+import { buildDeliveryNoteViewModel, riderHeading, type DeliveryNoteViewModel } from "@shared/lib/delivery-note";
 import { groupItemsBySections } from "@shared/lib/document-sections";
 import { buildReceiptViewModel, formatReceiptCents, type ReceiptViewModel } from "@shared/lib/receipt";
 import {
@@ -2382,11 +2382,20 @@ function buildDeliveryNoteHtml(vm: DeliveryNoteViewModel, logo: DocumentLogo): s
     ${deliveryNoteField("Town", townCountry || null)}
     ${deliveryNoteField("Notes", vm.deliveryNotes)}
 
-    <p class="section-label">Rider</p>
-    ${deliveryNoteField("Name", vm.riderName ?? "Not assigned")}
-    ${deliveryNoteField("Phone", vm.riderPhone)}
-    ${deliveryNoteField("Vehicle", vm.riderVehicleDescription)}
-    ${vm.otherRiders.length > 0 ? deliveryNoteField("Also", vm.otherRiders.join(", ")) : ""}
+    ${
+      vm.riders.length === 0
+        ? `<p class="section-label">Rider</p>${deliveryNoteField("Name", "Not assigned")}`
+        : vm.riders
+            .map(
+              (rider, index) => `${index > 0 ? '<div class="divider"></div>' : ""}
+    <p class="section-label">${escapeHtml(riderHeading(index, vm.riders.length))}</p>
+    ${deliveryNoteField("Name", rider.name)}
+    ${deliveryNoteField("Phone", rider.phone)}
+    ${deliveryNoteField("Company", rider.company)}
+    ${deliveryNoteField("Vehicle", rider.vehicleDescription)}`
+            )
+            .join("")
+    }
 
     <div class="divider"></div>
     <div class="footer">
@@ -2446,11 +2455,20 @@ function buildDeliveryNoteThermalHtml(vm: DeliveryNoteViewModel): string {
     ${deliveryNoteThermalField("Address", address)}
     ${deliveryNoteThermalField("Notes", vm.deliveryNotes)}
     <hr/>
-    <p class="section-label">Rider</p>
-    ${deliveryNoteThermalField("Name", vm.riderName ?? "Not assigned")}
-    ${deliveryNoteThermalField("Phone", vm.riderPhone)}
-    ${deliveryNoteThermalField("Vehicle", vm.riderVehicleDescription)}
-    ${vm.otherRiders.length > 0 ? deliveryNoteThermalField("Also", vm.otherRiders.join(", ")) : ""}
+    ${
+      vm.riders.length === 0
+        ? `<p class="section-label">Rider</p>${deliveryNoteThermalField("Name", "Not assigned")}`
+        : vm.riders
+            .map(
+              (rider, index) => `${index > 0 ? "<hr/>" : ""}
+    <p class="section-label">${escapeHtml(riderHeading(index, vm.riders.length))}</p>
+    ${deliveryNoteThermalField("Name", rider.name)}
+    ${deliveryNoteThermalField("Phone", rider.phone)}
+    ${deliveryNoteThermalField("Company", rider.company)}
+    ${deliveryNoteThermalField("Vehicle", rider.vehicleDescription)}`
+            )
+            .join("")
+    }
     <hr/>
     <p class="muted">
       ${escapeHtml(vm.sourceDocumentLabel)}: ${escapeHtml(vm.sourceDocumentNumber ?? "-")}<br/>

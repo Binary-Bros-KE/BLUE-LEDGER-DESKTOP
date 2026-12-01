@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDatabase } from "@main/database/connection";
-import type { SaleDelivery } from "@shared/types/sale";
+import type { DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteRow = {
   id: string;
@@ -175,17 +175,17 @@ export function parseOtherRiderIds(value: string | null | undefined): string[] {
   }
 }
 
-/** "Name · phone" for each other rider still on this device. */
-function otherRiderLabels(value: string | null | undefined): string[] {
+/** Each other rider still on this device, in full, in the order they were picked. */
+function otherRiderDetails(value: string | null | undefined): DeliveryRiderDetails[] {
   const ids = parseOtherRiderIds(value);
   if (ids.length === 0) return [];
   const rows = getDatabase()
-    .prepare(`SELECT id, name, phone FROM riders WHERE id IN (${ids.map(() => "?").join(", ")})`)
-    .all(...ids) as Array<{ id: string; name: string; phone: string | null }>;
+    .prepare(`SELECT id, name, phone, company, vehicle_description FROM riders WHERE id IN (${ids.map(() => "?").join(", ")})`)
+    .all(...ids) as Array<{ id: string; name: string; phone: string | null; company: string | null; vehicle_description: string | null }>;
   return ids
     .map((id) => rows.find((rider) => rider.id === id))
-    .filter((rider): rider is { id: string; name: string; phone: string | null } => Boolean(rider))
-    .map((rider) => [rider.name, rider.phone].filter(Boolean).join(" · "));
+    .filter((rider) => rider !== undefined)
+    .map((rider) => ({ name: rider.name, phone: rider.phone, company: rider.company, vehicleDescription: rider.vehicle_description }));
 }
 
 export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
@@ -197,7 +197,7 @@ export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
     riderPhone: row.rider_phone,
     riderCompany: row.rider_company,
     riderVehicleDescription: row.rider_vehicle_description,
-    otherRiders: otherRiderLabels(row.other_rider_ids),
+    otherRiderDetails: otherRiderDetails(row.other_rider_ids),
     recipientName: row.recipient_name,
     country: row.country,
     town: row.town,

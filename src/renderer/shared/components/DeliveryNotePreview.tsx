@@ -7,6 +7,7 @@ import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { Location } from "@shared/types/location";
+import { deliveryRiders, riderHeading } from "@shared/lib/delivery-note";
 import type { SaleDelivery } from "@shared/types/sale";
 import type { ShareDocumentEntity } from "@shared/types/share";
 import type { TenantContext } from "@shared/types/tenant";
@@ -147,6 +148,7 @@ export function DeliveryNotePreview({
   }
 
   const addressLine = [delivery.town, delivery.country].filter(Boolean).join(", ");
+  const riders = deliveryRiders(delivery);
 
   return (
     <div>
@@ -188,14 +190,25 @@ export function DeliveryNotePreview({
             </div>
           </div>
           <div className="border-t border-dashed border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-            <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Rider</p>
-            <div className="mt-1.5 space-y-1">
-              <DeliveryField label="Name" value={delivery.riderName ?? "Not assigned"} />
-              <DeliveryField label="Phone" value={delivery.riderPhone} />
-              <DeliveryField label="Company" value={delivery.riderCompany} />
-              <DeliveryField label="Vehicle" value={delivery.riderVehicleDescription} />
-              {(delivery.otherRiders ?? []).length > 0 && <DeliveryField label="Also" value={(delivery.otherRiders ?? []).join(", ")} />}
-            </div>
+            {riders.length === 0 && (
+              <>
+                <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Rider</p>
+                <div className="mt-1.5 space-y-1">
+                  <DeliveryField label="Name" value="Not assigned" />
+                </div>
+              </>
+            )}
+            {riders.map((rider, index) => (
+              <div key={index} className={index > 0 ? "mt-3 border-t border-dashed border-line pt-3" : ""}>
+                <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">{riderHeading(index, riders.length)}</p>
+                <div className="mt-1.5 space-y-1">
+                  <DeliveryField label="Name" value={rider.name} />
+                  <DeliveryField label="Phone" value={rider.phone} />
+                  <DeliveryField label="Company" value={rider.company} />
+                  <DeliveryField label="Vehicle" value={rider.vehicleDescription} />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

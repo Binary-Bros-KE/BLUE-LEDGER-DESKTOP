@@ -1,4 +1,4 @@
-import type { SaleDelivery } from "@shared/types/sale";
+import type { DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteBusinessInfo = {
   businessName: string;
@@ -34,11 +34,25 @@ export type DeliveryNoteViewModel = {
   riderPhone: string | null;
   riderCompany: string | null;
   riderVehicleDescription: string | null;
-  /** Riders going out with the main one, "Name · phone". */
-  otherRiders: string[];
+  /** Every rider taking it, main one first, in full (empty when none is assigned). */
+  riders: DeliveryRiderDetails[];
   isDelivered: boolean;
   deliveredAt: string | null;
 };
+
+/** Every rider taking a delivery, main one first, in full (empty when none is assigned). */
+export function deliveryRiders(delivery: SaleDelivery): DeliveryRiderDetails[] {
+  if (!delivery.riderName) return [];
+  return [
+    { name: delivery.riderName, phone: delivery.riderPhone, company: delivery.riderCompany, vehicleDescription: delivery.riderVehicleDescription },
+    ...(delivery.otherRiderDetails ?? [])
+  ];
+}
+
+/** "Rider", or "Rider 1", "Rider 2"… when more than one goes. */
+export function riderHeading(index: number, count: number): string {
+  return count > 1 ? `Rider ${index + 1}` : "Rider";
+}
 
 export function buildDeliveryNoteViewModel(
   delivery: SaleDelivery,
@@ -62,7 +76,7 @@ export function buildDeliveryNoteViewModel(
     riderPhone: delivery.riderPhone,
     riderCompany: delivery.riderCompany,
     riderVehicleDescription: delivery.riderVehicleDescription,
-    otherRiders: delivery.otherRiders ?? [],
+    riders: deliveryRiders(delivery),
     isDelivered: delivery.isDelivered,
     deliveredAt: delivery.deliveredAt
   };
