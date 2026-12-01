@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getCurrentEmployeeId } from "@main/services/auth-service";
 import { API_BASE_URL } from "@main/services/license-service";
 import { getCloudIdentity, pullDeltas, resolveCloudRef, resolveLocalRef } from "@main/services/sync-engine";
@@ -125,6 +126,20 @@ export async function releaseOrderRequest(id: string, input: OrderReleaseInput):
   const detail = localDetail(await call<OrderRequestDetail>("/release", { id, input }));
   pullSoon();
   return detail;
+}
+
+/** A customer's balance brought forward (SERVER balance-forward-service.ts; Customers → Edit): an
+ * unpaid invoice that counts in what they owe, never as a sale. Online only, like order requests. */
+export async function createBalanceForward(
+  customerId: string,
+  input: { amountCents: number; asOfDate: string; notes: string }
+): Promise<{ id: string; invoiceNumber: string }> {
+  const result = await call<{ id: string; invoiceNumber: string }>("/balance-forward", {
+    id: resolveCloudRef("customers", customerId),
+    input: { ...input, id: randomUUID() }
+  });
+  pullSoon();
+  return result;
 }
 
 export async function deliverOrderRequest(id: string): Promise<OrderRequestDetail> {

@@ -10,6 +10,7 @@ import {
   deliverOrderRequest,
   getOrderCustomerBalance,
   getOrderRequest,
+  createBalanceForward,
   listOrderRequests,
   rejectOrderRequest,
   releaseOrderRequest,
@@ -854,6 +855,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.customerCreate, (_event, input: unknown) => createCustomer(input));
   ipcMain.handle(ipcChannels.customerUpdate, (_event, id: string, input: unknown) =>
     updateCustomer(id, input)
+  );
+  ipcMain.handle(
+    ipcChannels.customerBalanceForward,
+    (_event, id: string, input: { amountCents: number; asOfDate: string; notes: string }) => createBalanceForward(id, input)
   );
   ipcMain.handle(ipcChannels.customerSetStatus, (_event, id: string, status: CustomerStatus) =>
     setCustomerStatus(id, status)

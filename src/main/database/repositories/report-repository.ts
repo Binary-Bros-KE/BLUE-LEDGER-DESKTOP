@@ -101,6 +101,7 @@ export function findCompletedSaleRows(
       LEFT JOIN payment_methods pm ON pm.id = s.payment_method_id
       WHERE s.tenant_id = ? AND s.sale_status = 'completed'
         AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice')
+        AND s.is_balance_forward = 0
         AND s.payment_status != 'cancelled'
         AND ${EXCLUDE_UNPAID_INVOICES}
         AND s.completed_at >= ? AND s.completed_at < ?

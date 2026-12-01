@@ -148,6 +148,7 @@ export const ipcChannels = {
   customerGet: "customer:get",
   customerCreate: "customer:create",
   customerUpdate: "customer:update",
+  customerBalanceForward: "customer:balance-forward",
   customerSetStatus: "customer:set-status",
   supplierList: "supplier:list",
   supplierListPickerOptions: "supplier:list-picker-options",

@@ -17,7 +17,7 @@ const RETURN_NETTING_JOIN = `
   ) ret ON ret.sale_item_id = si.id
 `;
 const SALE_QUALIFYING_WHERE = `
-  s.tenant_id = ? AND s.sale_status = 'completed'
+  s.tenant_id = ? AND s.sale_status = 'completed' AND s.is_balance_forward = 0
   AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice')
   AND s.payment_status != 'cancelled'
   AND ${EXCLUDE_UNPAID_INVOICES}

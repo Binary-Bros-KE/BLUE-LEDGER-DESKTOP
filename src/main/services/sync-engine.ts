@@ -1063,6 +1063,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       notesSections: JSON.parse(row.notes_sections) as unknown,
       includeTaxBreakdown: Boolean(row.include_tax_breakdown),
       includeBusinessInfo: Boolean(row.include_business_info),
+      isBalanceForward: Boolean(row.is_balance_forward),
       payments: JSON.parse(row.payments) as unknown,
       mpesaVerifications: parseMpesaVerifications(row.mpesa_verifications),
       items,
@@ -2799,6 +2800,9 @@ function applySalePulledRow(row: Record<string, unknown>, force: boolean): void 
       ];
       db.prepare(`UPDATE sales SET ${setClauses.join(", ")} WHERE id = ?`).run(...values);
     }
+    // A customer's balance brought forward (migration 122). updated_at is unchanged, so this never
+    // queues the sale to push back.
+    db.prepare("UPDATE sales SET is_balance_forward = ? WHERE id = ?").run(row.isBalanceForward ? 1 : 0, id);
 
     db.prepare("DELETE FROM sale_items WHERE sale_id = ?").run(id);
     const items = (row.items as Array<Record<string, unknown>>) ?? [];

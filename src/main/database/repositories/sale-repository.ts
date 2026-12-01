@@ -51,6 +51,8 @@ export type SaleRow = {
   notes: string | null;
   include_tax_breakdown: number;
   include_business_info: number;
+  /** Migration 122: 1 = a customer's balance brought forward, never a sale. */
+  is_balance_forward: number;
   invoice_number: string | null;
   invoice_date: string | null;
   due_date: string | null;

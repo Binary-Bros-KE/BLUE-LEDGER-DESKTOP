@@ -5,7 +5,7 @@ import { getDatabase } from "@main/database/connection";
 const EXCLUDE_VOIDED = `s.id NOT IN (SELECT sale_id FROM sale_voids WHERE status = 'approved')`;
 const EXCLUDE_UNPAID_INVOICES = `(s.invoice_number IS NULL OR s.amount_paid_cents > 0)`;
 const SALE_QUALIFYING_WHERE = `
-  s.tenant_id = ? AND s.sale_status = 'completed'
+  s.tenant_id = ? AND s.sale_status = 'completed' AND s.is_balance_forward = 0
   AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice')
   AND s.payment_status != 'cancelled'
   AND ${EXCLUDE_UNPAID_INVOICES}

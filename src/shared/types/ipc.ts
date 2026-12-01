@@ -716,6 +716,10 @@ export type IpcInvokeMap = {
     args: [string, Record<string, unknown>];
     result: Customer;
   };
+  "customer:balance-forward": {
+    args: [string, { amountCents: number; asOfDate: string; notes: string }];
+    result: { id: string; invoiceNumber: string };
+  };
   "customer:set-status": {
     args: [string, CustomerStatus];
     result: Customer;
@@ -2000,6 +2004,10 @@ export type BlueLedgerApi = {
       id: string,
       input: Record<string, unknown>
     ) => Promise<IpcInvokeMap["customer:update"]["result"]>;
+    balanceForward: (
+      id: string,
+      input: { amountCents: number; asOfDate: string; notes: string }
+    ) => Promise<IpcInvokeMap["customer:balance-forward"]["result"]>;
     setStatus: (
       id: string,
       status: CustomerStatus

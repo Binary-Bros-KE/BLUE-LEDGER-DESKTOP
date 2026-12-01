@@ -32,6 +32,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "A sale only counts once money has actually changed hands: retail and wholesale sales are paid in full at checkout, so they always count; an invoice only counts once it has received at least one payment. An invoice nobody has paid anything toward yet is an open order, not a transaction — it won't appear in the Transactions list or any total on this page.",
     "A stock request can only be fulfilled by a Main Store transfer",
     "A storefront's own on-hand stock below this level is flagged \"Low\" throughout Main Store. Tax Mode only matters for Standard (VAT) products — Exempted and Zero-Rated have no tax either way.",
+    "Adds a &ldquo;Balance brought forward&rdquo; invoice to this customer: it counts in what they owe and is paid like any invoice, but is never counted as a sale.",
     "Adjust quantities to the available amount (0 leaves a line off), or mark it sourced from another shop, before completing the invoice.",
     "All invoices",
     "Allocated at Main Store",
@@ -361,7 +362,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
       ""
     ],
     [
-      "s.tenant_id = ? AND s.sale_status = 'completed' AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice') AND s.payment_status != 'cancelled' AND ",
+      "s.tenant_id = ? AND s.sale_status = 'completed' AND s.is_balance_forward = 0 AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice') AND s.payment_status != 'cancelled' AND ",
       " AND (? IS NULL OR s.location_id = ?) AND ",
       ""
     ]

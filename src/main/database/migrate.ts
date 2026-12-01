@@ -3903,6 +3903,16 @@ const migrations = [
     sql: `
     ALTER TABLE products ADD COLUMN is_raw_material INTEGER NOT NULL DEFAULT 0;
   `
+  },
+  {
+    // A customer's balance brought forward (SERVER balance-forward-service.ts): an unpaid invoice
+    // with no items that counts in what the customer owes, never as a sale. Synced as
+    // Sale.isBalanceForward; every revenue/sales report leaves it out.
+    version: 122,
+    name: "sale_balance_forward",
+    sql: `
+    ALTER TABLE sales ADD COLUMN is_balance_forward INTEGER NOT NULL DEFAULT 0;
+  `
   }
 ] as const;
 

@@ -10,6 +10,8 @@ import { showErrorToast } from "@renderer/shared/lib/toast";
 import { CUSTOMER_TYPE_OPTIONS, type Customer } from "@shared/types/customer";
 import type { CustomerPurchaseHistoryEntry } from "@shared/types/customer-report";
 import { CustomerSubscriptionsSection } from "./CustomerSubscriptionsSection";
+import { AdjustBalanceModal } from "./AdjustBalanceModal";
+import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 
 const KIND_LABEL: Record<string, string> = {
   retail_sale: "Retail Sale",
@@ -57,6 +59,8 @@ export function CustomerDetailModal({
 }): React.JSX.Element {
   const [history, setHistory] = useState<CustomerPurchaseHistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
+  const { can } = usePermissions();
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +80,8 @@ export function CustomerDetailModal({
       cancelled = true;
     };
   }, [customer.id]);
+
+  if (adjusting) return <AdjustBalanceModal customer={customer} onClose={() => setAdjusting(false)} />;
 
   return (
     <Modal
@@ -106,6 +112,15 @@ export function CustomerDetailModal({
           <InfoRow label="Current Balance" value={formatCents(customer.currentBalanceCents)} />
           <InfoRow label="Notes" value={customer.notes ?? "—"} />
         </Section>
+        {can("customers", "edit") && (
+          <button
+            type="button"
+            onClick={() => setAdjusting(true)}
+            className="rounded-lg border border-line bg-white px-3 py-2 text-xs font-extrabold text-ink hover:bg-soft"
+          >
+            Adjust Balance
+          </button>
+        )}
 
         <CustomerSubscriptionsSection customerId={customer.id} />
 
