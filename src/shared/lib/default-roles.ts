@@ -1,4 +1,5 @@
 import { PERMISSION_MODULES, type PermissionAction, type PermissionModuleKey, type PermissionsMap } from "@shared/types/role";
+import { profileRoleDefaults } from "@shared/lib/custom-profiles";
 import { withLaterModuleDefaults } from "@shared/lib/role-defaults";
 
 /** The built-in roles every tenant starts with — seeded by role-service.ts's ensureDefaultRoles, and
@@ -115,7 +116,12 @@ export const DEFAULT_SYSTEM_ROLES: Array<{
 /** A built-in role's out-of-the-box permissions by name, for "Restore defaults" — null for a custom
  * role. Modules added after the defaults were written (Purchase Requisitions) come out the way a role
  * reads them anyway (withLaterModuleDefaults), so a restored role matches a brand-new tenant's. */
-export function defaultPermissionsForRole(roleName: string): PermissionsMap | null {
+export function defaultPermissionsForRole(roleName: string, profiles: readonly string[] = []): PermissionsMap | null {
   const role = DEFAULT_SYSTEM_ROLES.find((r) => r.roleName.toLowerCase() === roleName.trim().toLowerCase());
-  return role ? withLaterModuleDefaults(structuredClone(role.permissions), role.roleName) : null;
+  if (!role) return null;
+  // A custom profile's own defaults for this role (shared/lib/custom-profiles.ts roleDefaults) go on top.
+  return {
+    ...withLaterModuleDefaults(structuredClone(role.permissions), role.roleName),
+    ...(profileRoleDefaults(profiles, role.roleName) as PermissionsMap)
+  };
 }

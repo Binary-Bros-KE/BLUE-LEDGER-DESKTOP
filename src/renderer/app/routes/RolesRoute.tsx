@@ -388,13 +388,13 @@ export function RolesRoute(): React.JSX.Element {
             </p>
           )}
 
-          {editingRole?.isSystemRole && !lockedFullAccess && defaultPermissionsForRole(editingRole.roleName) && (
+          {editingRole?.isSystemRole && !lockedFullAccess && defaultPermissionsForRole(editingRole.roleName, profileCodes ?? []) && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2">
               <p className="text-[11px] font-semibold text-muted">Puts every toggle back to how this role came out of the box. Nothing is saved until you click Save changes.</p>
               <Button
                 type="button"
                 onClick={() => {
-                  const defaults = defaultPermissionsForRole(editingRole.roleName);
+                  const defaults = defaultPermissionsForRole(editingRole.roleName, profileCodes ?? []);
                   if (defaults) setForm((prev) => ({ ...prev, permissions: defaults }));
                 }}
                 className="h-8 flex-none border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
