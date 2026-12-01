@@ -494,6 +494,17 @@ const api: BlueLedgerApi = {
     getCheckoutLayout: () => invoke("preferences:get-checkout-layout"),
     saveCheckoutLayout: (layout) => invoke("preferences:save-checkout-layout", layout)
   },
+  orderRequest: {
+    list: (status) => invoke("order-request:list", status),
+    get: (id) => invoke("order-request:get", id),
+    create: (input) => invoke("order-request:create", input),
+    update: (id, input) => invoke("order-request:update", id, input),
+    approve: (id) => invoke("order-request:approve", id),
+    reject: (id, reason) => invoke("order-request:reject", id, reason),
+    release: (id, input) => invoke("order-request:release", id, input),
+    deliver: (id) => invoke("order-request:deliver", id),
+    complete: (id) => invoke("order-request:complete", id)
+  },
   report: {
     salesFinancialOverview: (range) => invoke("report:sales-financial-overview", range),
     salesTransactions: (range) => invoke("report:sales-transactions", range),

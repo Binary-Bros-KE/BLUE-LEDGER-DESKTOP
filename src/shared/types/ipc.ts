@@ -1,4 +1,11 @@
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
+import type {
+  OrderReleaseInput,
+  OrderRequestContent,
+  OrderRequestDetail,
+  OrderRequestListItem,
+  OrderRequestStatus
+} from "./order-request";
 import type { UpdateStatusResult } from "./update";
 import type { PaymentHistoryResult, PaymentScheduleResult, WalletSummary } from "./subscription-payment";
 import type { BillingMpesaStatusResult, BillingStkPushResult } from "./billing-mpesa";
@@ -129,6 +136,15 @@ import type { CustomerStatementViewModel } from "./statement";
 import type { SupplierStatementViewModel } from "./supplier-statement";
 
 export type IpcInvokeMap = {
+  "order-request:list": { args: [OrderRequestStatus | undefined]; result: OrderRequestListItem[] };
+  "order-request:get": { args: [string]; result: OrderRequestDetail };
+  "order-request:create": { args: [OrderRequestContent & { id: string; approveNow?: boolean | undefined }]; result: OrderRequestDetail };
+  "order-request:update": { args: [string, OrderRequestContent]; result: OrderRequestDetail };
+  "order-request:approve": { args: [string]; result: OrderRequestDetail };
+  "order-request:reject": { args: [string, string]; result: OrderRequestDetail };
+  "order-request:release": { args: [string, OrderReleaseInput]; result: OrderRequestDetail };
+  "order-request:deliver": { args: [string]; result: OrderRequestDetail };
+  "order-request:complete": { args: [string]; result: OrderRequestDetail };
   "app:get-context": {
     args: [];
     result: AppContext;
@@ -2459,6 +2475,18 @@ export type BlueLedgerApi = {
   preferences: {
     getCheckoutLayout: () => Promise<CheckoutLayout>;
     saveCheckoutLayout: (layout: CheckoutLayout) => Promise<CheckoutLayout>;
+  };
+  /** Customer Order Requests — on the cloud, through main's order-request-service.ts (needs internet). */
+  orderRequest: {
+    list: (status?: OrderRequestStatus) => Promise<OrderRequestListItem[]>;
+    get: (id: string) => Promise<OrderRequestDetail>;
+    create: (input: OrderRequestContent & { id: string; approveNow?: boolean | undefined }) => Promise<OrderRequestDetail>;
+    update: (id: string, input: OrderRequestContent) => Promise<OrderRequestDetail>;
+    approve: (id: string) => Promise<OrderRequestDetail>;
+    reject: (id: string, reason: string) => Promise<OrderRequestDetail>;
+    release: (id: string, input: OrderReleaseInput) => Promise<OrderRequestDetail>;
+    deliver: (id: string) => Promise<OrderRequestDetail>;
+    complete: (id: string) => Promise<OrderRequestDetail>;
   };
   report: {
     salesFinancialOverview: (range: DateRangeInput) => Promise<SalesFinancialOverview>;

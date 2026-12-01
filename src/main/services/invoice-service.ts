@@ -48,6 +48,7 @@ import {
 } from "@shared/schemas/invoice";
 import type { InvoiceListItem, InvoiceSummary } from "@shared/types/invoice";
 import type { InvoiceStockSource, Sale, SalePayment, TransactionType } from "@shared/types/sale";
+import { assertMayInvoiceDirectly } from "@main/services/order-approvals-guard";
 
 const markPaidSchema = z.object({
   paymentMethodId: z.string().trim().min(1, "Select a payment method"),
@@ -362,6 +363,7 @@ export function getInvoiceSummary(): InvoiceSummary {
 
 /** Creates a new invoice — goods/services are considered delivered now, payment can follow over time. */
 export function createInvoice(input: unknown): Sale {
+  assertMayInvoiceDirectly();
   requirePermission("sales", "create");
   const parsed: CreateInvoiceInput = createInvoiceSchema.parse(input);
   assertStrictVerification(requireActiveSession(parsed.locationId).locationId, input);
@@ -428,6 +430,7 @@ function requireEditableUnpaidInvoice(id: string, tenantId: string): SaleRow {
  * source CAN change on edit: old lines restock to where they came from, new lines deduct from their
  * own source; a line sent without one keeps its matching existing line's (same product + variant). */
 export function updateInvoice(id: string, input: unknown): Sale {
+  assertMayInvoiceDirectly();
   requirePermission("sales", "edit");
   const parsed: UpdateInvoiceInput = updateInvoiceSchema.parse(input);
   const { tenantId } = getCurrentTenant();
@@ -582,6 +585,7 @@ export function markInvoicePaid(saleId: string, input: unknown): Sale {
  * the SAME storefront as the original, same as how converting a quotation auto-uses its own
  * storefront (see requireAcceptedQuotationAtActiveBranch). */
 export function duplicateInvoice(saleId: string): Sale {
+  assertMayInvoiceDirectly();
   requirePermission("sales", "create");
   const original = getSaleDetail(saleId);
   const { tenantId, employeeId, locationId } = requireActiveSession(original.locationId);

@@ -1,0 +1,124 @@
+// Customer Order Requests (custom profile "orderApprovals"). They live only on the cloud (SERVER
+// services/order-request-service.ts): this PC reads and acts on them through main's
+// order-request-service.ts. Mirrors SERVER's types; ids here are this PC's own (main translates).
+
+export type OrderRequestStatus = "pending" | "rejected" | "approved" | "released" | "delivered" | "completed";
+
+export type OrderStockSource = "storefront" | "main_store";
+
+/** What the signed-in employee may do with an order right now: the screens show exactly these. */
+export type OrderRequestActions = { edit: boolean; approve: boolean; reject: boolean; release: boolean; deliver: boolean; complete: boolean };
+
+export type OrderRequestPayment =
+  | { kind: "cash_before_delivery"; methodName: string; reference: string | null; amountCents: number }
+  | { kind: "pay_later"; days: number };
+
+export type OrderRequestListItem = {
+  id: string;
+  requestNumber: string;
+  status: OrderRequestStatus;
+  customerId: string;
+  customerName: string;
+  locationId: string;
+  locationName: string;
+  stockSource: OrderStockSource;
+  stockLocationId: string | null;
+  stockLocationName: string;
+  totalCents: number;
+  requestedById: string;
+  requestedByName: string;
+  requestedAt: string;
+  edited: boolean;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  rejectReason: string | null;
+  saleId: string | null;
+  invoiceNumber: string | null;
+  deliveryNoteNumber: string | null;
+  releasedAt: string | null;
+  deliveredAt: string | null;
+  completedAt: string | null;
+  invoiceCancelled: boolean;
+  payment: OrderRequestPayment | null;
+  refundDueCents: number;
+  actions: OrderRequestActions;
+};
+
+/** How a request is paid, as sent: in full now (Cash before delivery), or within N days. */
+export type OrderPaymentTermsInput =
+  | { kind: "cash_before_delivery"; paymentMethodId: string; reference?: string | undefined; mpesaClaimKey?: string | undefined }
+  | { kind: "pay_later"; days: number };
+
+export type StoredOrderPaymentTerms =
+  | { kind: "cash_before_delivery"; paymentMethodId: string; paymentMethodName: string; reference: string | null; amountCents: number }
+  | { kind: "pay_later"; days: number };
+
+export type OrderRequestItemInput = {
+  productId: string;
+  quantity: number;
+  discountAmountCents: number;
+  /** Per BASE unit (shared/lib/product-units.ts); omitted = the product's own price. */
+  unitPriceCents?: number | undefined;
+  unitCode?: string | null | undefined;
+  isLocallySourced?: boolean | undefined;
+  /** The line's total cost (money.ts convention). */
+  localCostCents?: number | undefined;
+  localSupplierId?: string | null | undefined;
+  sectionLabel?: string | null | undefined;
+  variantKey?: string | null | undefined;
+};
+
+export type OrderRequestDelivery = {
+  riderId?: string | null | undefined;
+  recipientName: string;
+  country: string;
+  town: string;
+  physicalAddress: string;
+  notes: string;
+  feeCents: number;
+  costCents: number;
+};
+
+/** A request's content as this PC sends it. */
+export type OrderRequestContent = {
+  customerId: string;
+  transactionType: "invoice" | "wholesale_sale";
+  invoiceNotes?: string | undefined;
+  includeTaxBreakdown: boolean;
+  includeBusinessInfo: boolean;
+  items: OrderRequestItemInput[];
+  serviceCharges: Array<{ name: string; feeCents: number; costCents: number }>;
+  delivery?: OrderRequestDelivery | undefined;
+  /** Only for someone with no branch: the storefront the order is billed from. */
+  locationId?: string | undefined;
+  stockSource: OrderStockSource;
+  paymentTerms: OrderPaymentTermsInput;
+};
+
+export type OrderRequestDetail = OrderRequestListItem & {
+  dueDate: string;
+  invoiceNotes: string | null;
+  lines: Array<{
+    productId: string;
+    productName: string;
+    quantity: number;
+    unitCode: string | null;
+    unitFactor: number | null;
+    unitPriceCents: number;
+    discountAmountCents: number;
+    lineTotalCents: number;
+  }>;
+  serviceCharges: Array<{ name: string; feeCents: number }>;
+  delivery: OrderRequestDelivery | null;
+  payload: Omit<OrderRequestContent, "paymentTerms" | "items"> & {
+    dueDate: string;
+    paymentTerms: StoredOrderPaymentTerms;
+    items: Array<OrderRequestItemInput & { stockSource?: OrderStockSource }>;
+  };
+  /** Pending only: why approving would fail right now (usually short stock), else null. */
+  stockProblem: string | null;
+  events: Array<{ at: string; by: string; byName: string; action: string; note: string | null }>;
+};
+
+/** The delivery note the stock location attaches on dispatch (its fee was fixed at approval). */
+export type OrderReleaseInput = { riderId?: string | undefined; recipientName: string; country: string; town: string; physicalAddress: string; notes: string };

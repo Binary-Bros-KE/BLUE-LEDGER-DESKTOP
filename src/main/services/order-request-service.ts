@@ -1,0 +1,132 @@
+import { getCurrentEmployeeId } from "@main/services/auth-service";
+import { API_BASE_URL } from "@main/services/license-service";
+import { getCloudIdentity, pullDeltas, resolveCloudRef, resolveLocalRef } from "@main/services/sync-engine";
+import type {
+  OrderReleaseInput,
+  OrderRequestContent,
+  OrderRequestDetail,
+  OrderRequestListItem,
+  OrderRequestStatus
+} from "@shared/types/order-request";
+
+/**
+ * Customer Order Requests (custom profile "orderApprovals") on this PC. They live only on the cloud
+ * (SERVER services/order-request-service.ts): every step is one atomic decision there, so two PCs or
+ * a PC and a phone can never both approve or dispatch the same order. That makes these steps need the
+ * internet; the invoice an approval creates reaches this PC through the normal sync pull (started
+ * right away below). SERVER checks every permission itself from the signed-in employee's live role.
+ *
+ * Ids: this PC's own ids for the few records sync may have merged under another id (employees,
+ * storefronts, payment methods) are translated to the cloud's on the way out and back on the way in.
+ */
+
+async function call<T>(path: string, body: Record<string, unknown> = {}): Promise<T> {
+  const identity = getCloudIdentity();
+  if (!identity) throw new Error("This PC hasn't finished activating yet, so it can't reach order requests.");
+  const employeeId = getCurrentEmployeeId();
+  if (!employeeId) throw new Error("Sign in first");
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/order-requests${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, ...identity, employeeId: resolveCloudRef("employees", employeeId) }),
+      signal: AbortSignal.timeout(30_000)
+    });
+  } catch {
+    throw new Error("Order requests need the internet: check this PC's connection and try again.");
+  }
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string; fieldErrors?: Record<string, string[]> };
+  if (!response.ok) {
+    // A validation failure names the field that's wrong ("Give a reason for rejecting it").
+    const fieldMessage = Object.values(data.fieldErrors ?? {}).flat()[0];
+    throw new Error(fieldMessage ?? data.error ?? "The server refused this order request action");
+  }
+  return data;
+}
+
+function localItem<T extends OrderRequestListItem>(item: T): T {
+  return {
+    ...item,
+    locationId: resolveLocalRef("locations", item.locationId) as string,
+    stockLocationId: (resolveLocalRef("locations", item.stockLocationId) as string | null) ?? null
+  };
+}
+
+function localDetail(detail: OrderRequestDetail): OrderRequestDetail {
+  const terms = detail.payload.paymentTerms;
+  return {
+    ...localItem(detail),
+    payload: {
+      ...detail.payload,
+      locationId: resolveLocalRef("locations", detail.payload.locationId) as string | undefined,
+      paymentTerms:
+        terms.kind === "cash_before_delivery"
+          ? { ...terms, paymentMethodId: resolveLocalRef("payment_methods", terms.paymentMethodId) as string }
+          : terms
+    }
+  };
+}
+
+function cloudContent(content: OrderRequestContent): OrderRequestContent {
+  const terms = content.paymentTerms;
+  return {
+    ...content,
+    locationId: content.locationId ? (resolveCloudRef("locations", content.locationId) as string) : undefined,
+    paymentTerms:
+      terms.kind === "cash_before_delivery"
+        ? { ...terms, paymentMethodId: resolveCloudRef("payment_methods", terms.paymentMethodId) as string }
+        : terms
+  };
+}
+
+/** After a step that writes an invoice or delivery note on the cloud: bring it here now. */
+function pullSoon(): void {
+  void pullDeltas().catch(() => undefined);
+}
+
+export async function listOrderRequests(status?: OrderRequestStatus): Promise<OrderRequestListItem[]> {
+  const list = await call<OrderRequestListItem[]>("/list", { input: status ? { status } : {} });
+  return list.map(localItem);
+}
+
+export async function getOrderRequest(id: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/get", { id }));
+}
+
+export async function createOrderRequest(input: OrderRequestContent & { id: string; approveNow?: boolean }): Promise<OrderRequestDetail> {
+  const { id, approveNow, ...content } = input;
+  const detail = localDetail(await call<OrderRequestDetail>("/create", { input: { ...cloudContent(content), id, approveNow: approveNow ?? false } }));
+  if (detail.saleId) pullSoon();
+  return detail;
+}
+
+export async function updateOrderRequest(id: string, input: OrderRequestContent): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/update", { id, input: cloudContent(input) }));
+}
+
+export async function approveOrderRequest(id: string): Promise<OrderRequestDetail> {
+  const detail = localDetail(await call<OrderRequestDetail>("/approve", { id }));
+  pullSoon();
+  return detail;
+}
+
+export async function rejectOrderRequest(id: string, reason: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/reject", { id, input: { reason } }));
+}
+
+export async function releaseOrderRequest(id: string, input: OrderReleaseInput): Promise<OrderRequestDetail> {
+  const detail = localDetail(await call<OrderRequestDetail>("/release", { id, input }));
+  pullSoon();
+  return detail;
+}
+
+export async function deliverOrderRequest(id: string): Promise<OrderRequestDetail> {
+  const detail = localDetail(await call<OrderRequestDetail>("/deliver", { id }));
+  pullSoon();
+  return detail;
+}
+
+export async function completeOrderRequest(id: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/complete", { id }));
+}

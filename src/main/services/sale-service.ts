@@ -29,6 +29,7 @@ import { isStorefrontType, type LocationType } from "@shared/types/location";
 import type { ProductTaxType } from "@shared/types/product";
 import type { PendingSaleListItem, Sale, SaleListItem, SalePayment, SaleServiceCharge } from "@shared/types/sale";
 import type { ProductRow } from "@main/database/repositories/product-repository";
+import { assertCheckoutSelling } from "@main/services/order-approvals-guard";
 
 export type PreparedItem = {
   product: ProductRow;
@@ -859,6 +860,7 @@ export function insertCompletedSaleFromCart(input: {
  * either the whole sale goes through, or none of it does.
  */
 export function completeSale(input: unknown): Sale {
+  assertCheckoutSelling();
   requirePermission("sales", "create");
   const parsed: CheckoutInput = checkoutInputSchema.parse(input);
   assertStrictVerification(requireActiveSession(parsed.locationId).locationId, input);

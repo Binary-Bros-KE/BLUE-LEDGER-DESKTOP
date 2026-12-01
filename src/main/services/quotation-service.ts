@@ -44,6 +44,7 @@ import type {
   QuotationSummary
 } from "@shared/types/quotation";
 import type { Sale } from "@shared/types/sale";
+import { assertCheckoutSelling, assertMayInvoiceDirectly } from "@main/services/order-approvals-guard";
 
 function generateQuotationNumber(tenantId: string): string {
   return generateDocumentNumber({
@@ -557,6 +558,7 @@ function requireAcceptedQuotationAtActiveBranch(id: string): {
 /** Converts an accepted quotation into a completed retail sale, preserving its quoted prices while
  * re-validating stock fresh. The quotation itself is never touched inventory-wise — only the new sale is. */
 export function convertQuotationToSale(id: string, input: unknown): Sale {
+  assertCheckoutSelling();
   assertStrictVerification(requireAcceptedQuotationAtActiveBranch(id).locationId, input);
   return stampSaleVerifications(convertQuotationToSaleCore(id, input), input);
 }
@@ -594,6 +596,7 @@ function convertQuotationToSaleCore(id: string, input: unknown): Sale {
 /** Converts an accepted quotation into an invoice (credit sale), preserving its quoted prices while
  * re-validating stock fresh. The quotation itself is never touched inventory-wise — only the new invoice is. */
 export function convertQuotationToInvoice(id: string, input: unknown): Sale {
+  assertMayInvoiceDirectly();
   requirePermission("quotations", "edit");
   requirePermission("sales", "create");
   const parsed: ConvertToInvoiceInput = convertToInvoiceSchema.parse(input);

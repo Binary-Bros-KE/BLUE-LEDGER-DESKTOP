@@ -4,6 +4,18 @@ import { applyMarkPoint, previewMarkPoint } from "@main/services/mark-point-serv
 import electron from "electron";
 import { getSession, login, logout } from "@main/services/auth-service";
 import {
+  approveOrderRequest,
+  completeOrderRequest,
+  createOrderRequest,
+  deliverOrderRequest,
+  getOrderRequest,
+  listOrderRequests,
+  rejectOrderRequest,
+  releaseOrderRequest,
+  updateOrderRequest
+} from "@main/services/order-request-service";
+import type { OrderReleaseInput, OrderRequestContent, OrderRequestStatus } from "@shared/types/order-request";
+import {
   createCategory,
   deleteCategory,
   getCategory,
@@ -1241,4 +1253,15 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.reportSupplierSpendBreakdown, (_event, input: unknown) => getSupplierSpendBreakdown(input));
   ipcMain.handle(ipcChannels.reportTaxBreakdown, (_event, range: unknown) => getTaxReport(range));
   ipcMain.handle(ipcChannels.reportLocalSourcing, (_event, range: unknown) => getLocalSourcingReport(range));
+
+  // Customer Order Requests — main's order-request-service.ts (cloud; SERVER checks every permission).
+  ipcMain.handle(ipcChannels.orderRequestList, (_event, status: OrderRequestStatus | undefined) => listOrderRequests(status));
+  ipcMain.handle(ipcChannels.orderRequestGet, (_event, id: string) => getOrderRequest(id));
+  ipcMain.handle(ipcChannels.orderRequestCreate, (_event, input: OrderRequestContent & { id: string; approveNow?: boolean }) => createOrderRequest(input));
+  ipcMain.handle(ipcChannels.orderRequestUpdate, (_event, id: string, input: OrderRequestContent) => updateOrderRequest(id, input));
+  ipcMain.handle(ipcChannels.orderRequestApprove, (_event, id: string) => approveOrderRequest(id));
+  ipcMain.handle(ipcChannels.orderRequestReject, (_event, id: string, reason: string) => rejectOrderRequest(id, reason));
+  ipcMain.handle(ipcChannels.orderRequestRelease, (_event, id: string, input: OrderReleaseInput) => releaseOrderRequest(id, input));
+  ipcMain.handle(ipcChannels.orderRequestDeliver, (_event, id: string) => deliverOrderRequest(id));
+  ipcMain.handle(ipcChannels.orderRequestComplete, (_event, id: string) => completeOrderRequest(id));
 }

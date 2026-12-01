@@ -391,5 +391,14 @@ export const ipcChannels = {
   reportSupplierPurchaseHistory: "report:supplier-purchase-history",
   reportSupplierSpendBreakdown: "report:supplier-spend-breakdown",
   reportTaxBreakdown: "report:tax-breakdown",
-  reportLocalSourcing: "report:local-sourcing"
+  reportLocalSourcing: "report:local-sourcing",
+  orderRequestList: "order-request:list",
+  orderRequestGet: "order-request:get",
+  orderRequestCreate: "order-request:create",
+  orderRequestUpdate: "order-request:update",
+  orderRequestApprove: "order-request:approve",
+  orderRequestReject: "order-request:reject",
+  orderRequestRelease: "order-request:release",
+  orderRequestDeliver: "order-request:deliver",
+  orderRequestComplete: "order-request:complete"
 } as const satisfies Record<string, IpcChannel>;

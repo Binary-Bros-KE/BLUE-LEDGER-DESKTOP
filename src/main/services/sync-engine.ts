@@ -2366,6 +2366,12 @@ function resolveRef(entity: SyncEntity, value: unknown): unknown {
   return row ? row.local_id : value;
 }
 
+/** The local id for a cloud id (resolveRef), for code outside sync that receives cloud ids — e.g.
+ * Customer Order Requests (order-request-service.ts), which only live on the cloud. */
+export function resolveLocalRef(entity: SyncEntity, value: unknown): unknown {
+  return resolveRef(entity, value);
+}
+
 /** Same as resolveRef, but additionally verifies the resolved id actually exists in that entity's
  * own local table (table name === entity name, same convention used everywhere else) before handing
  * it back — table name === entity name for every synced entity. A referenced row that hasn't
