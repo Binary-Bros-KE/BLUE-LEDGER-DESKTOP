@@ -353,6 +353,7 @@ export function findInvoicePaymentCandidateRows(
       FROM sales s
       WHERE s.tenant_id = ? AND s.sale_status = 'completed'
         AND s.invoice_number IS NOT NULL
+        AND s.is_balance_forward = 0
         AND s.payment_status != 'cancelled'
         AND s.amount_paid_cents > 0
         AND s.completed_at < ?
