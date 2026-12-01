@@ -91,6 +91,11 @@ export async function listOrderRequests(status?: OrderRequestStatus): Promise<Or
   return list.map(localItem);
 }
 
+/** What a customer owes on unpaid invoices right now ("B/C before delivery"), for the order form. */
+export async function getOrderCustomerBalance(customerId: string): Promise<{ owesCents: number }> {
+  return call<{ owesCents: number }>("/customer-balance", { input: { customerId } });
+}
+
 export async function getOrderRequest(id: string): Promise<OrderRequestDetail> {
   return localDetail(await call<OrderRequestDetail>("/get", { id }));
 }

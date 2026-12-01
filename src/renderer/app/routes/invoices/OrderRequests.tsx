@@ -169,6 +169,13 @@ export function OrderRequestsPanel({
                   {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}
                 </span>
                 <PaymentLine order={order} />
+                {(order.customerSalesRegion || order.deliveryDate) && (
+                  <span className="block text-xs font-semibold text-muted">
+                    {[order.customerSalesRegion, order.deliveryDate ? `Delivery ${new Date(order.deliveryDate).toLocaleDateString("en-GB")}` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <StatusPill status={order.status} />
                   {order.invoiceNumber && <span className="text-[11px] font-bold text-muted">{order.invoiceNumber}</span>}
@@ -287,7 +294,17 @@ export function OrderRequestModal({
               <p className="text-sm font-extrabold text-ink" data-no-relabel>
                 {order.customerName}
               </p>
+              {(order.customerSalesRegion || order.customerLocation) && (
+                <p data-no-relabel>{[order.customerSalesRegion, order.customerLocation].filter(Boolean).join(" · ")}</p>
+              )}
               <p>Billed from {order.locationName}</p>
+              {order.deliveryDate && <p className="font-extrabold text-ink">Delivery {new Date(order.deliveryDate).toLocaleDateString("en-GB")}</p>}
+              {order.balanceBeforeCents !== null && order.balanceAfterCents !== null && (
+                <p>
+                  B/C before delivery <span className="font-extrabold text-ink">{money(order.balanceBeforeCents)}</span> · after{" "}
+                  <span className="font-extrabold text-ink">{money(order.balanceAfterCents)}</span>
+                </p>
+              )}
               <p className="font-extrabold text-accent">Stock from {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}</p>
               <PaymentLine order={order} />
               <p>Due {new Date(order.dueDate).toLocaleDateString("en-GB")}</p>
@@ -321,6 +338,11 @@ export function OrderRequestModal({
                   <p className="truncate text-sm font-extrabold text-ink" data-no-relabel>
                     {line.productName}
                   </p>
+                  {(line.brand || line.categoryName) && (
+                    <p className="text-[11px] font-bold text-muted" data-no-relabel>
+                      {[line.brand, line.categoryName].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                   <p className="text-xs font-semibold text-muted">
                     {line.quantity} × {money(line.unitPriceCents)}
                     {line.discountAmountCents > 0 && ` · −${money(line.discountAmountCents)}`}

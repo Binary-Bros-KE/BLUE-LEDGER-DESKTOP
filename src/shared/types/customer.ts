@@ -26,6 +26,8 @@ export type CustomerInputFields = {
   customerType: CustomerType;
   /** Optional: the company this customer belongs to. */
   companyName: string | null;
+  /** A custom profile's sales region (shared/lib/custom-profiles.ts salesRegions). */
+  salesRegion: string | null;
   email: string | null;
   kraPin: string | null;
   physicalAddress: string | null;

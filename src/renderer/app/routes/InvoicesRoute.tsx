@@ -279,6 +279,9 @@ export function InvoicesRoute(): React.JSX.Element {
   const [orderCustomDays, setOrderCustomDays] = useState("");
   // Editing an order already paid before delivery: its payment is fixed.
   const [orderPaidLocked, setOrderPaidLocked] = useState<{ paymentMethodId: string; methodName: string; reference: string | null; amountCents: number } | null>(null);
+  // When the goods are planned to reach the customer, and what the chosen customer owes now ("B/C").
+  const [orderDeliveryDate, setOrderDeliveryDate] = useState("");
+  const [orderCustomerOwing, setOrderCustomerOwing] = useState<{ customerId: string; owesCents: number } | null>(null);
   const notifiedOrderId = useOrderRequestAlertsStore((state) => state.openOrderId);
   const clearNotifiedOrder = useOrderRequestAlertsStore((state) => state.setOpenOrderId);
 
@@ -1112,6 +1115,20 @@ export function InvoicesRoute(): React.JSX.Element {
     };
   }, [effectiveCreateLocationId]);
 
+  useEffect(() => {
+    if (!orderMode || !createOpen || !createCustomerId) return;
+    let cancelled = false;
+    void window.blueLedger.orderRequest
+      .customerBalance(createCustomerId)
+      .then((result) => {
+        if (!cancelled) setOrderCustomerOwing({ customerId: createCustomerId, owesCents: result.owesCents });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [orderMode, createOpen, createCustomerId]);
+
   function resetOrderForm(): void {
     setEditingOrderId(null);
     setOrderRequestId(crypto.randomUUID());
@@ -1120,6 +1137,7 @@ export function InvoicesRoute(): React.JSX.Element {
     setOrderPayDays(7);
     setOrderCustomDays("");
     setOrderPaidLocked(null);
+    setOrderDeliveryDate("");
   }
 
   function openCreateModal(): void {
@@ -1306,6 +1324,7 @@ export function InvoicesRoute(): React.JSX.Element {
         : null
     );
     setOrderStockSource(p.stockSource);
+    setOrderDeliveryDate(p.deliveryDate ?? "");
     if (p.paymentTerms.kind === "cash_before_delivery") {
       setOrderPayMode("cash_before_delivery");
       setOrderPaidLocked({
@@ -1618,6 +1637,7 @@ export function InvoicesRoute(): React.JSX.Element {
       showErrorToast(message);
       setCreateSaving(false);
     }
+    if (!orderDeliveryDate) return fail("Choose the delivery date");
     const days = orderPayDays === "custom" ? Number(orderCustomDays) : orderPayDays;
     let paymentTerms: OrderPaymentTermsInput;
     if (orderPaidLocked) {
@@ -1667,7 +1687,8 @@ export function InvoicesRoute(): React.JSX.Element {
         }
         : undefined,
       stockSource: orderStockSource,
-      paymentTerms
+      paymentTerms,
+      deliveryDate: orderDeliveryDate
     };
 
     try {
@@ -3004,6 +3025,31 @@ export function InvoicesRoute(): React.JSX.Element {
                 </div>
                 {!canChooseStockSource && (
                   <p className="mt-1 text-[11px] font-semibold text-muted">Main Store orders need the admin "Invoice stock from Main Store" setting.</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Delivery Date" type="date" value={orderDeliveryDate} onChange={setOrderDeliveryDate} required />
+                {createCustomerId && orderCustomerOwing?.customerId === createCustomerId && (
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-white p-2.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-muted">B/C before delivery</p>
+                      <p className="font-extrabold text-ink">
+                        {currency} {formatCents(orderCustomerOwing.owesCents)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-muted">B/C after delivery</p>
+                      <p className="font-extrabold text-ink">
+                        {currency}{" "}
+                        {formatCents(
+                          orderCustomerOwing.owesCents +
+                            createTotals.grandTotalCents -
+                            (orderPaidLocked ? orderPaidLocked.amountCents : orderPayMode === "cash_before_delivery" ? createTotals.grandTotalCents : 0)
+                        )}
+                      </p>
+                    </div>
+                  </div>
                 )}
               </div>
 

@@ -3862,6 +3862,15 @@ const migrations = [
     sql: `
     ALTER TABLE tenant ADD COLUMN custom_profiles TEXT NOT NULL DEFAULT '[]';
   `
+  },
+  {
+    // A custom profile's sales region on a customer (shared/lib/custom-profiles.ts salesRegions,
+    // e.g. Nairobi / Upcountry). Synced as Customer.salesRegion.
+    version: 118,
+    name: "customer_sales_region",
+    sql: `
+    ALTER TABLE customers ADD COLUMN sales_region TEXT;
+  `
   }
 ] as const;
 

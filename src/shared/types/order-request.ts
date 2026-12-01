@@ -41,6 +41,12 @@ export type OrderRequestListItem = {
   invoiceCancelled: boolean;
   payment: OrderRequestPayment | null;
   refundDueCents: number;
+  /** "B/C before / after delivery": live while pending, frozen at approval, null when rejected. */
+  balanceBeforeCents: number | null;
+  balanceAfterCents: number | null;
+  deliveryDate: string | null;
+  customerSalesRegion: string | null;
+  customerLocation: string | null;
   actions: OrderRequestActions;
 };
 
@@ -93,6 +99,8 @@ export type OrderRequestContent = {
   locationId?: string | undefined;
   stockSource: OrderStockSource;
   paymentTerms: OrderPaymentTermsInput;
+  /** When the goods are planned to reach the customer (YYYY-MM-DD). */
+  deliveryDate?: string | undefined;
 };
 
 export type OrderRequestDetail = OrderRequestListItem & {
@@ -101,6 +109,8 @@ export type OrderRequestDetail = OrderRequestListItem & {
   lines: Array<{
     productId: string;
     productName: string;
+    brand?: string | null;
+    categoryName?: string | null;
     quantity: number;
     unitCode: string | null;
     unitFactor: number | null;

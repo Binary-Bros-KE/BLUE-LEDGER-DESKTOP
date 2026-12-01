@@ -138,6 +138,7 @@ import type { SupplierStatementViewModel } from "./supplier-statement";
 export type IpcInvokeMap = {
   "order-request:list": { args: [OrderRequestStatus | undefined]; result: OrderRequestListItem[] };
   "order-request:get": { args: [string]; result: OrderRequestDetail };
+  "order-request:customer-balance": { args: [string]; result: { owesCents: number } };
   "order-request:create": { args: [OrderRequestContent & { id: string; approveNow?: boolean | undefined }]; result: OrderRequestDetail };
   "order-request:update": { args: [string, OrderRequestContent]; result: OrderRequestDetail };
   "order-request:approve": { args: [string]; result: OrderRequestDetail };
@@ -2480,6 +2481,7 @@ export type BlueLedgerApi = {
   orderRequest: {
     list: (status?: OrderRequestStatus) => Promise<OrderRequestListItem[]>;
     get: (id: string) => Promise<OrderRequestDetail>;
+    customerBalance: (customerId: string) => Promise<{ owesCents: number }>;
     create: (input: OrderRequestContent & { id: string; approveNow?: boolean | undefined }) => Promise<OrderRequestDetail>;
     update: (id: string, input: OrderRequestContent) => Promise<OrderRequestDetail>;
     approve: (id: string) => Promise<OrderRequestDetail>;

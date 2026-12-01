@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
-import { Field } from "@renderer/shared/components/form-fields";
+import { Field, SelectField } from "@renderer/shared/components/form-fields";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { profileSalesRegions } from "@shared/lib/custom-profiles";
 import { Modal } from "@renderer/shared/components/Modal";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
@@ -21,12 +23,19 @@ export function QuickCreateCustomerModal({
 }): React.JSX.Element {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // A custom profile with sales regions (e.g. Nairobi / Upcountry) asks for the region and the
+  // customer's location up front: prices and delivery depend on them.
+  const salesRegions = useAppStore((state) => profileSalesRegions(state.context?.tenant.customProfiles));
+  const [salesRegion, setSalesRegion] = useState("");
+  const [location, setLocation] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function reset(): void {
     setName("");
     setPhone("");
+    setSalesRegion("");
+    setLocation("");
     setError(null);
   }
 
@@ -35,10 +44,14 @@ export function QuickCreateCustomerModal({
     setSaving(true);
     setError(null);
     try {
+      if (salesRegions.length > 0 && (!salesRegion || !location.trim())) {
+        throw new Error("Choose the customer's sales region and location");
+      }
       const customer = await window.blueLedger.customer.create({
         name,
         phone,
-        customerType: "retail"
+        customerType: "retail",
+        ...(salesRegions.length > 0 ? { salesRegion, physicalAddress: location.trim() } : {})
       });
       showSuccessToast(`Customer "${customer.name}" created`);
       reset();
@@ -73,6 +86,17 @@ export function QuickCreateCustomerModal({
         <div className="space-y-4">
           <Field label="Name" value={name} onChange={setName} placeholder="Customer's full name" required />
           <Field label="Phone" value={phone} onChange={setPhone} placeholder="e.g. 0712 345 678" required />
+          {salesRegions.length > 0 && (
+            <>
+              <SelectField
+                label="Sales Region"
+                value={salesRegion}
+                onChange={setSalesRegion}
+                options={[{ value: "", label: "Choose a region" }, ...salesRegions.map((region) => ({ value: region, label: region }))]}
+              />
+              <Field label="Location (town)" value={location} onChange={setLocation} placeholder="e.g. Westlands, Nakuru" required />
+            </>
+          )}
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-3 border-t border-line pt-5">

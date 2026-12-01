@@ -14,6 +14,8 @@ import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { CUSTOMER_TYPE_OPTIONS, type Customer, type CustomerType } from "@shared/types/customer";
 import type { ExportListRequest } from "@shared/types/export";
 import { CustomerDetailModal } from "./customers/CustomerDetailModal";
+import { profileSalesRegions } from "@shared/lib/custom-profiles";
+import { useAppStore } from "@renderer/shared/stores/app-store";
 
 type FormState = {
   name: string;
@@ -21,6 +23,7 @@ type FormState = {
   customerType: CustomerType;
   email: string;
   companyName: string;
+  salesRegion: string;
   kraPin: string;
   physicalAddress: string;
   creditLimit: string;
@@ -33,6 +36,7 @@ const emptyForm: FormState = {
   customerType: "retail",
   email: "",
   companyName: "",
+  salesRegion: "",
   kraPin: "",
   physicalAddress: "",
   creditLimit: "",
@@ -46,6 +50,7 @@ function toFormState(customer: Customer): FormState {
     customerType: customer.customerType,
     email: customer.email ?? "",
     companyName: customer.companyName ?? "",
+    salesRegion: customer.salesRegion ?? "",
     kraPin: customer.kraPin ?? "",
     physicalAddress: customer.physicalAddress ?? "",
     creditLimit: fromCents(customer.creditLimitCents),
@@ -59,6 +64,8 @@ function customerTypeLabel(value: CustomerType): string {
 
 export function CustomersRoute(): React.JSX.Element {
   const { can } = usePermissions();
+  // A custom profile with sales regions (e.g. Nairobi / Upcountry) adds the field.
+  const salesRegions = useAppStore((state) => profileSalesRegions(state.context?.tenant.customProfiles));
   const canCreate = can("customers", "create");
   const canEdit = can("customers", "edit");
   const canExport = can("customers", "export");
@@ -161,6 +168,7 @@ export function CustomersRoute(): React.JSX.Element {
       customerType: form.customerType,
       email: form.email,
       companyName: form.companyName,
+      ...(salesRegions.length > 0 ? { salesRegion: form.salesRegion } : {}),
       kraPin: form.kraPin,
       physicalAddress: form.physicalAddress,
       creditLimitCents: form.creditLimit.trim() === "" ? null : toCents(form.creditLimit),
@@ -451,6 +459,14 @@ export function CustomersRoute(): React.JSX.Element {
               Additional Details (Optional)
             </p>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {salesRegions.length > 0 && (
+                <SelectField
+                  label="Sales Region"
+                  value={form.salesRegion}
+                  onChange={(value) => updateField("salesRegion", value)}
+                  options={[{ value: "", label: "Not set" }, ...salesRegions.map((region) => ({ value: region, label: region }))]}
+                />
+              )}
               <Field
                 label="Company"
                 value={form.companyName}

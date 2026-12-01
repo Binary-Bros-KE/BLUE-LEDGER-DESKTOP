@@ -12,6 +12,14 @@ export const customerInputSchema = z.object({
   phone: z.string().trim().min(1, "Phone number is required").max(30),
   customerType: z.enum(customerTypeValues),
   companyName: optionalText(150),
+  /** A custom profile's sales region. Absent (a form without the field) = leave it unchanged. */
+  salesRegion: z
+    .string()
+    .trim()
+    .max(60)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null)),
   email: optionalText(150),
   kraPin: optionalText(50),
   physicalAddress: optionalText(500),

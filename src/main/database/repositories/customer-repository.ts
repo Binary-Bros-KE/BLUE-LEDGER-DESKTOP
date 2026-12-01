@@ -11,6 +11,7 @@ export type CustomerRow = {
   phone: string;
   email: string | null;
   company_name: string | null;
+  sales_region: string | null;
   kra_pin: string | null;
   physical_address: string | null;
   credit_limit_cents: number | null;
@@ -83,9 +84,9 @@ export function insertCustomerRow(
       INSERT INTO customers (
         id, tenant_id, customer_code, customer_type, name, phone, email, company_name, kra_pin,
         physical_address, credit_limit_cents, current_balance_cents, notes,
-        status, location_id, created_at, updated_at, sync_status
+        status, location_id, created_at, updated_at, sync_status, sales_region
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, ?, 'pending')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, ?, 'pending', ?)
     `
     )
     .run(
@@ -103,7 +104,8 @@ export function insertCustomerRow(
       input.notes,
       input.locationId,
       now,
-      now
+      now,
+      input.salesRegion ?? null
     );
 
   const row = findCustomerRowById(input.id);
@@ -129,6 +131,7 @@ export function updateCustomerRow(id: string, input: CustomerInput): CustomerRow
         physical_address = ?,
         credit_limit_cents = ?,
         notes = ?,
+        sales_region = CASE WHEN ? = 1 THEN ? ELSE sales_region END,
         sync_status = 'pending',
         updated_at = ?
       WHERE id = ?
@@ -144,6 +147,9 @@ export function updateCustomerRow(id: string, input: CustomerInput): CustomerRow
       input.physicalAddress,
       input.creditLimitCents,
       input.notes,
+      // Not sent (a form that doesn't show it) = leave it as it is.
+      input.salesRegion === undefined ? 0 : 1,
+      input.salesRegion ?? null,
       now,
       id
     );
@@ -222,6 +228,7 @@ export function mapCustomerRow(row: CustomerRow): Customer {
     phone: row.phone,
     email: row.email,
     companyName: row.company_name,
+    salesRegion: row.sales_region,
     kraPin: row.kra_pin,
     physicalAddress: row.physical_address,
     creditLimitCents: row.credit_limit_cents,
