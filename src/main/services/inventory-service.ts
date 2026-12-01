@@ -8,6 +8,8 @@ import * as mainStoreAllocationRepository from "@main/database/repositories/main
 import * as productRepository from "@main/database/repositories/product-repository";
 import * as stockMovementRepository from "@main/database/repositories/stock-movement-repository";
 import { getCurrentBranchScope, getCurrentEmployeeId, requirePermission, requirePermissionAnyOf } from "@main/services/auth-service";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import {
   stockMovementInputSchema,
@@ -257,6 +259,10 @@ export function recordStockMovement(input: unknown): StockMovement {
  */
 export function recordStockTransfer(input: unknown): StockTransferResult {
   requirePermission("stock_transfers", "create");
+  // Custom profile feature: transfers only through Goods Received, which always records a receipt.
+  if (hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "receiptOnlyTransfers")) {
+    throw new Error("Transfers go through Goods Received, so every one has a receipt");
+  }
   const parsed = stockTransferInputSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const performedBy = getCurrentEmployeeId();

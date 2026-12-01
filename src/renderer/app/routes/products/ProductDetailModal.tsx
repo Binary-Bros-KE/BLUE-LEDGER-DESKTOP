@@ -8,6 +8,8 @@ import { ExportMenu } from "@renderer/shared/components/ExportMenu";
 import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { formatCents } from "@renderer/shared/lib/money";
@@ -94,7 +96,9 @@ export function ProductDetailModal({
 }): React.JSX.Element {
   const { can } = usePermissions();
   const canRecordMovement = can("inventory", "edit");
-  const canRecordTransfer = can("stock_transfers", "create");
+  // Custom profile feature: transfers only through Goods Received, which always records a receipt.
+  const receiptOnlyTransfers = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "receiptOnlyTransfers"));
+  const canRecordTransfer = can("stock_transfers", "create") && !receiptOnlyTransfers;
   const canRecordAny = canRecordMovement || canRecordTransfer;
   const canExport = can("inventory", "export");
 
