@@ -54,8 +54,9 @@ export type NavItem = {
 };
 
 /** Screens a business running Customer Order Requests (custom profile "orderApprovals") doesn't
- * have: every sale is an order request (main's order-approvals-guard.ts refuses checkout anyway). */
-export const HIDDEN_WITH_ORDER_APPROVALS = new Set(["checkout", "receipts"]);
+ * have: every sale is an order request (main's order-approvals-guard.ts refuses checkout anyway),
+ * and it doesn't bill customers on subscriptions. */
+export const HIDDEN_WITH_ORDER_APPROVALS = new Set(["checkout", "receipts", "subscriptions"]);
 
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
 export function canViewNavItem(item: NavItem, can: (module: PermissionModuleKey, action: "view") => boolean): boolean {
