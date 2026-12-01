@@ -1,3 +1,4 @@
+import type { ProfileFeature } from "@shared/lib/custom-profiles";
 export type RoleId = string;
 
 export const PERMISSION_ACTIONS = ["view", "create", "edit", "delete", "approve", "export"] as const;
@@ -35,6 +36,10 @@ export const PERMISSION_MODULES = [
     label: "Quotations",
     actions: ["view", "create", "edit", "delete", "export"]
   },
+  // Customer Order Requests (custom profile "orderApprovals", SERVER order-request-service.ts) — the
+  // Roles screen only lists these for a business with that profile.
+  { key: "order_requests", label: "Order Requests", actions: ["view", "create", "edit", "approve"], profileFeature: "orderApprovals" },
+  { key: "order_fulfilment", label: "Order Fulfilment", actions: ["view", "edit"], profileFeature: "orderApprovals" },
   {
     key: "purchases",
     label: "Purchases",
@@ -98,7 +103,7 @@ export const PERMISSION_MODULES = [
   { key: "owner_app", label: "Owner Mobile App", actions: ["view"] },
   { key: "online_store", label: "Online Store", actions: ["view", "edit"] },
   { key: "administration", label: "Administration", actions: ["view", "edit"] }
-] as const satisfies ReadonlyArray<{ key: string; label: string; actions: readonly PermissionAction[] }>;
+] as const satisfies ReadonlyArray<{ key: string; label: string; actions: readonly PermissionAction[]; profileFeature?: ProfileFeature }>;
 
 export type PermissionModuleKey = (typeof PERMISSION_MODULES)[number]["key"];
 

@@ -103,7 +103,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Main Store (total)",
     "Main Store (unassigned to any storefront)",
     "Main Store allocation record not found after update",
-    "Main Store is called Factory and listed with the storefronts; invoices are called Customer Order Requests.",
+    "Main Store is called Factory and listed with the storefronts; invoices are called Customer Order Requests and go through approval, release with a delivery note, delivery and completion.",
     "Main Store stock health",
     "Marks Main Store stock as belonging to a specific storefront (or moves it back to Unallocated) — pure bookkeeping, nothing physically ships. This is how stock gets earmarked for a store before Distribute actually sends it there.",
     "Money actually received — an unpaid invoice balance isn&rsquo;t counted toward any method yet.",

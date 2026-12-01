@@ -10,6 +10,8 @@ import { cn } from "@renderer/shared/lib/cn";
 import { defaultPermissionsForRole } from "@shared/lib/default-roles";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import {
   PERMISSION_ACTIONS,
   PERMISSION_ACTION_LABELS,
@@ -47,6 +49,11 @@ const TOTAL_POSSIBLE_PERMISSIONS = PERMISSION_MODULES.reduce(
 
 export function RolesRoute(): React.JSX.Element {
   const { can } = usePermissions();
+  // Areas that belong to a custom profile (Order Requests) only show for a business that has it.
+  const profileCodes = useAppStore((state) => state.context?.tenant.customProfiles);
+  const visibleModules = PERMISSION_MODULES.filter(
+    (module) => !("profileFeature" in module) || hasProfileFeature(profileCodes, module.profileFeature)
+  );
   const canCreate = can("roles", "create");
   const canEdit = can("roles", "edit");
   const canDelete = can("roles", "delete");
@@ -127,7 +134,7 @@ export function RolesRoute(): React.JSX.Element {
   function toggleColumn(action: PermissionAction): void {
     if (lockedFullAccess) return;
     setForm((prev) => {
-      const applicableModules = PERMISSION_MODULES.filter((module) =>
+      const applicableModules = visibleModules.filter((module) =>
         (module.actions as readonly PermissionAction[]).includes(action)
       );
       const allGranted = applicableModules.every((module) =>
@@ -420,7 +427,7 @@ export function RolesRoute(): React.JSX.Element {
                   </tr>
                 </thead>
                 <tbody>
-                  {PERMISSION_MODULES.map((module) => (
+                  {visibleModules.map((module) => (
                     <tr
                       key={module.key}
                       className="border-t border-line odd:bg-white even:bg-soft/50"
