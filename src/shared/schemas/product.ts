@@ -96,6 +96,8 @@ const productFieldsSchema = z.object({
   reorderLevel: z.coerce.number().int().min(0).max(1_000_000),
   trackStock: z.boolean(),
   allowNegativeStock: z.boolean(),
+  /** Custom profile feature "rawMaterials". Absent leaves it as it is. */
+  isRawMaterial: z.boolean().optional(),
   imagePath: optionalText(500)
 });
 

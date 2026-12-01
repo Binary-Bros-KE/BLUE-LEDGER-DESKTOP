@@ -4,7 +4,7 @@ import * as categoryRepository from "@main/database/repositories/category-reposi
 import * as inventoryRepository from "@main/database/repositories/inventory-repository";
 import * as locationRepository from "@main/database/repositories/location-repository";
 import * as productRepository from "@main/database/repositories/product-repository";
-import { getCurrentBranchScope, getCurrentEmployeeId, requirePermission } from "@main/services/auth-service";
+import { getCurrentBranchScope, getCurrentEmployeeId, hasPermission, requirePermission } from "@main/services/auth-service";
 import { generateDocumentNumber } from "@main/services/document-number-service";
 import { deleteManagedProductImage, finalizeProductImagePath } from "@main/services/image-service";
 import { applyValidatedStockMovement } from "@main/services/inventory-service";
@@ -118,9 +118,13 @@ export function listProducts(storefrontId?: string | null, stockedOnly = false):
   }
   const locationId = branchScope ?? requestedLocationId;
   const requireInventoryRow = stockedOnly && !branchScope && requestedLocationId !== null;
+  // Raw materials (custom profile feature "rawMaterials") only for whoever can see Purchases, so
+  // sellers never find one anywhere.
+  const seesRawMaterials = hasPermission("purchases", "view") || hasPermission("local_credit_purchases", "view");
   return productRepository
     .findAllProductRows(tenantId, locationId, requireInventoryRow)
-    .map(productRepository.mapProductListRow);
+    .map(productRepository.mapProductListRow)
+    .filter((product) => seesRawMaterials || !product.isRawMaterial);
 }
 
 /** Just two numbers — this location's own stock and Main Store's — for a quick "do we have it, can
@@ -248,13 +252,15 @@ export function createProduct(input: unknown): Product {
   const finalizedImagePath = finalizeProductImagePath(parsed.imagePath, productId);
 
   return runInTransaction(() => {
-    const row = productRepository.insertProductRow({
+    const insertedRow = productRepository.insertProductRow({
       ...parsed,
       imagePath: finalizedImagePath,
       id: productId,
       tenantId,
       createdBy: performedBy
     });
+    if (parsed.isRawMaterial) productRepository.setProductRawMaterialRow(productId, true);
+    const row = parsed.isRawMaterial ? (productRepository.findProductRowById(productId) ?? insertedRow) : insertedRow;
 
     for (const entry of parsed.openingStock) {
       if (entry.quantity <= 0) continue;
@@ -308,7 +314,9 @@ export function updateProduct(id: string, input: unknown): Product {
   // Same rename-to-id treatment as createProduct — see finalizeProductImagePath's own doc comment.
   const finalizedImagePath = finalizeProductImagePath(parsed.imagePath, id);
 
-  const row = productRepository.updateProductRow(id, { ...parsed, imagePath: finalizedImagePath, updatedBy: getCurrentEmployeeId() });
+  const updatedRow = productRepository.updateProductRow(id, { ...parsed, imagePath: finalizedImagePath, updatedBy: getCurrentEmployeeId() });
+  if (parsed.isRawMaterial !== undefined) productRepository.setProductRawMaterialRow(id, parsed.isRawMaterial);
+  const row = parsed.isRawMaterial !== undefined ? (productRepository.findProductRowById(id) ?? updatedRow) : updatedRow;
 
   if (existing.image_path && existing.image_path !== finalizedImagePath) {
     deleteManagedProductImage(existing.image_path);

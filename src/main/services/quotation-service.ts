@@ -465,6 +465,9 @@ function buildConversionCart(
     if (product.status !== "active") {
       throw new Error(`"${product.name}" is not active and can't be sold`);
     }
+    if (product.is_raw_material) {
+      throw new Error(`"${product.name}" is a raw material and can't be sold`);
+    }
 
     const override = overrideByProduct.get(item.product_id);
     if (override !== undefined && override !== item.quantity) {

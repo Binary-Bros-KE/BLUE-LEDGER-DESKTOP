@@ -12,6 +12,7 @@ import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { toCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { initialPriceFollowing, markPointPriceChange, type PriceFollowing } from "@renderer/shared/lib/mark-point-form";
 import { strictMarkPoint } from "@shared/lib/mark-point";
 import type { Category } from "@shared/types/category";
@@ -46,6 +47,7 @@ type FormState = {
   reorderLevel: string;
   trackStock: boolean;
   allowNegativeStock: boolean;
+  isRawMaterial: boolean;
   imagePath: string | null;
 };
 
@@ -71,6 +73,7 @@ function emptyForm(): FormState {
     reorderLevel: "0",
     trackStock: true,
     allowNegativeStock: false,
+    isRawMaterial: false,
     imagePath: null
   };
 }
@@ -119,6 +122,7 @@ export function ProductCreateModal({
   const { session } = usePermissions();
   const isSuperAdmin = getDashboardVariant(session) === "superAdmin";
   const vatRatePercent = useAppStore((state) => state.context?.tenant.vatRatePercent ?? 16);
+  const rawMaterials = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "rawMaterials"));
   const pricesTaxInclusive = useAppStore((state) => state.context?.tenant.pricesTaxInclusive ?? true);
   const businessDefaultTaxModeLabel = pricesTaxInclusive ? "currently Inclusive" : "currently Exclusive";
 
@@ -290,6 +294,7 @@ export function ProductCreateModal({
         reorderLevel: Math.round((Number(form.reorderLevel) || 0) * units.priceFactor),
         trackStock: form.trackStock,
         allowNegativeStock: form.allowNegativeStock,
+        ...(rawMaterials ? { isRawMaterial: form.isRawMaterial } : {}),
         imagePath: form.imagePath,
         openingStock: openingStockEntries
       });
@@ -548,6 +553,14 @@ export function ProductCreateModal({
               checked={form.allowNegativeStock}
               onChange={(checked) => updateField("allowNegativeStock", checked)}
             />
+            {rawMaterials && (
+              <CheckboxField
+                label="Raw Material"
+                description="Bought and stocked, never sold; only people with Purchases see it"
+                checked={form.isRawMaterial}
+                onChange={(checked) => updateField("isRawMaterial", checked)}
+              />
+            )}
           </div>
         </div>
 

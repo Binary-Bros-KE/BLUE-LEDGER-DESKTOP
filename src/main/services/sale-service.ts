@@ -203,6 +203,10 @@ export function prepareCart(
     if (product.status !== "active") {
       throw new Error(`"${product.name}" is not active and can't be sold`);
     }
+    // Raw materials are bought and stocked, never sold (custom profile feature "rawMaterials").
+    if (product.is_raw_material) {
+      throw new Error(`"${product.name}" is a raw material and can't be sold`);
+    }
 
     const useWholesale =
       product.wholesale_price_cents !== null &&

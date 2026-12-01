@@ -909,7 +909,8 @@ export function QuotationsRoute(): React.JSX.Element {
     window.blueLedger.product
       .list(effectiveCreateLocationId)
       .then((productList) => {
-        if (!cancelled) setProducts(productList);
+        // Raw materials are never sold (custom profile feature "rawMaterials").
+        if (!cancelled) setProducts(productList.filter((product) => !product.isRawMaterial));
       })
       .catch(() => undefined);
     return () => {

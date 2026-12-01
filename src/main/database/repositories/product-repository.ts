@@ -105,6 +105,8 @@ export type ProductRow = {
   reorder_level: number;
   track_stock: number;
   allow_negative_stock: number;
+  /** Migration 121: 1 = a raw material (bought and stocked, never sold). */
+  is_raw_material: number;
   image_path: string | null;
   /** Online store (migration v86). published_online is 0/1; online_price_cents/online_description
    * are null when the product falls back to its main price/description; online_image_urls is a JSON
@@ -597,6 +599,16 @@ function parseVariantConfig(raw: string | null | undefined): Product["variantCon
   }
 }
 
+/** Marks a product as a raw material or not. A raw material is never on the website either. */
+export function setProductRawMaterialRow(id: string, isRawMaterial: boolean): void {
+  getDatabase()
+    .prepare(
+      `UPDATE products SET is_raw_material = ?${isRawMaterial ? ", published_online = 0" : ""}, sync_status = 'pending'
+       WHERE id = ? AND is_raw_material != ?`
+    )
+    .run(isRawMaterial ? 1 : 0, id, isRawMaterial ? 1 : 0);
+}
+
 export function mapProductRow(row: ProductRow): Product {
   return {
     id: row.id,
@@ -622,6 +634,7 @@ export function mapProductRow(row: ProductRow): Product {
     reorderLevel: row.reorder_level,
     trackStock: Boolean(row.track_stock),
     allowNegativeStock: Boolean(row.allow_negative_stock),
+    isRawMaterial: Boolean(row.is_raw_material),
     imagePath: row.image_path,
     publishedOnline: Boolean(row.published_online),
     onlineDescription: row.online_description,

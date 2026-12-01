@@ -321,7 +321,8 @@ export function CheckoutRoute(): React.JSX.Element {
           window.blueLedger.sale.listPending(),
           window.blueLedger.printer.getSettings().catch(() => null)
         ]);
-        setProducts(productList);
+        // Raw materials are never sold (custom profile feature "rawMaterials").
+        setProducts(productList.filter((product) => !product.isRawMaterial));
         setCustomers(customerList);
         setPaymentMethods(methodList);
         setSuppliers(supplierList);

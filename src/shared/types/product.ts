@@ -116,6 +116,8 @@ export type ProductInputFields = {
   reorderLevel: number;
   trackStock: boolean;
   allowNegativeStock: boolean;
+  /** Custom profile feature "rawMaterials": bought and stocked, never sold. */
+  isRawMaterial: boolean;
   imagePath: string | null;
   /** Manufacturer / brand, free text (e.g. "Samsung") — null when not set. Drives the website's
    * brand filter + Top Brands strip, and reports. */

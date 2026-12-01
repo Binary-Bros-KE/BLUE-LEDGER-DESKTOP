@@ -546,6 +546,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       reorderLevel: p.reorderLevel,
       trackStock: p.trackStock,
       allowNegativeStock: p.allowNegativeStock,
+      isRawMaterial: p.isRawMaterial,
       status: p.status,
       // Client request: now sent — the FILE itself still never leaves the device it was created
       // on (no shared cloud image storage), but the path is now named after the product's own id
@@ -2009,6 +2010,7 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "reorder_level", cloud: "reorderLevel" },
       { local: "track_stock", cloud: "trackStock", type: "bool" },
       { local: "allow_negative_stock", cloud: "allowNegativeStock", type: "bool" },
+      { local: "is_raw_material", cloud: "isRawMaterial", type: "bool", default: 0 },
       { local: "status", cloud: "status" },
       // Client request — see PAYLOAD_BUILDERS.products' own updated comment on this same field.
       // Older device's payload predates this field entirely (undefined, not null) — no `default`

@@ -3893,6 +3893,16 @@ const migrations = [
     sql: `
     ALTER TABLE delivery_notes ADD COLUMN other_rider_ids TEXT NOT NULL DEFAULT '[]';
   `
+  },
+  {
+    // Custom profile feature "rawMaterials" (shared/lib/custom-profiles.ts): a product bought and
+    // stocked but never sold, and only listed for people who can see Purchases. Synced as
+    // Product.isRawMaterial.
+    version: 121,
+    name: "product_raw_material",
+    sql: `
+    ALTER TABLE products ADD COLUMN is_raw_material INTEGER NOT NULL DEFAULT 0;
+  `
   }
 ] as const;
 
