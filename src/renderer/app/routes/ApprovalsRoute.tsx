@@ -18,6 +18,7 @@ import type { InvoiceCancellation } from "@shared/types/invoice-cancellation";
 import type { Sale } from "@shared/types/sale";
 import type { SaleReturn } from "@shared/types/sale-return";
 import type { SaleVoid } from "@shared/types/sale-void";
+import { PendingExpensesSection } from "./expenses/PendingExpensesSection";
 
 type ApprovalEntry =
   | { kind: "return"; id: string; data: SaleReturn }
@@ -220,6 +221,8 @@ export function ApprovalsRoute(): React.JSX.Element {
         className="pointer-events-none absolute -left-[5px] bottom-2 size-2.5 rounded-full border-2 border-line bg-app"
         aria-hidden="true"
       />
+
+      <PendingExpensesSection />
 
       <section className="rounded-lg border border-line bg-white p-5 shadow-soft">
         <div className="flex flex-wrap items-start justify-between gap-4">

@@ -5,7 +5,9 @@ import * as locationRepository from "@main/database/repositories/location-reposi
 import * as paymentMethodRepository from "@main/database/repositories/payment-method-repository";
 import * as purchaseRepository from "@main/database/repositories/purchase-repository";
 import * as riderRepository from "@main/database/repositories/rider-repository";
-import { getCurrentBranchScope, getCurrentEmployeeId, requirePermission } from "@main/services/auth-service";
+import { getCurrentBranchScope, getCurrentEmployeeId, getSession, hasPermission, requirePermission } from "@main/services/auth-service";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { generateDocumentNumber } from "@main/services/document-number-service";
 import { findOrCreateExpenseCategoryByName } from "@main/services/expense-category-service";
 import { deleteManagedExpenseAttachment } from "@main/services/image-service";
@@ -135,7 +137,37 @@ export function createExpense(input: unknown): Expense {
     expenseNumber: generateExpenseNumber(tenantId),
     createdBy: employeeId
   });
+  if (needsExpenseApproval()) {
+    expenseRepository.setExpenseApprovalRow(row.id, { status: "pending", decidedBy: null, decidedAt: null, note: null });
+  }
   return getExpenseDetail(row.id);
+}
+
+/** Custom profile feature "expenseApprovals": an expense recorded or changed by someone who can't
+ * approve expenses (Approvals → Approve) waits for approval, and counts nowhere until approved.
+ * Mirrors SERVER's mobile-expenses-service.ts. Expenses the system records itself (delivery and
+ * shipping costs, recurring bills, local purchases) never wait. */
+function needsExpenseApproval(): boolean {
+  const codes = tenantRepository.customProfileCodes(tenantRepository.findTenantRow());
+  return hasProfileFeature(codes, "expenseApprovals") && !hasPermission("approvals", "approve");
+}
+
+/** Approves or rejects an expense waiting for approval — once (only a pending one changes). */
+export function decideExpense(id: string, decision: "approved" | "rejected", note: string | null): Expense {
+  requirePermission("approvals", "approve");
+  if (decision === "rejected" && !note?.trim()) throw new Error("Give a reason for rejecting it");
+  const { tenantId } = getCurrentTenant();
+  const existing = expenseRepository.findExpenseRowById(id);
+  if (!existing || existing.tenant_id !== tenantId) throw new Error("Expense not found");
+  const session = getSession();
+  const decidedBy = session ? `${session.employee.firstName} ${session.employee.lastName}`.trim() : null;
+  const changed = expenseRepository.setExpenseApprovalRow(
+    id,
+    { status: decision, decidedBy, decidedAt: new Date().toISOString(), note: note?.trim() || null },
+    true
+  );
+  if (changed === 0) throw new Error(`This expense is already ${existing.approval_status}.`);
+  return getExpenseDetail(id);
 }
 
 /** Encodes exactly what the client asked for into the expense's own description field (expenses
@@ -371,6 +403,10 @@ export function updateExpense(id: string, input: unknown): Expense {
   }
 
   const row = expenseRepository.updateExpenseRow(id, parsed);
+  // Changed by someone who can't approve: it waits for approval again.
+  if (existing.kind === "general" && needsExpenseApproval()) {
+    expenseRepository.setExpenseApprovalRow(id, { status: "pending", decidedBy: null, decidedAt: null, note: null });
+  }
   return getExpenseDetail(row.id);
 }
 

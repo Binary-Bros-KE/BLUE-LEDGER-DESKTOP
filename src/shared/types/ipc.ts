@@ -138,6 +138,7 @@ import type { SupplierStatementViewModel } from "./supplier-statement";
 export type IpcInvokeMap = {
   "order-request:list": { args: [OrderRequestStatus | undefined]; result: OrderRequestListItem[] };
   "order-request:get": { args: [string]; result: OrderRequestDetail };
+  "expense:decide": { args: [string, "approved" | "rejected", string | null]; result: Expense };
   "order-request:customer-balance": { args: [string]; result: { owesCents: number } };
   "order-request:create": { args: [OrderRequestContent & { id: string; approveNow?: boolean | undefined }]; result: OrderRequestDetail };
   "order-request:update": { args: [string, OrderRequestContent]; result: OrderRequestDetail };
@@ -2075,6 +2076,8 @@ export type BlueLedgerApi = {
     ) => Promise<IpcInvokeMap["expense-category:set-status"]["result"]>;
   };
   expense: {
+    /** Custom profile feature "expenseApprovals": approve or reject (with a reason) a pending expense. */
+    decide: (id: string, decision: "approved" | "rejected", note: string | null) => Promise<Expense>;
     list: () => Promise<IpcInvokeMap["expense:list"]["result"]>;
     summary: () => Promise<IpcInvokeMap["expense:summary"]["result"]>;
     get: (id: string) => Promise<IpcInvokeMap["expense:get"]["result"]>;

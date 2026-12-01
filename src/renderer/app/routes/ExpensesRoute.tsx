@@ -586,6 +586,9 @@ export function ExpensesRoute(): React.JSX.Element {
                       </td>
                       <td className="px-3 py-2.5">
                         <DashedPill tone="accent">{expense.categoryName}</DashedPill>
+                        {/* Custom profile feature "expenseApprovals": not counted until approved. */}
+                        {expense.approvalStatus === "pending" && <DashedPill tone="warning">Awaiting approval</DashedPill>}
+                        {expense.approvalStatus === "rejected" && <DashedPill tone="danger">Rejected</DashedPill>}
                       </td>
                       <td className="truncate px-3 py-2.5 text-xs font-semibold text-muted">
                         {expense.storefrontName ?? "General"}

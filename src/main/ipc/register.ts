@@ -342,7 +342,8 @@ import {
   getExpenseSummary,
   listExpenses,
   restoreExpense,
-  updateExpense
+  updateExpense,
+  decideExpense
 } from "@main/services/expense-service";
 import {
   archiveLocalPurchase,
@@ -1258,6 +1259,7 @@ export function registerIpcHandlers(): void {
   // Customer Order Requests — main's order-request-service.ts (cloud; SERVER checks every permission).
   ipcMain.handle(ipcChannels.orderRequestList, (_event, status: OrderRequestStatus | undefined) => listOrderRequests(status));
   ipcMain.handle(ipcChannels.orderRequestGet, (_event, id: string) => getOrderRequest(id));
+  ipcMain.handle(ipcChannels.expenseDecide, (_event, id: string, decision: "approved" | "rejected", note: string | null) => decideExpense(id, decision, note));
   ipcMain.handle(ipcChannels.orderRequestCustomerBalance, (_event, customerId: string) => getOrderCustomerBalance(customerId));
   ipcMain.handle(ipcChannels.orderRequestCreate, (_event, input: OrderRequestContent & { id: string; approveNow?: boolean }) => createOrderRequest(input));
   ipcMain.handle(ipcChannels.orderRequestUpdate, (_event, id: string, input: OrderRequestContent) => updateOrderRequest(id, input));

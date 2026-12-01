@@ -379,7 +379,7 @@ export function findExpenseTotalCentsInRange(
       `
       SELECT COALESCE(SUM(amount_cents), 0) AS total_cents, COUNT(*) AS document_count
       FROM expenses
-      WHERE tenant_id = ? AND status = 'active'
+      WHERE tenant_id = ? AND status = 'active' AND approval_status = 'approved'
         AND expense_date >= ? AND expense_date <= ?
         AND (? IS NULL OR storefront_id = ? OR storefront_id IS NULL)
     `
@@ -412,7 +412,7 @@ export function findExpenseCategoryBreakdownInRange(
         COALESCE(SUM(e.amount_cents), 0) AS total_cents, COUNT(*) AS document_count
       FROM expenses e
       JOIN expense_categories ec ON ec.id = e.category_id
-      WHERE e.tenant_id = ? AND e.status = 'active'
+      WHERE e.tenant_id = ? AND e.status = 'active' AND e.approval_status = 'approved'
         AND e.expense_date >= ? AND e.expense_date <= ?
         AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
       GROUP BY ec.id, ec.name
@@ -492,7 +492,7 @@ export function findExpenseTransactionRows(
       LEFT JOIN locations l ON l.id = e.storefront_id
       LEFT JOIN payment_methods pm ON pm.id = e.payment_method_id
       LEFT JOIN employees emp ON emp.id = e.created_by
-      WHERE e.tenant_id = ? AND e.status = 'active'
+      WHERE e.tenant_id = ? AND e.status = 'active' AND e.approval_status = 'approved'
         AND e.expense_date >= ? AND e.expense_date <= ?
         AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
       ORDER BY e.created_at DESC

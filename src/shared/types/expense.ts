@@ -44,6 +44,8 @@ export type ExpenseInputFields = {
 
 /** Money leaving the business for operational costs — entirely independent of Sales, Purchases,
  * Inventory, Customers, and Suppliers, and never affects stock levels. */
+export type ExpenseApprovalStatus = "approved" | "pending" | "rejected";
+
 export type Expense = ExpenseInputFields & {
   id: ExpenseId;
   tenantId: string;
@@ -54,6 +56,11 @@ export type Expense = ExpenseInputFields & {
   paymentMethodName: string;
   storefrontName: string;
   status: ExpenseStatus;
+  /** Custom profile feature "expenseApprovals": only "approved" counts in any total. */
+  approvalStatus: ExpenseApprovalStatus;
+  approvalDecidedBy: string | null;
+  /** Why it was rejected. */
+  approvalNote: string | null;
   isRecurring: boolean;
   recurrenceFrequency: RecurrenceFrequency | null;
   nextDueDate: string | null;

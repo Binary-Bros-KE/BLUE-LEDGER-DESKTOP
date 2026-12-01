@@ -242,6 +242,7 @@ const api: BlueLedgerApi = {
     setStatus: (id, status) => invoke("expense-category:set-status", id, status)
   },
   expense: {
+    decide: (id, decision, note) => invoke("expense:decide", id, decision, note),
     list: () => invoke("expense:list"),
     summary: () => invoke("expense:summary"),
     get: (id) => invoke("expense:get", id),

@@ -3871,6 +3871,19 @@ const migrations = [
     sql: `
     ALTER TABLE customers ADD COLUMN sales_region TEXT;
   `
+  },
+  {
+    // Custom profile feature "expenseApprovals" (shared/lib/custom-profiles.ts): an expense recorded
+    // by someone who can't approve it waits ('pending') and counts in no total until approved.
+    // Every existing expense is 'approved'. Synced as Expense.approvalStatus etc.
+    version: 119,
+    name: "expense_approvals",
+    sql: `
+    ALTER TABLE expenses ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved';
+    ALTER TABLE expenses ADD COLUMN approval_decided_by TEXT;
+    ALTER TABLE expenses ADD COLUMN approval_decided_at TEXT;
+    ALTER TABLE expenses ADD COLUMN approval_note TEXT;
+  `
   }
 ] as const;
 

@@ -3,6 +3,7 @@ import type { ExpenseInput } from "@shared/schemas/expense";
 import type {
   Expense,
   ExpenseCategoryBreakdown,
+  ExpenseApprovalStatus,
   ExpenseKind,
   ExpenseStatus,
   ExpenseSyncStatus,
@@ -29,6 +30,10 @@ export type ExpenseRow = {
   source_type: string | null;
   source_id: string | null;
   status: string;
+  approval_status: string;
+  approval_decided_by: string | null;
+  approval_decided_at: string | null;
+  approval_note: string | null;
   is_recurring: number;
   recurrence_frequency: string | null;
   next_due_date: string | null;
@@ -105,7 +110,7 @@ export function findExpenseSummaryRow(
         COALESCE(SUM(CASE WHEN strftime('%Y-%m', expense_date) = strftime('%Y-%m', 'now') THEN amount_cents ELSE 0 END), 0) AS this_month_cents,
         COALESCE(SUM(amount_cents), 0) AS total_cents
       FROM expenses
-      WHERE tenant_id = ? AND status = 'active' AND (? IS NULL OR storefront_id = ? OR storefront_id IS NULL)
+      WHERE tenant_id = ? AND status = 'active' AND approval_status = 'approved' AND (? IS NULL OR storefront_id = ? OR storefront_id IS NULL)
         AND (? IS NULL OR kind = ?)
     `
     )
@@ -129,7 +134,7 @@ export function findExpenseCategoryBreakdownRows(
       SELECT ec.id AS category_id, ec.name AS category_name, COALESCE(SUM(e.amount_cents), 0) AS total_cents
       FROM expenses e
       JOIN expense_categories ec ON ec.id = e.category_id
-      WHERE e.tenant_id = ? AND e.status = 'active' AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
+      WHERE e.tenant_id = ? AND e.status = 'active' AND e.approval_status = 'approved' AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
         AND (? IS NULL OR e.kind = ?)
       GROUP BY ec.id, ec.name
       ORDER BY total_cents DESC
@@ -313,6 +318,25 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
   return row;
 }
 
+/** Sets an expense's approval (custom profile feature "expenseApprovals"). With `onlyIfPending`,
+ * only an expense still waiting is changed — the number of rows changed says whether it was. */
+export function setExpenseApprovalRow(
+  id: string,
+  approval: { status: "pending" | "approved" | "rejected"; decidedBy: string | null; decidedAt: string | null; note: string | null },
+  onlyIfPending = false
+): number {
+  const now = new Date().toISOString();
+  return Number(
+    getDatabase()
+      .prepare(
+        `UPDATE expenses SET approval_status = ?, approval_decided_by = ?, approval_decided_at = ?, approval_note = ?,
+           sync_status = 'pending', updated_at = ?
+         WHERE id = ?${onlyIfPending ? " AND approval_status = 'pending'" : ""}`
+      )
+      .run(approval.status, approval.decidedBy, approval.decidedAt, approval.note, now, id).changes
+  );
+}
+
 export function setExpenseStatusRow(id: string, status: ExpenseStatus): ExpenseRow {
   const now = new Date().toISOString();
 
@@ -356,6 +380,9 @@ export function mapExpenseDetailRow(row: ExpenseDetailRow): Expense {
     description: row.description,
     attachmentPath: row.attachment_path,
     status: row.status as ExpenseStatus,
+    approvalStatus: (row.approval_status ?? "approved") as ExpenseApprovalStatus,
+    approvalDecidedBy: row.approval_decided_by ?? null,
+    approvalNote: row.approval_note ?? null,
     isRecurring: Boolean(row.is_recurring),
     recurrenceFrequency: row.recurrence_frequency as RecurrenceFrequency | null,
     nextDueDate: row.next_due_date,
