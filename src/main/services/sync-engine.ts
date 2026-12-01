@@ -512,6 +512,8 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       // ledger) lands in Phase 3.
       notes: c.notes,
       status: c.status,
+      // Who created it (migration 123): custom profile feature "ownRecordsOnly".
+      createdBy: resolveCloudRef("employees", row.created_by),
       // locationId intentionally omitted — the local Customer domain type (mapCustomerRow) doesn't
       // surface it even though the underlying column exists; the cloud column stays null for now.
       localCreatedAt: c.createdAt,
@@ -1980,7 +1982,8 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       // current_balance_cents deliberately excluded — see PAYLOAD_BUILDERS.customers's own comment.
       // location_id likewise never synced at all (see project memory) — not added here either.
       { local: "notes", cloud: "notes" },
-      { local: "status", cloud: "status" }
+      { local: "status", cloud: "status" },
+      { local: "created_by", cloud: "createdBy", refEntity: "employees" }
     ]
   },
   products: {

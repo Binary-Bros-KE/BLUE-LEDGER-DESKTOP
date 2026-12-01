@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import * as customerRepository from "@main/database/repositories/customer-repository";
-import { getCurrentBranchScope, requirePermission } from "@main/services/auth-service";
+import { getCurrentBranchScope, getCurrentEmployeeId, hasPermission, requirePermission } from "@main/services/auth-service";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { getDatabase } from "@main/database/connection";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { generateDocumentNumber } from "@main/services/document-number-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import { customerInputSchema } from "@shared/schemas/customer";
@@ -25,11 +28,31 @@ function assertUniquePhone(tenantId: string, phone: string, excludeId?: string):
   }
 }
 
+/**
+ * Custom profile feature "ownRecordsOnly": someone who can't approve orders (a Super Admin can)
+ * only sees, changes and uses the customers they created — the employee id to restrict to, or null.
+ * Mirrors SERVER's lib/own-records.ts, which also guards the orders placed with them.
+ */
+export function ownCustomersOnly(): string | null {
+  const codes = tenantRepository.customProfileCodes(tenantRepository.findTenantRow());
+  if (!hasProfileFeature(codes, "ownRecordsOnly") || hasPermission("order_requests", "approve")) return null;
+  return getCurrentEmployeeId();
+}
+
+function assertOwnCustomer(createdBy: string | null): void {
+  const own = ownCustomersOnly();
+  if (own && createdBy !== own) throw new Error("You can only use customers you created");
+}
+
 export function listCustomers(): Customer[] {
   requirePermission("customers", "view");
   const { tenantId } = getCurrentTenant();
   const locationId = getCurrentBranchScope();
-  return customerRepository.findAllCustomerRows(tenantId, locationId).map(customerRepository.mapCustomerRow);
+  const own = ownCustomersOnly();
+  return customerRepository
+    .findAllCustomerRows(tenantId, locationId)
+    .filter((row) => !own || row.created_by === own)
+    .map(customerRepository.mapCustomerRow);
 }
 
 export function getCustomer(id: string): Customer {
@@ -38,6 +61,7 @@ export function getCustomer(id: string): Customer {
   if (!row) {
     throw new Error("Customer not found");
   }
+  assertOwnCustomer(row.created_by);
   return customerRepository.mapCustomerRow(row);
 }
 
@@ -48,13 +72,18 @@ export function createCustomer(input: unknown): Customer {
 
   assertUniquePhone(tenantId, parsed.phone);
 
-  const row = customerRepository.insertCustomerRow({
+  const id = `customer_${randomUUID()}`;
+  customerRepository.insertCustomerRow({
     ...parsed,
-    id: `customer_${randomUUID()}`,
+    id,
     tenantId,
     customerCode: generateCustomerCode(tenantId),
     locationId: getCurrentBranchScope()
   });
+  // Who created it (migration 123), before its first sync picks it up.
+  getDatabase().prepare("UPDATE customers SET created_by = ? WHERE id = ?").run(getCurrentEmployeeId(), id);
+  const row = customerRepository.findCustomerRowById(id);
+  if (!row) throw new Error("Customer not found after creating it");
   return customerRepository.mapCustomerRow(row);
 }
 
@@ -65,6 +94,7 @@ export function updateCustomer(id: string, input: unknown): Customer {
   if (!existing) {
     throw new Error("Customer not found");
   }
+  assertOwnCustomer(existing.created_by);
 
   assertUniquePhone(existing.tenant_id, parsed.phone, id);
 
@@ -74,6 +104,7 @@ export function updateCustomer(id: string, input: unknown): Customer {
 
 export function setCustomerStatus(id: string, status: CustomerStatus): Customer {
   requirePermission("customers", "edit");
+  assertOwnCustomer(customerRepository.findCustomerRowById(id)?.created_by ?? null);
   const row = customerRepository.setCustomerStatusRow(id, status);
   return customerRepository.mapCustomerRow(row);
 }

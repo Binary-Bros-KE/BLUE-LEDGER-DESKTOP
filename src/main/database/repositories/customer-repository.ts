@@ -3,6 +3,8 @@ import type { CustomerInput } from "@shared/schemas/customer";
 import type { Customer, CustomerStatus, CustomerSyncStatus } from "@shared/types/customer";
 
 export type CustomerRow = {
+  /** Migration 123: the employee who created it (null before then). */
+  created_by: string | null;
   id: string;
   tenant_id: string;
   customer_code: string;

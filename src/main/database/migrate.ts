@@ -3913,6 +3913,16 @@ const migrations = [
     sql: `
     ALTER TABLE sales ADD COLUMN is_balance_forward INTEGER NOT NULL DEFAULT 0;
   `
+  },
+  {
+    // Custom profile feature "ownRecordsOnly" (shared/lib/custom-profiles.ts): who created a
+    // customer, so someone who can't approve orders only sees their own. Synced as
+    // Customer.createdBy; null on customers from before.
+    version: 123,
+    name: "customer_created_by",
+    sql: `
+    ALTER TABLE customers ADD COLUMN created_by TEXT;
+  `
   }
 ] as const;
 
