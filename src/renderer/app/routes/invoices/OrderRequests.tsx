@@ -301,10 +301,14 @@ export function OrderRequestModal({
               <p>Billed from {order.locationName}</p>
               {order.deliveryDate && <p className="font-extrabold text-ink">Delivery {new Date(order.deliveryDate).toLocaleDateString("en-GB")}</p>}
               {order.balanceBeforeCents !== null && order.balanceAfterCents !== null && (
-                <p>
-                  B/C before delivery <span className="font-extrabold text-ink">{money(order.balanceBeforeCents)}</span> · after{" "}
-                  <span className="font-extrabold text-ink">{money(order.balanceAfterCents)}</span>
-                </p>
+                <>
+                  <p>
+                    B/C before delivery <span className="font-extrabold text-ink">{money(order.balanceBeforeCents)}</span>
+                  </p>
+                  <p>
+                    B/C after delivery <span className="font-extrabold text-ink">{money(order.balanceAfterCents)}</span>
+                  </p>
+                </>
               )}
               <p className="font-extrabold text-accent">Stock from {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}</p>
               <PaymentLine order={order} />
