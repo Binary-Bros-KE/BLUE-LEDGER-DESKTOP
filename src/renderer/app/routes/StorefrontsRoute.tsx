@@ -24,6 +24,8 @@ import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { logoBoxClassName } from "@renderer/shared/lib/logo";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import {
   LOCATION_TYPE_OPTIONS,
   STOREFRONT_TYPE_OPTIONS,
@@ -135,6 +137,11 @@ function toFormState(location: Location): FormState {
   };
 }
 
+/** The one distribution-center location every tenant gets automatically (location-service.ts). */
+function isMainStore(location: Location): boolean {
+  return location.locationType === "distribution_center";
+}
+
 function locationTypeLabel(type: LocationType): string {
   return LOCATION_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
 }
@@ -156,6 +163,9 @@ export function StorefrontsRoute(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // A custom profile (shared/lib/custom-profiles.ts) can list the Main Store here too, first.
+  const showMainStore = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "mainStoreInLocations"));
+
   const loadLocations = useCallback(async () => {
     setLoadError(null);
     try {
@@ -163,13 +173,17 @@ export function StorefrontsRoute(): React.JSX.Element {
       // Main Store (the one distribution-center location every tenant gets automatically) already
       // has its own dedicated "Main Store" nav item/screen — showing it again here, as if it were a
       // manageable storefront someone chose to create, is just confusing clutter, not useful info.
-      setLocations(list.filter((location) => location.locationType !== "distribution_center"));
+      setLocations(
+        showMainStore
+          ? [...list].sort((a, b) => Number(isMainStore(b)) - Number(isMainStore(a)))
+          : list.filter((location) => !isMainStore(location))
+      );
     } catch (err) {
       const message = getErrorMessage(err, "Failed to load storefronts");
       setLoadError(message);
       showErrorToast(message);
     }
-  }, []);
+  }, [showMainStore]);
 
   useEffect(() => {
     void loadLocations();
@@ -352,7 +366,7 @@ export function StorefrontsRoute(): React.JSX.Element {
                         <p className="text-xs tabular-nums text-muted">{location.locationCode}</p>
                       </td>
                       <td className="px-4 py-3">
-                        <DashedPill tone="accent">{locationTypeLabel(location.locationType)}</DashedPill>
+                        <DashedPill tone="accent">{isMainStore(location) ? "Main Store" : locationTypeLabel(location.locationType)}</DashedPill>
                       </td>
                       <td className="px-4 py-3 text-sm font-semibold">{location.managerName ?? "—"}</td>
                       <td className="px-4 py-3 text-sm tabular-nums">{location.phone ?? "—"}</td>
@@ -386,7 +400,7 @@ export function StorefrontsRoute(): React.JSX.Element {
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </button>
                           )}
-                          {canEdit && (
+                          {canEdit && !isMainStore(location) && (
                             <button
                               type="button"
                               onClick={() => setMpesaLocation(location)}
@@ -397,7 +411,7 @@ export function StorefrontsRoute(): React.JSX.Element {
                               <Smartphone className="size-3.5" aria-hidden="true" />
                             </button>
                           )}
-                          {session?.role?.isSuperAdmin && (
+                          {session?.role?.isSuperAdmin && !isMainStore(location) && (
                             <button
                               type="button"
                               onClick={() => setWorkingHoursLocation(location)}
@@ -408,7 +422,7 @@ export function StorefrontsRoute(): React.JSX.Element {
                               <Clock className="size-3.5" aria-hidden="true" />
                             </button>
                           )}
-                          {canEdit && (
+                          {canEdit && !isMainStore(location) && (
                             <button
                               type="button"
                               onClick={() => void handleToggleStatus(location)}
@@ -525,12 +539,15 @@ export function StorefrontsRoute(): React.JSX.Element {
               placeholder="e.g. NRB-001"
               required
             />
-            <SelectField
-              label="Location Type"
-              value={form.locationType}
-              onChange={(value) => updateField("locationType", value as LocationType)}
-              options={STOREFRONT_TYPE_OPTIONS}
-            />
+            {/* The Main Store's type never changes (custom profiles list it here to edit its details). */}
+            {form.locationType !== "distribution_center" && (
+              <SelectField
+                label="Location Type"
+                value={form.locationType}
+                onChange={(value) => updateField("locationType", value as LocationType)}
+                options={STOREFRONT_TYPE_OPTIONS}
+              />
+            )}
             <Field
               label="Phone"
               value={form.phone}

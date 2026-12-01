@@ -30,6 +30,7 @@ import { getSalary } from "@main/services/salary-service";
 import { getCustomerStatement } from "@main/services/statement-service";
 import { getSupplierStatement } from "@main/services/supplier-statement-service";
 import { PRINTER_SETTINGS_STORAGE_KEY } from "@shared/constants/app";
+import { relabeler } from "@shared/lib/custom-profiles";
 import { formatDocumentDate } from "@shared/lib/date";
 import { buildDeliveryNoteViewModel, type DeliveryNoteViewModel } from "@shared/lib/delivery-note";
 import { groupItemsBySections } from "@shared/lib/document-sections";
@@ -826,7 +827,8 @@ const pdfPreviewRegistry = new Map<string, { buffer: Buffer; filename: string; t
  * session, matching every other secondary window this app opens. */
 export async function openPdfPreviewWindow(pdfBuffer: Buffer, suggestedFilename: string, windowTitle: string): Promise<void> {
   const previewId = randomUUID();
-  pdfPreviewRegistry.set(previewId, { buffer: pdfBuffer, filename: suggestedFilename, title: windowTitle });
+  const relabel = relabeler(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()));
+  pdfPreviewRegistry.set(previewId, { buffer: pdfBuffer, filename: relabel(suggestedFilename), title: relabel(windowTitle) });
 
   const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL);
 

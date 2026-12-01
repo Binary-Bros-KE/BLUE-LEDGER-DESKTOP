@@ -41,6 +41,8 @@ export type TenantRow = {
   price_per_period_cents: number | null;
   invoice_edits_disabled: number;
   invoice_stock_from_main_store: number;
+  /** JSON array of custom profile codes — read through customProfileCodes(). */
+  custom_profiles: string;
   receipt_header: string | null;
   receipt_footer: string | null;
   // Fallback-only, like receipt_header/receipt_footer above — no Business Profile UI sets these,
@@ -595,6 +597,24 @@ export function setInvoiceEditsDisabledRow(disabled: boolean): void {
   getDatabase()
     .prepare("UPDATE tenant SET invoice_edits_disabled = ? WHERE id = (SELECT id FROM tenant ORDER BY created_at LIMIT 1)")
     .run(disabled ? 1 : 0);
+}
+
+/** Admin-dashboard-controlled (SERVER Tenant.customProfiles), applied from every check-in like
+ * setInvoiceStockFromMainStoreRow below. */
+export function setCustomProfilesRow(codes: string[]): void {
+  getDatabase()
+    .prepare("UPDATE tenant SET custom_profiles = ? WHERE id = (SELECT id FROM tenant ORDER BY created_at LIMIT 1)")
+    .run(JSON.stringify(codes));
+}
+
+/** The tenant's custom profile codes; [] before the first check-in or on a damaged value. */
+export function customProfileCodes(row: TenantRow | null | undefined): string[] {
+  try {
+    const codes: unknown = JSON.parse(row?.custom_profiles ?? "[]");
+    return Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Admin-dashboard-controlled (see SERVER's Tenant.invoiceStockFromMainStore) — same "applied

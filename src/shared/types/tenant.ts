@@ -144,6 +144,9 @@ export type TenantContext = {
   /** Admin "Invoice stock from Main Store" toggle — when true, an invoice (or a quotation converted into one)
    * can take its stock from the Main Store instead of the storefront; see invoice-service.ts. */
   invoiceStockFromMainStore: boolean;
+  /** Admin-set custom profiles (shared/lib/custom-profiles.ts): this business's own wording and
+   * behaviour. [] = the standard app. */
+  customProfiles: string[];
   /** True once this install has a real license key from the cloud registry — App.tsx gates the
    * entire app on this, before even the employee login screen. False means "freshly installed,
    * never activated" (licenseKey is still null). */

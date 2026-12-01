@@ -5,6 +5,7 @@ import { Modal } from "@renderer/shared/components/Modal";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { EA_COUNTRY_CODES, normalizePhoneForWhatsApp } from "@renderer/shared/lib/phone";
+import { useRelabel } from "@renderer/shared/hooks/use-relabel";
 import { getSharePreferences, setSharePreferences } from "@renderer/shared/lib/share-preferences";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { ShareDocumentEntity } from "@shared/types/share";
@@ -48,6 +49,7 @@ export function ShareModal({
    * no document of its own to attach. Hides the checkbox (there's nothing else to toggle here). */
   deliveryOnly?: boolean;
 }): React.JSX.Element {
+  const relabel = useRelabel();
   const [channel, setChannel] = useState<Channel>("whatsapp");
   const [countryCode, setCountryCode] = useState<string>(EA_COUNTRY_CODES[0].code);
   const [customCode, setCustomCode] = useState("");
@@ -121,6 +123,7 @@ export function ShareModal({
         }
       }
 
+      message = relabel(message);
       if (channel === "whatsapp") {
         const effectiveCode = countryCode === CUSTOM_COUNTRY ? customCode : countryCode;
         const digits = normalizePhoneForWhatsApp(recipient, effectiveCode);
@@ -130,7 +133,7 @@ export function ShareModal({
           : `https://api.whatsapp.com/send?phone=${digits}&text=${text}`;
         window.open(url);
       } else {
-        const subject = encodeURIComponent(documentLabel);
+        const subject = encodeURIComponent(relabel(documentLabel));
         window.open(`mailto:${recipient}?subject=${subject}&body=${encodeURIComponent(message)}`);
       }
 

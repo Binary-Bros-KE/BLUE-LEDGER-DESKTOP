@@ -3,6 +3,8 @@ import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import electron from "electron";
 import type { BrowserWindow as BrowserWindowType } from "electron";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { relabeler, relabelHtml } from "@shared/lib/custom-profiles";
 
 const { app } = electron;
 
@@ -21,7 +23,9 @@ const { app } = electron;
  * pattern this replaces. */
 export async function loadHtmlIntoWindow(win: BrowserWindowType, html: string): Promise<void> {
   const tempPath = join(app.getPath("temp"), `blue-ledger-print-${randomUUID()}.html`);
-  await writeFile(tempPath, html, "utf-8");
+  // A custom profile's own wording (e.g. Invoice → Customer Order Request) on every PDF and printout.
+  const relabel = relabeler(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()));
+  await writeFile(tempPath, relabelHtml(html, relabel), "utf-8");
   try {
     await win.loadFile(tempPath);
   } finally {

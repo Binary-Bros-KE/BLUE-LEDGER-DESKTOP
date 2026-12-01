@@ -51,6 +51,8 @@ type CloudBusinessProfileFields = {
   markPointStrict?: boolean;
   invoiceEditsDisabled: boolean;
   invoiceStockFromMainStore?: boolean;
+  /** Admin-set custom profiles (shared/lib/custom-profiles.ts); absent from an older server. */
+  customProfiles?: string[];
   /** When the CLOUD last received a business-profile push, from any device — compared against this
    * device's own local `business_profile_updated_at` before ever overwriting anything, so a
    * dashboard-side (or another device's) edit only wins if it's genuinely newer. */
@@ -350,6 +352,7 @@ export async function checkInWithServer(): Promise<void> {
     // timestamp above (an older server that doesn't send it yet just means "editing allowed").
     tenantRepository.setInvoiceEditsDisabledRow(result.invoiceEditsDisabled ?? false);
     tenantRepository.setInvoiceStockFromMainStoreRow(result.invoiceStockFromMainStore ?? false);
+    tenantRepository.setCustomProfilesRow(result.customProfiles ?? []);
     await applyDropshipHeartbeat(tenantRow.license_key, workstation.server_id, result.dropship);
   } catch {
     // No internet / server unreachable / timed out — exactly the case this app must keep working

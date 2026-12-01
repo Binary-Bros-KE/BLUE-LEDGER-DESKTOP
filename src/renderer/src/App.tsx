@@ -49,6 +49,7 @@ import { SuppliersRoute } from "@renderer/app/routes/SuppliersRoute";
 import { TransactionsRoute } from "@renderer/app/routes/TransactionsRoute";
 import { WorkingHoursBlockedRoute } from "@renderer/app/routes/WorkingHoursBlockedRoute";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
+import { useRelabeledScreens } from "@renderer/shared/hooks/use-relabel";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { useAuthStore } from "@renderer/shared/stores/auth-store";
 import { useUiStore } from "@renderer/shared/stores/ui-store";
@@ -63,6 +64,7 @@ export function App(): React.JSX.Element {
   const activeNavKey = useUiStore((state) => state.activeNavKey);
   const { can } = usePermissions();
   const [workingHoursLockStatus, setWorkingHoursLockStatus] = useState<WorkingHoursLockStatus | null>(null);
+  useRelabeledScreens();
 
   useEffect(() => {
     void hydrate();

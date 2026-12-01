@@ -47,6 +47,7 @@ function toTenantContext(row: tenantRepository.TenantRow): TenantContext {
     markPointStrict: Boolean(row.mark_point_strict),
     invoiceEditsDisabled: Boolean(row.invoice_edits_disabled),
     invoiceStockFromMainStore: Boolean(row.invoice_stock_from_main_store),
+    customProfiles: tenantRepository.customProfileCodes(row),
     activated: row.license_key !== null,
     licenseStatus: row.license_status as LicenseStatus,
     nextDueDate: row.next_due_date,

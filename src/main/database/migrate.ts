@@ -3853,6 +3853,15 @@ const migrations = [
     ALTER TABLE tenant ADD COLUMN wallet_balance_cents INTEGER;
     ALTER TABLE tenant ADD COLUMN price_per_period_cents INTEGER;
   `
+  },
+  {
+    // Admin-set custom profiles (shared/lib/custom-profiles.ts), a JSON array of codes applied from
+    // every check-in like invoice_stock_from_main_store. '[]' = the standard app.
+    version: 117,
+    name: "tenant_custom_profiles",
+    sql: `
+    ALTER TABLE tenant ADD COLUMN custom_profiles TEXT NOT NULL DEFAULT '[]';
+  `
   }
 ] as const;
 
