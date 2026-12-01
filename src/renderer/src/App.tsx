@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@renderer/app/layouts/AppShell";
-import { canViewNavItem, HIDDEN_WITH_ORDER_APPROVALS, navItemsByKey } from "@renderer/app/layouts/navigation";
+import { canViewNavItem, HIDDEN_WITH_EXPENSE_APPROVALS, HIDDEN_WITH_ORDER_APPROVALS, navItemsByKey } from "@renderer/app/layouts/navigation";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { AccessDeniedRoute } from "@renderer/app/routes/AccessDeniedRoute";
 import { ActivationRoute } from "@renderer/app/routes/ActivationRoute";
@@ -146,7 +146,9 @@ export function App(): React.JSX.Element {
   const activeItem = navItemsByKey[activeNavKey];
   const isDashboard = activeNavKey === "dashboard" || !activeItem;
   // A business running Customer Order Requests has no Checkout or Receipts, however they're reached.
-  const hiddenByOrderApprovals = hasProfileFeature(context?.tenant.customProfiles, "orderApprovals") && HIDDEN_WITH_ORDER_APPROVALS.has(activeNavKey);
+  const hiddenByOrderApprovals =
+    (hasProfileFeature(context?.tenant.customProfiles, "orderApprovals") && HIDDEN_WITH_ORDER_APPROVALS.has(activeNavKey)) ||
+    (hasProfileFeature(context?.tenant.customProfiles, "expenseApprovals") && HIDDEN_WITH_EXPENSE_APPROVALS.has(activeNavKey));
   const hasAccess = !hiddenByOrderApprovals && (isDashboard || canViewNavItem(activeItem, can));
 
   return (

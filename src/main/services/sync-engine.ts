@@ -1095,6 +1095,8 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       categoryId: row.category_id,
       amountCents: row.amount_cents,
       paidBy: row.paid_by,
+      // Who recorded it: with custom profile feature "expenseApprovals" a non-approver only sees their own.
+      createdBy: resolveCloudRef("employees", row.created_by),
       paymentMethodId: row.payment_method_id,
       storefrontId: row.storefront_id,
       reference: row.reference,
@@ -2230,6 +2232,7 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "approval_decided_by", cloud: "approvalDecidedBy" },
       { local: "approval_decided_at", cloud: "approvalDecidedAt" },
       { local: "approval_note", cloud: "approvalNote" },
+      { local: "created_by", cloud: "createdBy", refEntity: "employees" },
       { local: "is_recurring", cloud: "isRecurring", type: "bool" },
       { local: "recurrence_frequency", cloud: "recurrenceFrequency" },
       { local: "next_due_date", cloud: "nextDueDate" },

@@ -67,7 +67,9 @@ export type ExpenseDetailRow = ExpenseRow & {
 export function findAllExpenseDetailRows(
   tenantId: string,
   locationId: string | null,
-  kind: ExpenseKind | null
+  kind: ExpenseKind | null,
+  /** Only expenses this employee recorded (custom profile feature "expenseApprovals", non-approvers). */
+  createdBy: string | null = null
 ): ExpenseDetailRow[] {
   return getDatabase()
     .prepare(
@@ -85,10 +87,11 @@ export function findAllExpenseDetailRows(
       LEFT JOIN employees emp ON emp.id = e.created_by
       WHERE e.tenant_id = ? AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
         AND (? IS NULL OR e.kind = ?)
+        AND (? IS NULL OR e.created_by = ?)
       ORDER BY e.created_at DESC
     `
     )
-    .all(tenantId, locationId, locationId, kind, kind) as ExpenseDetailRow[];
+    .all(tenantId, locationId, locationId, kind, kind, createdBy, createdBy) as ExpenseDetailRow[];
 }
 
 export type ExpenseSummaryRow = {
@@ -100,7 +103,8 @@ export type ExpenseSummaryRow = {
 export function findExpenseSummaryRow(
   tenantId: string,
   locationId: string | null,
-  kind: ExpenseKind | null
+  kind: ExpenseKind | null,
+  createdBy: string | null = null
 ): ExpenseSummaryRow {
   return getDatabase()
     .prepare(
@@ -112,9 +116,10 @@ export function findExpenseSummaryRow(
       FROM expenses
       WHERE tenant_id = ? AND status = 'active' AND approval_status = 'approved' AND (? IS NULL OR storefront_id = ? OR storefront_id IS NULL)
         AND (? IS NULL OR kind = ?)
+        AND (? IS NULL OR created_by = ?)
     `
     )
-    .get(tenantId, locationId, locationId, kind, kind) as ExpenseSummaryRow;
+    .get(tenantId, locationId, locationId, kind, kind, createdBy, createdBy) as ExpenseSummaryRow;
 }
 
 export type ExpenseCategoryBreakdownRow = {
@@ -126,7 +131,8 @@ export type ExpenseCategoryBreakdownRow = {
 export function findExpenseCategoryBreakdownRows(
   tenantId: string,
   locationId: string | null,
-  kind: ExpenseKind | null
+  kind: ExpenseKind | null,
+  createdBy: string | null = null
 ): ExpenseCategoryBreakdownRow[] {
   return getDatabase()
     .prepare(
@@ -136,11 +142,12 @@ export function findExpenseCategoryBreakdownRows(
       JOIN expense_categories ec ON ec.id = e.category_id
       WHERE e.tenant_id = ? AND e.status = 'active' AND e.approval_status = 'approved' AND (? IS NULL OR e.storefront_id = ? OR e.storefront_id IS NULL)
         AND (? IS NULL OR e.kind = ?)
+        AND (? IS NULL OR e.created_by = ?)
       GROUP BY ec.id, ec.name
       ORDER BY total_cents DESC
     `
     )
-    .all(tenantId, locationId, locationId, kind, kind) as ExpenseCategoryBreakdownRow[];
+    .all(tenantId, locationId, locationId, kind, kind, createdBy, createdBy) as ExpenseCategoryBreakdownRow[];
 }
 
 export function mapExpenseCategoryBreakdownRow(row: ExpenseCategoryBreakdownRow): ExpenseCategoryBreakdown {

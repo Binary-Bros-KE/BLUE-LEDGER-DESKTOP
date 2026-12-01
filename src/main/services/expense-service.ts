@@ -90,17 +90,30 @@ export function listExpenses(): Expense[] {
   // Unfiltered (null kind) deliberately — whoever holds "expenses" needs full financial visibility,
   // including local purchases, not just formal ones. Local Purchases' own view is the narrow one.
   return expenseRepository
-    .findAllExpenseDetailRows(tenantId, locationId, null)
+    .findAllExpenseDetailRows(tenantId, locationId, null, ownExpensesOnly())
     .map(expenseRepository.mapExpenseDetailRow);
+}
+
+/** Custom profile feature "expenseApprovals": someone who can't approve expenses sees (and changes)
+ * only the ones they recorded — the employee id to filter on, or null for everyone else. Mirrors
+ * SERVER's mobile-expenses-service.ts ownExpensesOnly. */
+function ownExpensesOnly(): string | null {
+  return needsExpenseApproval() ? getCurrentEmployeeId() : null;
+}
+
+function assertOwnExpense(createdBy: string | null): void {
+  const own = ownExpensesOnly();
+  if (own && createdBy !== own) throw new Error("You can only open expenses you recorded");
 }
 
 export function getExpenseSummary(): ExpenseSummary {
   requirePermission("expenses", "view");
   const { tenantId } = getCurrentTenant();
   const locationId = getCurrentBranchScope();
-  const totals = expenseRepository.findExpenseSummaryRow(tenantId, locationId, null);
+  const own = ownExpensesOnly();
+  const totals = expenseRepository.findExpenseSummaryRow(tenantId, locationId, null, own);
   const byCategory = expenseRepository
-    .findExpenseCategoryBreakdownRows(tenantId, locationId, null)
+    .findExpenseCategoryBreakdownRows(tenantId, locationId, null, own)
     .map(expenseRepository.mapExpenseCategoryBreakdownRow);
 
   return {
@@ -115,6 +128,7 @@ export function getExpense(id: string): Expense {
   requirePermission("expenses", "view");
   const expense = getExpenseDetail(id);
   assertExpenseStorefrontAssignmentAllowed(expense.storefrontId, getCurrentBranchScope());
+  assertOwnExpense(expense.createdBy);
   return expense;
 }
 
@@ -390,6 +404,7 @@ export function updateExpense(id: string, input: unknown): Expense {
   const parsed: ExpenseInput = expenseInputSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const existing = requireEditableExpense(id, tenantId);
+  assertOwnExpense(existing.created_by);
   const branchScope = getCurrentBranchScope();
   assertExpenseStorefrontAssignmentAllowed(existing.storefront_id as string, branchScope);
 
@@ -415,6 +430,7 @@ export function updateExpense(id: string, input: unknown): Expense {
 export function archiveExpense(id: string): Expense {
   requirePermission("expenses", "delete");
   assertExpenseStorefrontAssignmentAllowed(getExpenseDetail(id).storefrontId, getCurrentBranchScope());
+  assertOwnExpense(getExpenseDetail(id).createdBy);
   const row = expenseRepository.setExpenseStatusRow(id, "archived");
   return getExpenseDetail(row.id);
 }
@@ -422,6 +438,7 @@ export function archiveExpense(id: string): Expense {
 export function restoreExpense(id: string): Expense {
   requirePermission("expenses", "edit");
   assertExpenseStorefrontAssignmentAllowed(getExpenseDetail(id).storefrontId, getCurrentBranchScope());
+  assertOwnExpense(getExpenseDetail(id).createdBy);
   const row = expenseRepository.setExpenseStatusRow(id, "active");
   return getExpenseDetail(row.id);
 }
@@ -437,6 +454,7 @@ export function deleteExpense(id: string): { id: string } {
     throw new Error("Expense not found");
   }
   assertExpenseStorefrontAssignmentAllowed(row.storefront_id as string, getCurrentBranchScope());
+  assertOwnExpense(row.created_by);
   if (row.sync_status !== "pending") {
     throw new Error("This expense has already been synchronized — archive it instead of deleting");
   }

@@ -58,6 +58,10 @@ export type NavItem = {
  * and it doesn't bill customers on subscriptions or borrow/lend stock. */
 export const HIDDEN_WITH_ORDER_APPROVALS = new Set(["checkout", "receipts", "subscriptions", "borrows"]);
 
+/** With custom profile feature "expenseApprovals" every expense goes through the one Expenses tab
+ * (and its approval), so Daily Expenses isn't shown. */
+export const HIDDEN_WITH_EXPENSE_APPROVALS = new Set(["local-purchases"]);
+
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
 export function canViewNavItem(item: NavItem, can: (module: PermissionModuleKey, action: "view") => boolean): boolean {
   return can(item.permissionModule, "view") || (item.alsoVisibleWith?.some((module) => can(module, "view")) ?? false);
