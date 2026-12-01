@@ -1653,7 +1653,7 @@ export function InvoicesRoute(): React.JSX.Element {
 
     const content: OrderRequestContent = {
       customerId: createCustomerId!,
-      transactionType: createTransactionType,
+      transactionType: "invoice",
       invoiceNotes: createNotes.trim() || undefined,
       includeTaxBreakdown: createIncludeTaxBreakdown,
       includeBusinessInfo: createIncludeBusinessInfo,
@@ -2990,6 +2990,8 @@ export function InvoicesRoute(): React.JSX.Element {
             )}
           </div>
 
+          {/* Every order request is a Customer Order Request: no Type, and its due date follows from its payment terms. */}
+          {!orderMode && (
           <div className="mt-4 grid grid-cols-2 gap-4">
             <SelectField
               label="Transaction Type"
@@ -3000,8 +3002,9 @@ export function InvoicesRoute(): React.JSX.Element {
                 { value: "wholesale_sale", label: "Wholesale Sale" }
               ]}
             />
-            {!orderMode && <Field label="Due Date" type="date" value={createDueDate} onChange={setCreateDueDate} required />}
+            <Field label="Due Date" type="date" value={createDueDate} onChange={setCreateDueDate} required />
           </div>
+          )}
 
           {orderMode && (
             <div className="mt-4 space-y-4 rounded-lg border border-line bg-soft/60 p-3.5">
