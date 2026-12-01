@@ -65,7 +65,9 @@ function customerTypeLabel(value: CustomerType): string {
 export function CustomersRoute(): React.JSX.Element {
   const { can } = usePermissions();
   // A custom profile with sales regions (e.g. Nairobi / Upcountry) adds the field.
-  const salesRegions = useAppStore((state) => profileSalesRegions(state.context?.tenant.customProfiles));
+  // Select the stored list, not a derived array: a new array each time makes the store re-render forever.
+  const profileCodes = useAppStore((state) => state.context?.tenant.customProfiles);
+  const salesRegions = useMemo(() => profileSalesRegions(profileCodes), [profileCodes]);
   const canCreate = can("customers", "create");
   const canEdit = can("customers", "edit");
   const canExport = can("customers", "export");

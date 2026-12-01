@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { Field, SelectField } from "@renderer/shared/components/form-fields";
@@ -25,7 +25,9 @@ export function QuickCreateCustomerModal({
   const [phone, setPhone] = useState("");
   // A custom profile with sales regions (e.g. Nairobi / Upcountry) asks for the region and the
   // customer's location up front: prices and delivery depend on them.
-  const salesRegions = useAppStore((state) => profileSalesRegions(state.context?.tenant.customProfiles));
+  // Select the stored list, not a derived array: a new array each time makes the store re-render forever.
+  const profileCodes = useAppStore((state) => state.context?.tenant.customProfiles);
+  const salesRegions = useMemo(() => profileSalesRegions(profileCodes), [profileCodes]);
   const [salesRegion, setSalesRegion] = useState("");
   const [location, setLocation] = useState("");
   const [saving, setSaving] = useState(false);
