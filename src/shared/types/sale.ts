@@ -82,6 +82,9 @@ export type SaleServiceCharge = {
 
 /** The one optional delivery a sale/invoice/quotation can carry — mirrors a standalone delivery note
  * document (see DeliveryNotePreview) that excludes all money figures. */
+/** One line of goods on a delivery note: name, "Brand / Category", quantity — never a price. */
+export type DeliveryGoodsLine = { name: string; detail: string | null; quantity: string };
+
 export type DeliveryRiderDetails = { name: string; phone: string | null; company: string | null; vehicleDescription: string | null };
 
 export type SaleDelivery = {
@@ -94,6 +97,8 @@ export type SaleDelivery = {
   riderVehicleDescription: string | null;
   /** Riders going out with the main one, in full (custom profile feature "multipleRiders"). */
   otherRiderDetails: DeliveryRiderDetails[];
+  /** The goods it carries (the invoice's / quotation's own lines), no prices. */
+  goods: DeliveryGoodsLine[];
   recipientName: string;
   country: string | null;
   town: string | null;

@@ -2358,6 +2358,10 @@ function buildDeliveryNoteHtml(vm: DeliveryNoteViewModel, logo: DocumentLogo): s
   .field-value { flex: 1; font-size: 18px; font-weight: 700; color: #1c1710; line-height: 1.3; word-break: break-word; }
   .recipient-name .field-value { font-size: 24px; }
   .divider { margin-top: 18px; border-top: 1px dashed #ddd5c2; }
+  .goods-row { display: flex; gap: 14px; align-items: baseline; padding: 6px 0; border-bottom: 1px dotted #ddd5c2; }
+  .goods-name { flex: 1; font-size: 17px; font-weight: 700; color: #1c1710; word-break: break-word; }
+  .goods-detail { display: block; font-size: 13px; font-weight: bold; color: #83795f; margin-top: 2px; }
+  .goods-qty { flex: 0 0 auto; font-size: 18px; font-weight: 700; color: #061e64; }
   .footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 13px; color: #83795f; }
 </style>
 </head>
@@ -2381,6 +2385,22 @@ function buildDeliveryNoteHtml(vm: DeliveryNoteViewModel, logo: DocumentLogo): s
     ${deliveryNoteField("Address", vm.deliveryAddress)}
     ${deliveryNoteField("Town", townCountry || null)}
     ${deliveryNoteField("Notes", vm.deliveryNotes)}
+
+    ${
+      vm.goods.length === 0
+        ? ""
+        : `<div class="divider"></div>
+    <p class="section-label">Goods</p>
+    ${vm.goods
+      .map(
+        (good) => `<div class="goods-row">
+        <span class="goods-name">${escapeHtml(good.name)}${good.detail ? `<span class="goods-detail">${escapeHtml(good.detail)}</span>` : ""}</span>
+        <span class="goods-qty">${escapeHtml(good.quantity)}</span>
+      </div>`
+      )
+      .join("")}
+    <div class="divider"></div>`
+    }
 
     ${
       vm.riders.length === 0
@@ -2454,6 +2474,18 @@ function buildDeliveryNoteThermalHtml(vm: DeliveryNoteViewModel): string {
     ${deliveryNoteThermalField("Recipient", vm.recipientName)}
     ${deliveryNoteThermalField("Address", address)}
     ${deliveryNoteThermalField("Notes", vm.deliveryNotes)}
+    ${
+      vm.goods.length === 0
+        ? ""
+        : `<hr/>
+    <p class="section-label">Goods</p>
+    ${vm.goods
+      .map(
+        (good) =>
+          `<p class="field-value">${escapeHtml(good.quantity)} x ${escapeHtml(good.name)}</p>${good.detail ? `<p class="field-label">${escapeHtml(good.detail)}</p>` : ""}`
+      )
+      .join("")}`
+    }
     <hr/>
     ${
       vm.riders.length === 0

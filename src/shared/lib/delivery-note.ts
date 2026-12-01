@@ -1,4 +1,4 @@
-import type { DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
+import type { DeliveryGoodsLine, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteBusinessInfo = {
   businessName: string;
@@ -34,6 +34,8 @@ export type DeliveryNoteViewModel = {
   riderPhone: string | null;
   riderCompany: string | null;
   riderVehicleDescription: string | null;
+  /** The goods it carries, no prices. */
+  goods: DeliveryGoodsLine[];
   /** Every rider taking it, main one first, in full (empty when none is assigned). */
   riders: DeliveryRiderDetails[];
   isDelivered: boolean;
@@ -76,6 +78,7 @@ export function buildDeliveryNoteViewModel(
     riderPhone: delivery.riderPhone,
     riderCompany: delivery.riderCompany,
     riderVehicleDescription: delivery.riderVehicleDescription,
+    goods: delivery.goods ?? [],
     riders: deliveryRiders(delivery),
     isDelivered: delivery.isDelivered,
     deliveredAt: delivery.deliveredAt

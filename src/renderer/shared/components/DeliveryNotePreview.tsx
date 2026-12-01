@@ -179,7 +179,7 @@ export function DeliveryNotePreview({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-4 space-y-4">
           <div>
             <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Deliver To</p>
             <div className="mt-1.5 space-y-1">
@@ -189,7 +189,23 @@ export function DeliveryNotePreview({
               <DeliveryField label="Notes" value={delivery.notes} />
             </div>
           </div>
-          <div className="border-t border-dashed border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+          {(delivery.goods ?? []).length > 0 && (
+            <div className="border-t border-dashed border-line pt-3">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Goods</p>
+              <div className="mt-1.5 divide-y divide-dotted divide-line">
+                {(delivery.goods ?? []).map((good, index) => (
+                  <div key={index} className="flex items-baseline justify-between gap-3 py-1.5" data-no-relabel>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-ink">{good.name}</p>
+                      {good.detail && <p className="text-[11px] font-bold text-muted">{good.detail}</p>}
+                    </div>
+                    <p className="flex-none text-sm font-extrabold text-primary">{good.quantity}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="border-t border-dashed border-line pt-3">
             {riders.length === 0 && (
               <>
                 <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Rider</p>

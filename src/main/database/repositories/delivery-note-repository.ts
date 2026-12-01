@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getDatabase } from "@main/database/connection";
-import type { DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
+import { displayLine } from "@shared/lib/product-units";
+import type { DeliveryGoodsLine, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteRow = {
   id: string;
@@ -188,6 +189,44 @@ function otherRiderDetails(value: string | null | undefined): DeliveryRiderDetai
     .map((rider) => ({ name: rider.name, phone: rider.phone, company: rider.company, vehicleDescription: rider.vehicle_description }));
 }
 
+/** The goods a delivery note carries: its sale's or quotation's lines, with each product's brand and
+ * category, in the order they were entered. No prices — the note travels with the goods. */
+function deliveryGoods(row: DeliveryNoteRow): DeliveryGoodsLine[] {
+  const [table, key, id] = row.sale_id
+    ? ["sale_items", "sale_id", row.sale_id]
+    : row.quotation_id
+      ? ["quotation_items", "quotation_id", row.quotation_id]
+      : [null, null, null];
+  if (!table || !id) return [];
+  const lines = getDatabase()
+    .prepare(
+      `SELECT i.quantity, i.unit_code, i.unit_factor, i.variant_label, p.name AS product_name, p.brand, c.name AS category_name
+       FROM ${table} i
+       LEFT JOIN products p ON p.id = i.product_id
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE i.${key} = ?
+       ORDER BY i.rowid`
+    )
+    .all(id) as Array<{
+    quantity: number;
+    unit_code: string | null;
+    unit_factor: number | null;
+    variant_label: string | null;
+    product_name: string | null;
+    brand: string | null;
+    category_name: string | null;
+  }>;
+  return lines.map((line) => {
+    const shown = displayLine({ quantity: line.quantity, unitPriceCents: 0, unitCode: line.unit_code, unitFactor: line.unit_factor });
+    const name = line.product_name ?? "Unknown product";
+    return {
+      name: line.variant_label ? `${name} — ${line.variant_label}` : name,
+      detail: [line.brand, line.category_name].filter(Boolean).join(" / ") || null,
+      quantity: `${shown.quantity}${shown.unitSuffix ? ` ${shown.unitSuffix}` : ""}`
+    };
+  });
+}
+
 export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
   return {
     id: row.id,
@@ -198,6 +237,7 @@ export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
     riderCompany: row.rider_company,
     riderVehicleDescription: row.rider_vehicle_description,
     otherRiderDetails: otherRiderDetails(row.other_rider_ids),
+    goods: deliveryGoods(row),
     recipientName: row.recipient_name,
     country: row.country,
     town: row.town,
