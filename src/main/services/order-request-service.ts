@@ -1,3 +1,4 @@
+import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
 import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
 import { randomUUID } from "node:crypto";
 import { getCurrentEmployeeId } from "@main/services/auth-service";
@@ -153,6 +154,11 @@ export async function releaseOrderRequest(id: string, input: OrderReleaseInput):
   const detail = localDetail(await call<OrderRequestDetail>("/release", { id, input }));
   pullSoon();
   return detail;
+}
+
+/** A customer's balance history (SERVER customer-balance-history-service.ts). Online only. */
+export async function customerBalanceHistory(customerId: string): Promise<CustomerBalanceHistory> {
+  return call<CustomerBalanceHistory>("/customer-history", { id: resolveCloudRef("customers", customerId) });
 }
 
 /** A customer's balance brought forward (SERVER balance-forward-service.ts; Customers → Edit): an

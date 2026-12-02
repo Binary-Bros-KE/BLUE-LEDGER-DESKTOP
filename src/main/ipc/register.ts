@@ -18,6 +18,7 @@ import {
   orderDeliveryProofImage,
   markOrderRefunded,
   createBalanceForward,
+  customerBalanceHistory,
   listOrderRequests,
   rejectOrderRequest,
   releaseOrderRequest,
@@ -867,6 +868,7 @@ export function registerIpcHandlers(): void {
     ipcChannels.customerBalanceForward,
     (_event, id: string, input: { amountCents: number; asOfDate: string; notes: string }) => createBalanceForward(id, input)
   );
+  ipcMain.handle(ipcChannels.customerBalanceHistory, (_event, id: string) => customerBalanceHistory(id));
   ipcMain.handle(ipcChannels.customerSetStatus, (_event, id: string, status: CustomerStatus) =>
     setCustomerStatus(id, status)
   );

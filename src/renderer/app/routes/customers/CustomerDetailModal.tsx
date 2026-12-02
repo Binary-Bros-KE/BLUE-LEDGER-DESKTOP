@@ -11,6 +11,7 @@ import { CUSTOMER_TYPE_OPTIONS, type Customer } from "@shared/types/customer";
 import type { CustomerPurchaseHistoryEntry } from "@shared/types/customer-report";
 import { CustomerSubscriptionsSection } from "./CustomerSubscriptionsSection";
 import { AdjustBalanceModal } from "./AdjustBalanceModal";
+import { BalanceHistoryModal } from "./BalanceHistoryModal";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 
 const KIND_LABEL: Record<string, string> = {
@@ -60,6 +61,7 @@ export function CustomerDetailModal({
   const [history, setHistory] = useState<CustomerPurchaseHistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const [showingHistory, setShowingHistory] = useState(false);
   const { can } = usePermissions();
 
   useEffect(() => {
@@ -82,6 +84,7 @@ export function CustomerDetailModal({
   }, [customer.id]);
 
   if (adjusting) return <AdjustBalanceModal customer={customer} onClose={() => setAdjusting(false)} />;
+  if (showingHistory) return <BalanceHistoryModal customer={customer} onClose={() => setShowingHistory(false)} />;
 
   return (
     <Modal
@@ -112,15 +115,25 @@ export function CustomerDetailModal({
           <InfoRow label="Current Balance" value={formatCents(customer.currentBalanceCents)} />
           <InfoRow label="Notes" value={customer.notes ?? "—"} />
         </Section>
-        {can("customers", "edit") && (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setAdjusting(true)}
-            className="rounded-lg border border-line bg-white px-3 py-2 text-xs font-extrabold text-ink hover:bg-soft"
+            onClick={() => setShowingHistory(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-extrabold text-primary hover:bg-primary/10"
           >
-            Adjust Balance
+            <History className="size-3.5" aria-hidden="true" />
+            Balance History
           </button>
-        )}
+          {can("customers", "edit") && (
+            <button
+              type="button"
+              onClick={() => setAdjusting(true)}
+              className="rounded-lg border border-line bg-white px-3 py-2 text-xs font-extrabold text-ink hover:bg-soft"
+            >
+              Adjust Balance
+            </button>
+          )}
+        </div>
 
         <CustomerSubscriptionsSection customerId={customer.id} />
 

@@ -1,3 +1,4 @@
+import type { CustomerBalanceHistory } from "./customer-balance-history";
 import type { AfterSalesCase, AfterSalesLookups } from "./after-sales";
 import type { PaymentDateRange } from "../lib/payment-date-filter";
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
@@ -726,6 +727,10 @@ export type IpcInvokeMap = {
   "customer:balance-forward": {
     args: [string, { amountCents: number; asOfDate: string; notes: string }];
     result: { id: string; invoiceNumber: string };
+  };
+  "customer:balance-history": {
+    args: [string];
+    result: CustomerBalanceHistory;
   };
   "customer:set-status": {
     args: [string, CustomerStatus];
@@ -2020,6 +2025,7 @@ export type BlueLedgerApi = {
       id: string,
       input: { amountCents: number; asOfDate: string; notes: string }
     ) => Promise<IpcInvokeMap["customer:balance-forward"]["result"]>;
+    balanceHistory: (id: string) => Promise<IpcInvokeMap["customer:balance-history"]["result"]>;
     setStatus: (
       id: string,
       status: CustomerStatus

@@ -203,6 +203,7 @@ const api: BlueLedgerApi = {
     create: (input) => invoke("customer:create", input),
     update: (id, input) => invoke("customer:update", id, input),
     balanceForward: (id, input) => invoke("customer:balance-forward", id, input),
+    balanceHistory: (id) => invoke("customer:balance-history", id),
     setStatus: (id, status) => invoke("customer:set-status", id, status)
   },
   supplier: {
