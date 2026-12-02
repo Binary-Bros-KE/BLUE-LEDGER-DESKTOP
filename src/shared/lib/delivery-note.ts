@@ -1,4 +1,4 @@
-import type { DeliveryGoodsLine, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
+import type { DeliveryGoodsLine, DeliveryLogistics, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteBusinessInfo = {
   businessName: string;
@@ -42,6 +42,8 @@ export type DeliveryNoteViewModel = {
   customerName: string | null;
   /** The source document's date, ISO (dateLabel is for display). */
   dateIso: string;
+  /** Logistic Details entered at dispatch. */
+  logistics: DeliveryLogistics | null;
   isDelivered: boolean;
   deliveredAt: string | null;
 };
@@ -85,6 +87,7 @@ export function buildDeliveryNoteViewModel(
     goods: delivery.goods ?? [],
     customerName: delivery.customerName ?? null,
     dateIso: source.createdAt,
+    logistics: delivery.logistics ?? null,
     riders: deliveryRiders(delivery),
     isDelivered: delivery.isDelivered,
     deliveredAt: delivery.deliveredAt

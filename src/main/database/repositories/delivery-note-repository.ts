@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getDatabase } from "@main/database/connection";
 import { displayLine } from "@shared/lib/product-units";
-import type { DeliveryGoodsLine, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
+import type { DeliveryGoodsLine, DeliveryLogistics, DeliveryRiderDetails, SaleDelivery } from "@shared/types/sale";
 
 export type DeliveryNoteRow = {
   id: string;
@@ -16,6 +16,8 @@ export type DeliveryNoteRow = {
   rider_vehicle_description: string | null;
   /** JSON array of rider ids going out with the main one (migration 120). */
   other_rider_ids: string;
+  /** Migration 124: the Logistic Details as JSON, or null. */
+  logistics_json: string | null;
   recipient_name: string;
   country: string | null;
   town: string | null;
@@ -237,6 +239,17 @@ function deliveryCustomerName(row: DeliveryNoteRow): string | null {
   return found?.name ?? null;
 }
 
+/** The Logistic Details stored with a note (migration 124), or null. */
+export function parseLogistics(value: string | null | undefined): DeliveryLogistics | null {
+  if (!value) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed && typeof parsed === "object" ? (parsed as DeliveryLogistics) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
   return {
     id: row.id,
@@ -250,6 +263,7 @@ export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
     goods: deliveryGoods(row),
     customerName: deliveryCustomerName(row),
     createdAt: row.created_at,
+    logistics: parseLogistics(row.logistics_json),
     recipientName: row.recipient_name,
     country: row.country,
     town: row.town,

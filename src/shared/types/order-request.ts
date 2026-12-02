@@ -154,6 +154,8 @@ export type OrderReleaseInput = {
   riderId?: string | undefined;
   /** Riders going out with the main one (custom profile feature "multipleRiders"). */
   otherRiderIds?: string[] | undefined;
+  /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
+  logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string } | undefined;
   recipientName: string;
   country: string;
   town: string;

@@ -618,6 +618,13 @@ function DispatchModal({
   const [town, setTown] = useState(order.delivery?.town ?? "");
   const [country, setCountry] = useState(order.delivery?.country ?? "");
   const [notes, setNotes] = useState(order.delivery?.notes ?? "");
+  // The delivery note's Logistic Details (custom profile feature "formDeliveryNote").
+  const formNote = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "formDeliveryNote"));
+  const [deliveryMode, setDeliveryMode] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  const [driverName, setDriverName] = useState("");
+  const [logisticsDate, setLogisticsDate] = useState(order.deliveryDate ?? "");
+  const [deliveryTime, setDeliveryTime] = useState("");
 
   useEffect(() => {
     void window.blueLedger.rider
@@ -674,6 +681,16 @@ function DispatchModal({
             )}
           </div>
         )}
+        {formNote && (
+          <div className="grid gap-3 rounded-lg border border-line bg-soft/40 p-3 sm:col-span-2 sm:grid-cols-2">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted sm:col-span-2">Logistic details</p>
+            <Field label="Delivery mode" value={deliveryMode} onChange={setDeliveryMode} placeholder="e.g. Company lorry" />
+            <Field label="Vehicle no." value={vehicleNo} onChange={(value) => setVehicleNo(value.toUpperCase())} placeholder="e.g. KDA 456X" />
+            <Field label="Driver name" value={driverName} onChange={setDriverName} className="sm:col-span-2" />
+            <Field label="Delivery date" type="date" value={logisticsDate} onChange={setLogisticsDate} />
+            <Field label="Time of delivery" type="time" value={deliveryTime} onChange={setDeliveryTime} />
+          </div>
+        )}
         <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={2} className="sm:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -693,7 +710,10 @@ function DispatchModal({
               physicalAddress: physicalAddress.trim(),
               town: town.trim(),
               country: country.trim(),
-              notes: notes.trim()
+              notes: notes.trim(),
+              ...(formNote
+                ? { logistics: { mode: deliveryMode.trim(), vehicleNo: vehicleNo.trim(), driverName: driverName.trim(), deliveryDate: logisticsDate, deliveryTime } }
+                : {})
             });
           }}
           className="h-9 text-xs disabled:opacity-50"

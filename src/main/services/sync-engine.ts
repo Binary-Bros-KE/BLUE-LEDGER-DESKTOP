@@ -1022,6 +1022,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
           deliveryNoteNumber: deliveryRow.delivery_note_number,
           riderId: resolveCloudRef("riders", deliveryRow.rider_id),
           otherRiderIds: deliveryNoteRepository.parseOtherRiderIds(deliveryRow.other_rider_ids).map((riderId) => resolveCloudRef("riders", riderId)),
+          ...(deliveryRow.logistics_json ? { logistics: deliveryNoteRepository.parseLogistics(deliveryRow.logistics_json) } : {}),
           recipientName: deliveryRow.recipient_name,
           country: deliveryRow.country,
           town: deliveryRow.town,
@@ -1355,6 +1356,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
           deliveryNoteNumber: deliveryRow.delivery_note_number,
           riderId: resolveCloudRef("riders", deliveryRow.rider_id),
           otherRiderIds: deliveryNoteRepository.parseOtherRiderIds(deliveryRow.other_rider_ids).map((riderId) => resolveCloudRef("riders", riderId)),
+          ...(deliveryRow.logistics_json ? { logistics: deliveryNoteRepository.parseLogistics(deliveryRow.logistics_json) } : {}),
           recipientName: deliveryRow.recipient_name,
           country: deliveryRow.country,
           town: deliveryRow.town,
@@ -2897,6 +2899,7 @@ function applySalePulledRow(row: Record<string, unknown>, force: boolean): void 
         deliveryNoteNumber: delivery.deliveryNoteNumber as string,
         saleId: id,
         riderId: resolveRefOrNull("riders", delivery.riderId) as string | null,
+        logistics: (delivery.logistics as Record<string, unknown> | null | undefined) ?? null,
         otherRiderIds: (Array.isArray(delivery.otherRiderIds) ? (delivery.otherRiderIds as unknown[]) : [])
           .map((riderId) => resolveRefOrNull("riders", riderId) as string | null)
           .filter((riderId): riderId is string => Boolean(riderId)),
@@ -2954,6 +2957,7 @@ function insertPulledDeliveryNote(
     quotationId?: string | null;
     riderId: string | null;
     otherRiderIds?: string[];
+    logistics?: Record<string, unknown> | null;
     recipientName: string;
     country: string | null;
     town: string | null;
@@ -2970,10 +2974,10 @@ function insertPulledDeliveryNote(
   const insert = (deliveryNoteNumber: string): void => {
     db.prepare(
       `INSERT INTO delivery_notes (
-        id, tenant_id, delivery_note_number, sale_id, quotation_id, rider_id, other_rider_ids, recipient_name,
+        id, tenant_id, delivery_note_number, sale_id, quotation_id, rider_id, other_rider_ids, logistics_json, recipient_name,
         country, town, physical_address, notes, fee_cents, cost_cents, is_delivered, delivered_at,
         created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`
     ).run(
       fields.id,
       fields.tenantId,
@@ -2982,6 +2986,7 @@ function insertPulledDeliveryNote(
       fields.quotationId ?? null,
       fields.riderId,
       JSON.stringify(fields.otherRiderIds ?? []),
+      fields.logistics ? JSON.stringify(fields.logistics) : null,
       fields.recipientName,
       fields.country,
       fields.town,
@@ -3259,6 +3264,7 @@ function applyQuotationPulledRow(row: Record<string, unknown>, force: boolean): 
         saleId: null,
         quotationId: id,
         riderId: resolveRefOrNull("riders", delivery.riderId) as string | null,
+        logistics: (delivery.logistics as Record<string, unknown> | null | undefined) ?? null,
         otherRiderIds: (Array.isArray(delivery.otherRiderIds) ? (delivery.otherRiderIds as unknown[]) : [])
           .map((riderId) => resolveRefOrNull("riders", riderId) as string | null)
           .filter((riderId): riderId is string => Boolean(riderId)),

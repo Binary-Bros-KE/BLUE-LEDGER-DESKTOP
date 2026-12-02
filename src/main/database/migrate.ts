@@ -3923,6 +3923,16 @@ const migrations = [
     sql: `
     ALTER TABLE customers ADD COLUMN created_by TEXT;
   `
+  },
+  {
+    // Custom profile feature "formDeliveryNote": the delivery note's Logistic Details (mode,
+    // vehicle no., driver, delivery date, time) entered when an order is dispatched, as JSON.
+    // Synced as sale.delivery.logistics.
+    version: 124,
+    name: "delivery_note_logistics",
+    sql: `
+    ALTER TABLE delivery_notes ADD COLUMN logistics_json TEXT;
+  `
   }
 ] as const;
 

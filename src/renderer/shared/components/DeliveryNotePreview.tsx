@@ -181,8 +181,6 @@ export function DeliveryNotePreview({
         <div className="rounded-lg border border-line bg-white p-5">
           <FormDeliveryNote
             note={{
-              businessName,
-              primaryPhone,
               deliveryNoteNumber: delivery.deliveryNoteNumber,
               dateLabel: delivery.createdAt,
               recipientName: delivery.recipientName,
@@ -192,13 +190,13 @@ export function DeliveryNotePreview({
               country: delivery.country,
               deliveryNotes: delivery.notes,
               riderName: delivery.riderName,
-              riderCompany: delivery.riderCompany,
+              riderPhone: delivery.riderPhone,
               riderVehicleDescription: delivery.riderVehicleDescription,
               otherRiderDetails: delivery.otherRiderDetails,
               goods: delivery.goods,
+              logistics: delivery.logistics,
               plannedDeliveryDate: null,
-              isDelivered: delivery.isDelivered,
-              deliveredAt: delivery.deliveredAt
+              isDelivered: delivery.isDelivered
             }}
           />
         </div>

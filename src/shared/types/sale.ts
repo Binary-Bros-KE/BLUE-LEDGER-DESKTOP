@@ -85,6 +85,9 @@ export type SaleServiceCharge = {
 /** One line of goods on a delivery note: name, "Brand / Category", quantity — never a price. */
 export type DeliveryGoodsLine = { name: string; detail: string | null; quantity: string };
 
+/** A delivery note's Logistic Details: dates YYYY-MM-DD, time HH:MM. */
+export type DeliveryLogistics = { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string };
+
 export type DeliveryRiderDetails = { name: string; phone: string | null; company: string | null; vehicleDescription: string | null };
 
 export type SaleDelivery = {
@@ -103,6 +106,8 @@ export type SaleDelivery = {
   customerName: string | null;
   /** When the note was made (its own created_at). */
   createdAt: string;
+  /** Logistic Details entered when an order was dispatched (custom profile feature "formDeliveryNote"). */
+  logistics: DeliveryLogistics | null;
   recipientName: string;
   country: string | null;
   town: string | null;
