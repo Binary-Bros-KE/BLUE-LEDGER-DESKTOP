@@ -2336,7 +2336,6 @@ function buildFormDeliveryNoteHtml(vm: DeliveryNoteViewModel): string {
       </tr>`,
     )
     .join("");
-  const emptyRows = Array.from({ length: Math.max(0, 5 - vm.goods.length) }, () => '<tr><td class="num">&nbsp;</td><td></td><td></td></tr>').join("");
   const riderCards = riders
     .map(
       (rider, index) => `<div class="rider">
@@ -2409,7 +2408,7 @@ function buildFormDeliveryNoteHtml(vm: DeliveryNoteViewModel): string {
     <div class="section">
       <table>
         <thead><tr><th class="num">No.</th><th>Product</th><th class="qty">Qty</th></tr></thead>
-        <tbody>${goodsRows}${emptyRows}<tr class="total"><td></td><td class="label">Total</td><td class="qty">${totalUnits}</td></tr></tbody>
+        <tbody>${goodsRows}<tr class="total"><td></td><td class="label">Total</td><td class="qty">${totalUnits}</td></tr></tbody>
       </table>
     </div>
 

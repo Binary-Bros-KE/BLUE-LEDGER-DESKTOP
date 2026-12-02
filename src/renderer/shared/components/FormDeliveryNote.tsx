@@ -88,7 +88,6 @@ export function FormDeliveryNote({ note }: { note: FormDeliveryNoteData }) {
     ? [{ name: note.riderName, phone: note.riderPhone ?? null, vehicleDescription: note.riderVehicleDescription }, ...(note.otherRiderDetails ?? [])]
     : [];
   const goods = note.goods ?? [];
-  const emptyRows = Math.max(0, 3 - goods.length);
   const logistics = note.logistics ?? {};
   const deliveryDate = formDate(logistics.deliveryDate) ?? formDate(note.plannedDeliveryDate);
   const time = formTime(logistics.deliveryTime);
@@ -136,13 +135,6 @@ export function FormDeliveryNote({ note }: { note: FormDeliveryNoteData }) {
                   {good.detail && <span className="block text-[11px] text-black/55">{good.detail}</span>}
                 </td>
                 <td className="px-2 py-1.5 text-center font-bold">{good.quantity}</td>
-              </tr>
-            ))}
-            {Array.from({ length: emptyRows }, (_, index) => (
-              <tr key={`blank-${index}`} className="border-t" style={{ borderColor: BLUE }}>
-                <td className="h-7 border-r" style={{ borderColor: BLUE }} />
-                <td className="border-r" style={{ borderColor: BLUE }} />
-                <td />
               </tr>
             ))}
             <tr className="border-t-[1.5px] font-extrabold" style={{ borderColor: BLUE }}>
