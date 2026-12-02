@@ -110,6 +110,9 @@ export const navGroups: NavGroup[] = [
         permissionModule: "sales"
       },
       {
+        key: "after-sales", label: "After Sales", description: "Customer repairs and warranty services", icon: PackageCheck, permissionModule: "after_sales"
+      },
+      {
         key: "quotations",
         label: "Quotations",
         description: "Price offers & conversions",
@@ -129,9 +132,6 @@ export const navGroups: NavGroup[] = [
         description: "DStv, GOtv & renewal reminders",
         icon: Tv,
         permissionModule: "subscriptions"
-      },
-      {
-        key: "after-sales", label: "After Sales", description: "Customer repairs and warranty services", icon: PackageCheck, permissionModule: "after_sales"
       },
       {
         key: "riders",
