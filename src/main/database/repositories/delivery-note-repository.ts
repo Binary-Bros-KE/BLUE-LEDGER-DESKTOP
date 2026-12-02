@@ -227,6 +227,16 @@ function deliveryGoods(row: DeliveryNoteRow): DeliveryGoodsLine[] {
   });
 }
 
+/** The customer on the note's sale or quotation, when it has one. */
+function deliveryCustomerName(row: DeliveryNoteRow): string | null {
+  const parent: [string, string] | null = row.sale_id ? ["sales", row.sale_id] : row.quotation_id ? ["quotations", row.quotation_id] : null;
+  if (!parent) return null;
+  const found = getDatabase()
+    .prepare(`SELECT c.name FROM ${parent[0]} p JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`)
+    .get(parent[1]) as { name: string } | undefined;
+  return found?.name ?? null;
+}
+
 export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
   return {
     id: row.id,
@@ -238,6 +248,8 @@ export function mapDeliveryNoteRow(row: DeliveryNoteRow): SaleDelivery {
     riderVehicleDescription: row.rider_vehicle_description,
     otherRiderDetails: otherRiderDetails(row.other_rider_ids),
     goods: deliveryGoods(row),
+    customerName: deliveryCustomerName(row),
+    createdAt: row.created_at,
     recipientName: row.recipient_name,
     country: row.country,
     town: row.town,

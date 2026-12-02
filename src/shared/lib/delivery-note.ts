@@ -38,6 +38,10 @@ export type DeliveryNoteViewModel = {
   goods: DeliveryGoodsLine[];
   /** Every rider taking it, main one first, in full (empty when none is assigned). */
   riders: DeliveryRiderDetails[];
+  /** The source document's customer. */
+  customerName: string | null;
+  /** The source document's date, ISO (dateLabel is for display). */
+  dateIso: string;
   isDelivered: boolean;
   deliveredAt: string | null;
 };
@@ -79,6 +83,8 @@ export function buildDeliveryNoteViewModel(
     riderCompany: delivery.riderCompany,
     riderVehicleDescription: delivery.riderVehicleDescription,
     goods: delivery.goods ?? [],
+    customerName: delivery.customerName ?? null,
+    dateIso: source.createdAt,
     riders: deliveryRiders(delivery),
     isDelivered: delivery.isDelivered,
     deliveredAt: delivery.deliveredAt

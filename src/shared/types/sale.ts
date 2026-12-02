@@ -99,6 +99,10 @@ export type SaleDelivery = {
   otherRiderDetails: DeliveryRiderDetails[];
   /** The goods it carries (the invoice's / quotation's own lines), no prices. */
   goods: DeliveryGoodsLine[];
+  /** The sale's / quotation's customer (the recipient may be someone else). */
+  customerName: string | null;
+  /** When the note was made (its own created_at). */
+  createdAt: string;
   recipientName: string;
   country: string | null;
   town: string | null;

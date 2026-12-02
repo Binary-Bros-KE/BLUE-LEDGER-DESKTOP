@@ -30,7 +30,7 @@ import { getSalary } from "@main/services/salary-service";
 import { getCustomerStatement } from "@main/services/statement-service";
 import { getSupplierStatement } from "@main/services/supplier-statement-service";
 import { PRINTER_SETTINGS_STORAGE_KEY } from "@shared/constants/app";
-import { softwareRelabeler } from "@shared/lib/custom-profiles";
+import { hasProfileFeature, softwareRelabeler } from "@shared/lib/custom-profiles";
 import { SOFTWARE_PHRASES } from "@shared/lib/relabel-phrases.generated";
 import { formatDocumentDate } from "@shared/lib/date";
 import { buildDeliveryNoteViewModel, riderHeading, type DeliveryNoteViewModel } from "@shared/lib/delivery-note";
@@ -2310,6 +2310,112 @@ function loadDeliveryNoteData(deliveryNoteId: string): { vm: DeliveryNoteViewMod
   return { vm, locationId };
 }
 
+/** DD/MM/YYYY from an ISO date or date-time; null stays null. */
+function formDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const day = value.slice(0, 10).split("-");
+  return day.length === 3 ? `${day[2]}/${day[1]}/${day[0]}` : null;
+}
+
+/** The client's own delivery-note form — SERVER document-html.ts buildFormDeliveryNoteHtml, the same
+ * layout (Customer Details, No. / Product / Qty, Logistic Details, confirmation, signatures). */
+function buildFormDeliveryNoteHtml(vm: DeliveryNoteViewModel): string {
+  const join = (values: Array<string | null | undefined>) => [...new Set(values.filter((v): v is string => Boolean(v && v.trim())))].join(", ");
+  const location = join([vm.deliveryAddress, vm.town, vm.country]);
+  const deliveryMode = vm.riders.length ? join(vm.riders.map((r) => r.company)) || "Rider" : "";
+  const deliveryDate = vm.isDelivered ? formDate(vm.deliveredAt) : null;
+  const line = (value: string | null | undefined) => (value ? `<span class="filled">${escapeHtml(value)}</span>` : '<span class="blank"></span>');
+  const goodsRows = vm.goods
+    .map(
+      (good, index) => `<tr>
+        <td class="num">${index + 1}</td>
+        <td>${escapeHtml(good.name)}${good.detail ? `<div class="detail">${escapeHtml(good.detail)}</div>` : ""}</td>
+        <td class="qty">${escapeHtml(good.quantity)}</td>
+      </tr>`
+    )
+    .join("");
+  const emptyRows = Array.from({ length: Math.max(0, 5 - vm.goods.length) }, () => '<tr><td class="num">&nbsp;</td><td></td><td></td></tr>').join("");
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Delivery Note ${escapeHtml(vm.deliveryNoteNumber)}</title>
+<style>
+  * { box-sizing: border-box; }
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; }
+  .sheet { max-width: 186mm; margin: 0 auto; }
+  .title { background: #0b3d91; color: #fff; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 1px; border-radius: 10px; padding: 10px 0; margin: 0 auto 4px; width: 70%; }
+  .business { text-align: center; font-size: 13px; color: #444; margin-bottom: 14px; }
+  .meta { display: flex; justify-content: space-between; gap: 20px; font-size: 15px; margin-bottom: 16px; }
+  .meta div { display: flex; align-items: flex-end; gap: 6px; }
+  .filled { border-bottom: 1.5px solid #111; padding: 0 6px 1px; font-weight: 700; min-width: 40mm; display: inline-block; }
+  .blank { border-bottom: 1.5px solid #111; display: inline-block; min-width: 50mm; height: 18px; }
+  .section { margin-bottom: 16px; }
+  .tab { display: inline-block; background: #0b3d91; color: #fff; font-weight: 800; font-size: 16px; padding: 6px 16px; border-radius: 8px 8px 0 0; min-width: 52%; }
+  .box { border: 1.5px solid #0b3d91; border-radius: 0 8px 8px 8px; padding: 10px 14px; }
+  .row { display: grid; grid-template-columns: 44mm 6mm 1fr; align-items: end; font-size: 15px; padding: 5px 0; }
+  .row .blank, .row .filled { width: 100%; min-width: 0; }
+  .row .time { display: flex; align-items: flex-end; gap: 10px; }
+  .row .time .blank { width: 45mm; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.5px solid #0b3d91; border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th { background: #0b3d91; color: #fff; font-size: 15px; padding: 8px; text-align: left; }
+  td { border-top: 1px solid #0b3d91; padding: 7px 8px; vertical-align: top; height: 30px; }
+  th + th, td + td { border-left: 1px solid #0b3d91; }
+  th.num, td.num { width: 14mm; text-align: center; }
+  th.qty, td.qty { width: 28mm; text-align: center; font-weight: 700; }
+  .detail { font-size: 11px; color: #555; margin-top: 2px; }
+  .confirm { text-align: center; font-size: 14px; margin: 18px 0 34px; }
+  .signs { display: flex; justify-content: space-between; gap: 30px; }
+  .signs div { flex: 1; text-align: center; font-weight: 700; font-size: 14px; }
+  .signs div::before { content: ""; display: block; border-top: 1.5px solid #111; margin-bottom: 6px; }
+  .thanks { margin-top: 22px; background: #0b3d91; color: #fff; text-align: center; font-style: italic; font-weight: 700; font-size: 18px; font-family: Georgia, serif; border-radius: 10px; padding: 8px 0; }
+  .delivered { color: #1f9d55; font-weight: 800; text-align: right; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="title">DELIVERY NOTE</div>
+    <div class="business">${escapeHtml(vm.businessName)}${vm.businessPhone ? ` · ${escapeHtml(vm.businessPhone)}` : ""}</div>
+    <div class="meta">
+      <div>Delivery Note No.: ${line(vm.deliveryNoteNumber)}</div>
+      <div>Date: ${line(formDate(vm.dateIso))}</div>
+    </div>
+    <div class="section">
+      <div class="tab">Customer Details</div>
+      <div class="box">
+        <div class="row"><span>Customer Name</span><span>:</span>${line(vm.customerName ?? vm.recipientName)}</div>
+        <div class="row"><span>Customer Location</span><span>:</span>${line(location)}</div>
+        ${vm.customerName && vm.recipientName && vm.recipientName !== vm.customerName ? `<div class="row"><span>Received By</span><span>:</span>${line(vm.recipientName)}</div>` : ""}
+      </div>
+    </div>
+    <div class="section">
+      <table>
+        <thead><tr><th class="num">No.</th><th>Product</th><th class="qty">Qty</th></tr></thead>
+        <tbody>${goodsRows}${emptyRows}</tbody>
+      </table>
+    </div>
+    <div class="section">
+      <div class="tab">Logistic Details</div>
+      <div class="box">
+        <div class="row"><span>Delivery Mode</span><span>:</span>${line(deliveryMode)}</div>
+        <div class="row"><span>Vehicle No.</span><span>:</span>${line(join(vm.riders.map((r) => r.vehicleDescription)))}</div>
+        <div class="row"><span>Driver Name</span><span>:</span>${line(join(vm.riders.map((r) => r.name)))}</div>
+        <div class="row"><span>Delivery Date</span><span>:</span>${line(deliveryDate)}</div>
+        <div class="row"><span>Time of Delivery</span><span>:</span><span class="time"><span class="blank"></span> AM / PM</span></div>
+        ${vm.deliveryNotes ? `<div class="row"><span>Notes</span><span>:</span>${line(vm.deliveryNotes)}</div>` : ""}
+      </div>
+      ${vm.isDelivered ? '<div class="delivered">DELIVERED</div>' : ""}
+    </div>
+    <div class="confirm">We hereby confirm that the above items have been delivered<br />to the customer at the stated location.</div>
+    <div class="signs"><div>Driver's Signature</div><div>Customer's Signature</div></div>
+    <div class="thanks">Thank you for your business!</div>
+  </div>
+</body>
+</html>`;
+}
+
 function deliveryNoteField(label: string, value: string | null): string {
   if (!value) return "";
   return `
@@ -2325,6 +2431,10 @@ function deliveryNoteField(label: string, value: string | null): string {
  * Deliberately excludes every fee/cost figure (the view-model itself has no such fields).
  */
 function buildDeliveryNoteHtml(vm: DeliveryNoteViewModel, logo: DocumentLogo): string {
+  // A business's own delivery-note form (custom profile feature "formDeliveryNote").
+  if (hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "formDeliveryNote")) {
+    return buildFormDeliveryNoteHtml(vm);
+  }
   const townCountry = [vm.town, vm.country].filter(Boolean).join(", ");
 
   return `<!doctype html>

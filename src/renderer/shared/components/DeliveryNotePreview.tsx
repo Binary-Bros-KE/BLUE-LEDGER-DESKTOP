@@ -8,6 +8,9 @@ import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { Location } from "@shared/types/location";
 import { deliveryRiders, riderHeading } from "@shared/lib/delivery-note";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { FormDeliveryNote } from "@renderer/shared/components/FormDeliveryNote";
 import type { SaleDelivery } from "@shared/types/sale";
 import type { ShareDocumentEntity } from "@shared/types/share";
 import type { TenantContext } from "@shared/types/tenant";
@@ -30,8 +33,12 @@ function DeliveryField({
   if (!value) return null;
   return (
     <div className="flex gap-2 border-b border-dotted border-line py-0.5">
-      <span className="w-16 flex-none text-[9px] font-extrabold uppercase tracking-wide text-muted">{label}</span>
-      <span className={cn("flex-1 font-bold text-ink", large ? "text-base" : "text-xs")}>{value}</span>
+      <span className="w-16 flex-none text-[9px] font-extrabold uppercase tracking-wide text-muted">
+        {label}
+      </span>
+      <span className={cn("flex-1 font-bold text-ink", large ? "text-base" : "text-xs")}>
+        {value}
+      </span>
     </div>
   );
 }
@@ -85,6 +92,9 @@ export function DeliveryNotePreview({
   }, [locationId]);
 
   const businessName = location?.locationName ?? tenant.businessName;
+  const formNote = useAppStore((state) =>
+    hasProfileFeature(state.context?.tenant.customProfiles, "formDeliveryNote")
+  );
   const physicalAddress = location?.physicalAddress ?? tenant.physicalAddress;
   const primaryPhone = location?.phone ?? tenant.primaryPhone;
 
@@ -135,7 +145,10 @@ export function DeliveryNotePreview({
     setTogglingDelivered(true);
     setError(null);
     try {
-      const updated = await window.blueLedger.deliveryNote.setDelivered(delivery.id, !delivery.isDelivered);
+      const updated = await window.blueLedger.deliveryNote.setDelivered(
+        delivery.id,
+        !delivery.isDelivered
+      );
       onDeliveredChange?.(updated);
       showSuccessToast(updated.isDelivered ? "Marked as delivered" : "Marked as not delivered");
     } catch (err) {
@@ -163,75 +176,124 @@ export function DeliveryNotePreview({
         </div>
       )}
 
-      <div className="rounded-lg border border-dashed border-line bg-soft/40 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-extrabold text-ink">{businessName}</p>
-            {physicalAddress && <p className="text-[11px] text-muted">{physicalAddress}</p>}
-            {primaryPhone && <p className="text-[11px] text-muted">{primaryPhone}</p>}
-          </div>
-          <div className="text-right">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-primary">Delivery Note</p>
-            <p className="text-sm font-extrabold text-ink">{delivery.deliveryNoteNumber}</p>
-            <DashedPill tone={delivery.isDelivered ? "success" : "warning"} className="mt-1">
-              {delivery.isDelivered ? "Delivered" : "Pending"}
-            </DashedPill>
-          </div>
+      {formNote ? (
+        // The business's own delivery-note form (custom profile feature "formDeliveryNote").
+        <div className="rounded-lg border border-line bg-white p-5">
+          <FormDeliveryNote
+            note={{
+              businessName,
+              primaryPhone,
+              deliveryNoteNumber: delivery.deliveryNoteNumber,
+              dateLabel: delivery.createdAt,
+              recipientName: delivery.recipientName,
+              customerName: delivery.customerName,
+              deliveryAddress: delivery.physicalAddress,
+              town: delivery.town,
+              country: delivery.country,
+              deliveryNotes: delivery.notes,
+              riderName: delivery.riderName,
+              riderCompany: delivery.riderCompany,
+              riderVehicleDescription: delivery.riderVehicleDescription,
+              otherRiderDetails: delivery.otherRiderDetails,
+              goods: delivery.goods,
+              plannedDeliveryDate: null,
+              isDelivered: delivery.isDelivered,
+              deliveredAt: delivery.deliveredAt
+            }}
+          />
         </div>
-
-        <div className="mt-4 space-y-4">
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Deliver To</p>
-            <div className="mt-1.5 space-y-1">
-              <DeliveryField label="Recipient" value={delivery.recipientName} large />
-              <DeliveryField label="Address" value={delivery.physicalAddress} />
-              <DeliveryField label="Town" value={addressLine || null} />
-              <DeliveryField label="Notes" value={delivery.notes} />
+      ) : (
+        <div className="rounded-lg border border-dashed border-line bg-soft/40 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-extrabold text-ink">{businessName}</p>
+              {physicalAddress && <p className="text-[11px] text-muted">{physicalAddress}</p>}
+              {primaryPhone && <p className="text-[11px] text-muted">{primaryPhone}</p>}
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-primary">
+                Delivery Note
+              </p>
+              <p className="text-sm font-extrabold text-ink">{delivery.deliveryNoteNumber}</p>
+              <DashedPill tone={delivery.isDelivered ? "success" : "warning"} className="mt-1">
+                {delivery.isDelivered ? "Delivered" : "Pending"}
+              </DashedPill>
             </div>
           </div>
-          {(delivery.goods ?? []).length > 0 && (
-            <div className="border-t border-dashed border-line pt-3">
-              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Goods</p>
-              <div className="mt-1.5 divide-y divide-dotted divide-line">
-                {(delivery.goods ?? []).map((good, index) => (
-                  <div key={index} className="flex items-baseline justify-between gap-3 py-1.5" data-no-relabel>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-ink">{good.name}</p>
-                      {good.detail && <p className="text-[11px] font-bold text-muted">{good.detail}</p>}
+
+          <div className="mt-4 space-y-4">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                Deliver To
+              </p>
+              <div className="mt-1.5 space-y-1">
+                <DeliveryField label="Recipient" value={delivery.recipientName} large />
+                <DeliveryField label="Address" value={delivery.physicalAddress} />
+                <DeliveryField label="Town" value={addressLine || null} />
+                <DeliveryField label="Notes" value={delivery.notes} />
+              </div>
+            </div>
+            {(delivery.goods ?? []).length > 0 && (
+              <div className="border-t border-dashed border-line pt-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                  Goods
+                </p>
+                <div className="mt-1.5 divide-y divide-dotted divide-line">
+                  {(delivery.goods ?? []).map((good, index) => (
+                    <div
+                      key={index}
+                      className="flex items-baseline justify-between gap-3 py-1.5"
+                      data-no-relabel
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-ink">{good.name}</p>
+                        {good.detail && (
+                          <p className="text-[11px] font-bold text-muted">{good.detail}</p>
+                        )}
+                      </div>
+                      <p className="flex-none text-sm font-extrabold text-primary">
+                        {good.quantity}
+                      </p>
                     </div>
-                    <p className="flex-none text-sm font-extrabold text-primary">{good.quantity}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="border-t border-dashed border-line pt-3">
-            {riders.length === 0 && (
-              <>
-                <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Rider</p>
-                <div className="mt-1.5 space-y-1">
-                  <DeliveryField label="Name" value="Not assigned" />
+                  ))}
                 </div>
-              </>
+              </div>
             )}
-            {riders.map((rider, index) => (
-              <div key={index} className={index > 0 ? "mt-3 border-t border-dashed border-line pt-3" : ""}>
-                <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">{riderHeading(index, riders.length)}</p>
-                <div className="mt-1.5 space-y-1">
-                  <DeliveryField label="Name" value={rider.name} />
-                  <DeliveryField label="Phone" value={rider.phone} />
-                  <DeliveryField label="Company" value={rider.company} />
-                  <DeliveryField label="Vehicle" value={rider.vehicleDescription} />
+            <div className="border-t border-dashed border-line pt-3">
+              {riders.length === 0 && (
+                <>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                    Rider
+                  </p>
+                  <div className="mt-1.5 space-y-1">
+                    <DeliveryField label="Name" value="Not assigned" />
+                  </div>
+                </>
+              )}
+              {riders.map((rider, index) => (
+                <div
+                  key={index}
+                  className={index > 0 ? "mt-3 border-t border-dashed border-line pt-3" : ""}
+                >
+                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                    {riderHeading(index, riders.length)}
+                  </p>
+                  <div className="mt-1.5 space-y-1">
+                    <DeliveryField label="Name" value={rider.name} />
+                    <DeliveryField label="Phone" value={rider.phone} />
+                    <DeliveryField label="Company" value={rider.company} />
+                    <DeliveryField label="Vehicle" value={rider.vehicleDescription} />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 border-t border-dashed border-line pt-3 text-[11px] font-semibold text-muted">
+            {sourceDocumentLabel}: {sourceDocumentNumber ?? "—"}
           </div>
         </div>
-
-        <div className="mt-4 border-t border-dashed border-line pt-3 text-[11px] font-semibold text-muted">
-          {sourceDocumentLabel}: {sourceDocumentNumber ?? "—"}
-        </div>
-      </div>
+      )}
 
       <Button
         type="button"
