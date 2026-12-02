@@ -159,7 +159,7 @@ export function ExpensesRoute(): React.JSX.Element {
     if (term) {
       list = list.filter((expense) => {
         const haystack =
-          `${expense.expenseNumber} ${expense.description ?? ""} ${expense.reference ?? ""} ${expense.paidBy ?? ""}`.toLowerCase();
+          `${expense.expenseNumber} ${expense.description ?? ""} ${expense.reference ?? ""} ${expense.paidBy ?? ""} ${expense.serviceProvider ?? ""}`.toLowerCase();
         return haystack.includes(term);
       });
     }
@@ -589,6 +589,11 @@ export function ExpensesRoute(): React.JSX.Element {
                         {/* Custom profile feature "expenseApprovals": not counted until approved. */}
                         {expense.approvalStatus === "pending" && <DashedPill tone="warning">Awaiting approval</DashedPill>}
                         {expense.approvalStatus === "rejected" && <DashedPill tone="danger">Rejected</DashedPill>}
+                        {expense.serviceProvider && (
+                          <p className="mt-1 truncate text-[11px] font-semibold text-muted" title="Service provider">
+                            {expense.serviceProvider}
+                          </p>
+                        )}
                       </td>
                       <td className="truncate px-3 py-2.5 text-xs font-semibold text-muted">
                         {expense.storefrontName ?? "General"}
