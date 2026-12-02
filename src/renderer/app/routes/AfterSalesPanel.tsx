@@ -405,26 +405,32 @@ function ServiceForm({
                 onChange={(e) => change("howToRepair", e.target.value)}
               />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Date repaired">
-                <input
-                  type="date"
-                  min={data.dateReceived}
-                  className={inputClass}
-                  value={data.dateRepaired ?? ""}
-                  onChange={(e) => change("dateRepaired", e.target.value || null)}
-                />
-              </Field>
-              <Field label="Return to customer date">
-                <input
-                  type="date"
-                  min={data.dateRepaired ?? data.dateReceived}
-                  className={inputClass}
-                  value={data.returnToCustomerDate ?? ""}
-                  onChange={(e) => change("returnToCustomerDate", e.target.value || null)}
-                />
-              </Field>
-            </div>
+            {(record?.dateRepaired || record?.returnToCustomerDate) && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {record?.dateRepaired && (
+                  <Field label="Date repaired">
+                    <input
+                      type="date"
+                      min={data.dateReceived}
+                      className={inputClass}
+                      value={data.dateRepaired ?? ""}
+                      onChange={(e) => change("dateRepaired", e.target.value || null)}
+                    />
+                  </Field>
+                )}
+                {record?.returnToCustomerDate && (
+                  <Field label="Return to customer date">
+                    <input
+                      type="date"
+                      min={data.dateRepaired ?? data.dateReceived}
+                      className={inputClass}
+                      value={data.returnToCustomerDate ?? ""}
+                      onChange={(e) => change("returnToCustomerDate", e.target.value || null)}
+                    />
+                  </Field>
+                )}
+              </div>
+            )}
             <Field label="Remarks">
               <textarea
                 maxLength={10000}
@@ -435,7 +441,7 @@ function ServiceForm({
               />
             </Field>
             <p className="text-xs text-[#17234e]/60">
-              Save repair details and dates before moving to Repaired or Returned.
+              Repair and return dates are recorded when you change the service stage.
             </p>
             <div className="flex gap-3">
               <button
@@ -460,6 +466,103 @@ function ServiceForm({
     </Dialog>
   );
 }
+function ServiceStageForm({
+  record,
+  api,
+  onSaved,
+  onClose
+}: {
+  record: AfterSalesCase;
+  api: AfterSalesApi;
+  onSaved: (r: AfterSalesCase) => void;
+  onClose: () => void;
+}) {
+  const repaired = record.status === "repairing";
+  const minimum = repaired ? record.dateReceived : (record.dateRepaired ?? record.dateReceived);
+  const [date, setDate] = useState(
+    () =>
+      (repaired ? record.dateRepaired : record.returnToCustomerDate) ??
+      (today() < minimum ? minimum : today())
+  );
+  const [howToRepair, setHowToRepair] = useState(record.howToRepair);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const close = useCallback(() => {
+    if (!saving) onClose();
+  }, [saving, onClose]);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      onSaved(
+        await api.advance({
+          id: record.id,
+          expectedUpdatedAt: record.updatedAt,
+          status: repaired ? "repaired" : "returned",
+          ...(repaired ? { dateRepaired: date, howToRepair } : { returnToCustomerDate: date })
+        })
+      );
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog title={repaired ? "Mark repaired" : "Return to customer"} onClose={close}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <p className="break-words text-lg font-bold">{record.customerName}</p>
+          <p className="mt-1 break-words text-sm text-[#17234e]/60">{record.productName}</p>
+        </div>
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <Field label={repaired ? "Date repaired" : "Return to customer date"}>
+          <input
+            autoFocus
+            required
+            type="date"
+            min={minimum}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        {repaired && (
+          <Field label="How the product was repaired">
+            <textarea
+              required
+              rows={3}
+              maxLength={10000}
+              className={inputClass}
+              value={howToRepair}
+              onChange={(e) => setHowToRepair(e.target.value)}
+              placeholder="Work performed and parts replaced"
+            />
+          </Field>
+        )}
+        <div className="flex gap-3">
+          <button type="button" disabled={saving} onClick={onClose} className={button + " flex-1"}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className={button + " flex-1 !border-transparent !bg-[#315de6] !text-white"}
+          >
+            {saving ? "Saving..." : repaired ? "Mark repaired" : "Mark returned"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function AfterSalesPanel({
   api,
   canCreate,
@@ -476,6 +579,8 @@ export function AfterSalesPanel({
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<AfterSalesCase | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [transition, setTransition] = useState<AfterSalesCase | null>(null);
+  const closeTransition = useCallback(() => setTransition(null), []);
   const loading = useRef(false);
   const revision = useRef(0);
   const reload = useCallback(async () => {
@@ -516,12 +621,17 @@ export function AfterSalesPanel({
     setRecords((prev) => [r, ...(prev ?? []).filter((v) => v.id !== r.id)]);
     setSelected(r.id);
     setEditing(undefined);
+    setTransition(null);
     setError("");
   };
   const current = records?.find((r) => r.id === selected);
   async function advance(r: AfterSalesCase) {
     const next = AFTER_SALES_STAGES[AFTER_SALES_STAGES.indexOf(r.status) + 1];
     if (!next || busy) return;
+    if (next === "repaired" || next === "returned") {
+      setTransition(r);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -690,7 +800,16 @@ export function AfterSalesPanel({
           onClose={closeForm}
         />
       )}
-      {current && editing === undefined && (
+      {transition && (
+        <ServiceStageForm
+          key={transition.id + transition.status}
+          record={transition}
+          api={api}
+          onSaved={saved}
+          onClose={closeTransition}
+        />
+      )}
+      {current && editing === undefined && !transition && (
         <Dialog title={current.serviceNumber} onClose={closeDetails}>
           <div className="space-y-5">
             {error && (

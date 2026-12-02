@@ -298,3 +298,53 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
   );
   assert.equal(listAfterSales().find((r) => r.id === c.id)?.remarks, "Concurrent phone edit");
 });
+
+test("stage actions capture independent dates atomically without a separate edit", () => {
+  let c = create();
+  c = advanceAfterSales({ id: c.id, expectedUpdatedAt: c.updatedAt, status: "repairing" });
+  const count = c.history.length;
+  assert.throws(() =>
+    advanceAfterSales({
+      id: c.id,
+      expectedUpdatedAt: c.updatedAt,
+      status: "repaired",
+      dateRepaired: "2026-11-19",
+      howToRepair: "Fixed board"
+    })
+  );
+  let stored = listAfterSales()[0]!;
+  assert.equal(stored.status, "repairing");
+  assert.equal(stored.dateRepaired, null);
+  assert.equal(stored.history.length, count);
+  c = advanceAfterSales({
+    id: c.id,
+    expectedUpdatedAt: c.updatedAt,
+    status: "repaired",
+    dateRepaired: "2026-11-21",
+    howToRepair: "Fixed board"
+  });
+  assert.equal(c.dateRepaired, "2026-11-21");
+  assert.equal(c.howToRepair, "Fixed board");
+  assert.equal(c.returnToCustomerDate, null);
+  assert.throws(() =>
+    advanceAfterSales({
+      id: c.id,
+      expectedUpdatedAt: c.updatedAt,
+      status: "returned",
+      returnToCustomerDate: "2026-11-20"
+    })
+  );
+  assert.equal(listAfterSales()[0]!.status, "repaired");
+  c = advanceAfterSales({
+    id: c.id,
+    expectedUpdatedAt: c.updatedAt,
+    status: "returned",
+    returnToCustomerDate: "2026-11-24"
+  });
+  assert.equal(c.dateRepaired, "2026-11-21");
+  assert.equal(c.returnToCustomerDate, "2026-11-24");
+  assert.deepEqual(
+    c.history.map((e) => e.action),
+    ["created", "status", "status", "status"]
+  );
+});

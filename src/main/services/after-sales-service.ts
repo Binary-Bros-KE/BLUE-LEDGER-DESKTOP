@@ -8,7 +8,11 @@ import {
   getCurrentEmployeeName
 } from "@main/services/auth-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
-import { afterSalesInputSchema, assertAfterSalesDates } from "@shared/schemas/after-sales";
+import {
+  afterSalesAdvanceSchema,
+  afterSalesInputSchema,
+  assertAfterSalesDates
+} from "@shared/schemas/after-sales";
 import {
   assertAfterSalesTransition,
   type AfterSalesCase,
@@ -119,22 +123,23 @@ export function saveAfterSales(input: unknown, create: boolean): AfterSalesCase 
 }
 export function advanceAfterSales(input: unknown): AfterSalesCase {
   requirePermission("after_sales", "edit");
-  const parsed = z
-    .object({
-      id: z.string().min(1),
-      expectedUpdatedAt: z.string(),
-      status: z.enum(["received", "repairing", "repaired", "returned", "completed"])
-    })
-    .parse(input);
+  const parsed = afterSalesAdvanceSchema.parse(input);
   return runInTransaction(() => {
     const c = existing(parsed.id);
     if (c.updatedAt !== parsed.expectedUpdatedAt)
       throw new Error("This service changed. Refresh before changing its status.");
     assertAfterSalesTransition(c.status, parsed.status);
-    assertAfterSalesDates(c, parsed.status);
+    const details = afterSalesInputSchema.parse({
+      ...c,
+      dateRepaired: parsed.dateRepaired ?? c.dateRepaired,
+      returnToCustomerDate: parsed.returnToCustomerDate ?? c.returnToCustomerDate,
+      howToRepair: parsed.howToRepair ?? c.howToRepair
+    });
+    assertAfterSalesDates(details, parsed.status);
     const now = new Date(Math.max(Date.now(), Date.parse(c.updatedAt) + 1)).toISOString();
     return saveAfterSalesRow(getCurrentTenant().tenantId, {
       ...c,
+      ...details,
       status: parsed.status,
       updatedAt: now,
       history: [
