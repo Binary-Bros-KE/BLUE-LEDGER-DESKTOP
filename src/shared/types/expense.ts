@@ -39,6 +39,8 @@ export type ExpenseInputFields = {
   storefrontId: string;
   reference: string | null;
   description: string | null;
+  /** Who was paid (custom profile feature "expenseServiceProvider" requires it). */
+  serviceProvider: string | null;
   attachmentPath: string | null;
 };
 

@@ -132,9 +132,17 @@ export function getExpense(id: string): Expense {
   return expense;
 }
 
+/** Custom profile feature "expenseServiceProvider": a hand-recorded expense names who was paid. */
+function requireServiceProvider(parsed: ExpenseInput): void {
+  if (parsed.serviceProvider?.trim()) return;
+  const codes = tenantRepository.customProfileCodes(tenantRepository.findTenantRow());
+  if (hasProfileFeature(codes, "expenseServiceProvider")) throw new Error("Enter the service provider (who was paid)");
+}
+
 export function createExpense(input: unknown): Expense {
   requirePermission("expenses", "create");
   const parsed: ExpenseInput = expenseInputSchema.parse(input);
+  requireServiceProvider(parsed);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
 
@@ -402,6 +410,7 @@ function requireEditableExpense(id: string, tenantId: string): expenseRepository
 export function updateExpense(id: string, input: unknown): Expense {
   requirePermission("expenses", "edit");
   const parsed: ExpenseInput = expenseInputSchema.parse(input);
+  requireServiceProvider(parsed);
   const { tenantId } = getCurrentTenant();
   const existing = requireEditableExpense(id, tenantId);
   assertOwnExpense(existing.created_by);

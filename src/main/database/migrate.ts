@@ -3975,6 +3975,13 @@ END;
     version: 126,
     name: "employee_after_sales_crud",
     sql: `ALTER TABLE employees ADD COLUMN after_sales_crud INTEGER NOT NULL DEFAULT 0 CHECK(after_sales_crud IN (0,1));`
+  },
+  {
+    // Who was paid for an expense ("Kenya Bus Service", "Uber", the shop). Free text; required by the
+    // form with custom profile feature "expenseServiceProvider". Synced as serviceProvider.
+    version: 127,
+    name: "expense_service_provider",
+    sql: `ALTER TABLE expenses ADD COLUMN service_provider TEXT;`
   }
 ] as const;
 

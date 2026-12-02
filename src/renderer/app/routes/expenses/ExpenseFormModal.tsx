@@ -9,6 +9,8 @@ import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { fromCents, toCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { Expense } from "@shared/types/expense";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import { useAppStore } from "@renderer/shared/stores/app-store";
 import type { ExpenseCategory } from "@shared/types/expense-category";
 import { isStorefrontType, type Location } from "@shared/types/location";
 import type { PaymentMethod } from "@shared/types/payment-method";
@@ -26,6 +28,7 @@ type FormState = {
   storefrontId: string;
   reference: string;
   description: string;
+  serviceProvider: string;
   attachmentPath: string | null;
 };
 
@@ -38,6 +41,7 @@ function emptyForm(): FormState {
     storefrontId: "",
     reference: "",
     description: "",
+    serviceProvider: "",
     attachmentPath: null
   };
 }
@@ -51,6 +55,7 @@ function toFormState(expense: Expense): FormState {
     storefrontId: expense.storefrontId ?? "",
     reference: expense.reference ?? "",
     description: expense.description ?? "",
+    serviceProvider: expense.serviceProvider ?? "",
     attachmentPath: expense.attachmentPath
   };
 }
@@ -86,6 +91,8 @@ export function ExpenseFormModal({
   const [error, setError] = useState<string | null>(null);
 
   const readOnly = editingExpense !== null && (!canEdit || editingExpense.status === "archived");
+  // Custom profile feature "expenseServiceProvider": who was paid ("Kenya Bus Service", "Uber", the shop).
+  const needsProvider = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseServiceProvider"));
   // A branch-scoped Manager can only ever record/see an expense against THEIR OWN storefront — the
   // field is locked (never a blank/other-branch pick) whether creating new or editing an existing one.
   const storefrontLocked = !isSuperAdmin;
@@ -165,6 +172,7 @@ export function ExpenseFormModal({
       storefrontId: form.storefrontId,
       reference: form.reference,
       description: form.description,
+      serviceProvider: form.serviceProvider,
       attachmentPath: form.attachmentPath
     };
 
@@ -290,6 +298,18 @@ export function ExpenseFormModal({
               disabled={readOnly}
             />
           </div>
+
+          {needsProvider && (
+            <Field
+              label="Service provider"
+              value={form.serviceProvider}
+              onChange={(value) => updateField("serviceProvider", value)}
+              placeholder="Who was paid, e.g. Kenya Bus Service, Uber, the shop"
+              required
+              disabled={readOnly}
+              className="mt-4"
+            />
+          )}
 
           <TextAreaField
             label="Description"

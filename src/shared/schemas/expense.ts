@@ -11,6 +11,8 @@ export const expenseInputSchema = z.object({
   storefrontId: z.string().trim().min(1, "Select a storefront"),
   reference: optionalText(120),
   description: optionalText(1000),
+  /** Who was paid; required with custom profile feature "expenseServiceProvider" (expense-service.ts). */
+  serviceProvider: optionalText(150).optional(),
   attachmentPath: optionalText(500)
 });
 

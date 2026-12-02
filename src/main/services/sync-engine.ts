@@ -1119,6 +1119,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       storefrontId: row.storefront_id,
       reference: row.reference,
       description: row.description,
+      serviceProvider: row.service_provider,
       // attachmentPath deliberately NOT sent — local file path, no shared cloud storage yet.
       sourceType: row.source_type,
       sourceId: row.source_id,
@@ -2268,6 +2269,7 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "storefront_id", cloud: "storefrontId", refEntity: "locations" },
       { local: "reference", cloud: "reference" },
       { local: "description", cloud: "description" },
+      { local: "service_provider", cloud: "serviceProvider" },
       { local: "source_type", cloud: "sourceType" },
       { local: "source_id", cloud: "sourceId" },
       { local: "status", cloud: "status" },

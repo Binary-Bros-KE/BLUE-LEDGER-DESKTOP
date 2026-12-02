@@ -23,6 +23,8 @@ export type ExpenseRow = {
   storefront_id: string | null;
   reference: string | null;
   description: string | null;
+  /** Migration 127: who was paid. */
+  service_provider: string | null;
   attachment_path: string | null;
   // Generic, nullable system-link back to whatever created this expense automatically (e.g. a
   // purchase's shipping cost) — see purchase-service.ts's createShippingCostExpenseIfNeeded. Never
@@ -229,10 +231,10 @@ export function insertExpenseRow(
       `
       INSERT INTO expenses (
         id, tenant_id, kind, expense_number, expense_date, category_id, amount_cents, paid_by,
-        payment_method_id, storefront_id, reference, description, attachment_path, source_type,
+        payment_method_id, storefront_id, reference, description, service_provider, attachment_path, source_type,
         source_id, status, created_by, created_at, updated_at, sync_status
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 'pending')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 'pending')
     `
     )
     .run(
@@ -248,6 +250,7 @@ export function insertExpenseRow(
       input.storefrontId,
       input.reference,
       input.description,
+      input.serviceProvider ?? null,
       input.attachmentPath,
       input.sourceType ?? null,
       input.sourceId ?? null,
@@ -298,6 +301,7 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
         storefront_id = ?,
         reference = ?,
         description = ?,
+        service_provider = ?,
         attachment_path = ?,
         sync_status = 'pending',
         updated_at = ?
@@ -313,6 +317,7 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
       input.storefrontId,
       input.reference,
       input.description,
+      input.serviceProvider ?? null,
       input.attachmentPath,
       now,
       id
@@ -385,6 +390,7 @@ export function mapExpenseDetailRow(row: ExpenseDetailRow): Expense {
     storefrontName: row.storefront_name ?? "No storefront",
     reference: row.reference,
     description: row.description,
+    serviceProvider: row.service_provider ?? null,
     attachmentPath: row.attachment_path,
     status: row.status as ExpenseStatus,
     approvalStatus: (row.approval_status ?? "approved") as ExpenseApprovalStatus,
