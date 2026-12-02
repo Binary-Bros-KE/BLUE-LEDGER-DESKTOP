@@ -10,6 +10,8 @@ import {
   deliverOrderRequest,
   getOrderCustomerBalance,
   getOrderRequest,
+  cancelOrderRequest,
+  markOrderRefunded,
   createBalanceForward,
   listOrderRequests,
   rejectOrderRequest,
@@ -1270,6 +1272,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestUpdate, (_event, id: string, input: OrderRequestContent) => updateOrderRequest(id, input));
   ipcMain.handle(ipcChannels.orderRequestApprove, (_event, id: string) => approveOrderRequest(id));
   ipcMain.handle(ipcChannels.orderRequestReject, (_event, id: string, reason: string) => rejectOrderRequest(id, reason));
+  ipcMain.handle(ipcChannels.orderRequestCancel, (_event, id: string, reason: string) => cancelOrderRequest(id, reason));
+  ipcMain.handle(ipcChannels.orderRequestRefunded, (_event, id: string, reference: string) => markOrderRefunded(id, reference));
   ipcMain.handle(ipcChannels.orderRequestRelease, (_event, id: string, input: OrderReleaseInput) => releaseOrderRequest(id, input));
   ipcMain.handle(ipcChannels.orderRequestDeliver, (_event, id: string) => deliverOrderRequest(id));
   ipcMain.handle(ipcChannels.orderRequestComplete, (_event, id: string) => completeOrderRequest(id));

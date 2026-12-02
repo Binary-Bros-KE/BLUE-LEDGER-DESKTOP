@@ -29,7 +29,8 @@ export const STATUS_LABEL: Record<OrderRequestStatus, string> = {
   released: "Dispatched",
   delivered: "Delivered",
   completed: "Completed",
-  rejected: "Rejected"
+  rejected: "Rejected",
+  cancelled: "Cancelled"
 };
 
 /** One colour per stage, the same as the phone and the notification headlines: orange new, green
@@ -40,7 +41,8 @@ const STATUS_STYLE: Record<OrderRequestStatus, { color: string; icon: LucideIcon
   released: { color: "#2563eb", icon: Truck },
   delivered: { color: "#9333ea", icon: PackageCheck },
   completed: { color: "#64748b", icon: CheckCircle2 },
-  rejected: { color: "#dc2626", icon: XCircle }
+  rejected: { color: "#dc2626", icon: XCircle },
+  cancelled: { color: "#334155", icon: XCircle }
 };
 
 type Filter = "all" | "mine" | OrderRequestStatus;
@@ -53,7 +55,8 @@ const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "released", label: "Dispatched" },
   { key: "delivered", label: "Delivered" },
   { key: "completed", label: "Completed" },
-  { key: "rejected", label: "Rejected" }
+  { key: "rejected", label: "Rejected" },
+  { key: "cancelled", label: "Cancelled" }
 ];
 
 const EVENT_LABEL: Record<string, string> = {
@@ -63,12 +66,14 @@ const EVENT_LABEL: Record<string, string> = {
   rejected: "Rejected",
   released: "Dispatched with delivery note",
   delivered: "Delivered",
-  completed: "Completed"
+  completed: "Completed",
+  cancelled: "Cancelled",
+  refunded: "Refund recorded"
 };
 
 /** Orders still moving come first, then every finished one (completed or rejected) together; each
  * group by order number, highest first, so ORQ-0001 sits at the bottom and an order is easy to find. */
-const STAGE_ORDER: Record<OrderRequestStatus, number> = { pending: 0, approved: 0, released: 0, delivered: 0, completed: 1, rejected: 1 };
+const STAGE_ORDER: Record<OrderRequestStatus, number> = { pending: 0, approved: 0, released: 0, delivered: 0, completed: 1, rejected: 1, cancelled: 1 };
 
 export function needsMe(item: OrderRequestListItem): boolean {
   return Object.values(item.actions).some(Boolean) && !(item.status === "pending" && !item.actions.approve);
@@ -220,6 +225,11 @@ export function OrderRequestModal({
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  // Cancel order (a reason) and Mark refunded (an optional reference).
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [refunding, setRefunding] = useState(false);
+  const [refundReference, setRefundReference] = useState("");
   const [releasing, setReleasing] = useState(false);
 
   const load = useCallback(async () => {
@@ -289,6 +299,24 @@ export function OrderRequestModal({
                 ? ` (${order.payment.methodName}${order.payment.reference ? ` · ${order.payment.reference}` : ""})`
                 : ""}
               .
+              {order.actions.markRefunded && (
+                <Button type="button" onClick={() => setRefunding(true)} className="ml-3 h-8 bg-danger text-xs hover:brightness-110">
+                  Mark refunded
+                </Button>
+              )}
+            </div>
+          )}
+          {order.refundedAt && (
+            <div className="rounded-lg border border-success/30 bg-success/10 px-3.5 py-3 text-sm font-bold text-success">
+              Refunded on {new Date(order.refundedAt).toLocaleDateString("en-GB")}
+              {order.refundReference ? ` · ${order.refundReference}` : ""}
+            </div>
+          )}
+          {order.status === "cancelled" && (
+            <div className="rounded-lg border border-line bg-soft px-3.5 py-3 text-sm font-bold text-ink">
+              Cancelled by {order.cancelledByName}
+              {order.cancelledAt ? ` on ${new Date(order.cancelledAt).toLocaleDateString("en-GB")}` : ""}: {order.cancelReason}. The stock went back
+              {order.invoiceCancelled ? " and the invoice was cancelled" : ", and what the customer paid was refunded on a credit note (money out)"}.
             </div>
           )}
           {order.status === "rejected" && order.rejectReason && (
@@ -412,6 +440,12 @@ export function OrderRequestModal({
                 {order.actions.approve ? "Edit before approving" : "Edit request"}
               </Button>
             )}
+            {order.actions.cancel && (
+              <Button type="button" onClick={() => setCancelling(true)} className="h-9 border border-danger/40 bg-white text-xs text-danger shadow-none hover:bg-danger-soft">
+                <XCircle className="mr-1.5 size-4" aria-hidden="true" />
+                Cancel order
+              </Button>
+            )}
             {order.actions.reject && (
               <Button type="button" onClick={() => setRejecting(true)} className="h-9 border border-danger/40 bg-white text-xs text-danger shadow-none hover:bg-danger-soft">
                 <XCircle className="mr-1.5 size-4" aria-hidden="true" />
@@ -481,6 +515,60 @@ export function OrderRequestModal({
             >
               {busy === "reject" && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
               Reject
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {order && cancelling && (
+        <Modal
+          open
+          onClose={() => setCancelling(false)}
+          title={`Cancel ${order.requestNumber}`}
+          description="The stock goes back where it left from. Anything the customer paid is refunded on a credit note (money out). Only cancel once the goods are back."
+        >
+          <TextAreaField label="Reason" value={cancelReason} onChange={setCancelReason} rows={3} />
+          <div className="mt-4 flex justify-end gap-2">
+            <Button type="button" onClick={() => setCancelling(false)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                if (!cancelReason.trim()) return showErrorToast("Give a reason for cancelling it");
+                void run("cancel", () => window.blueLedger.orderRequest.cancel(order.id, cancelReason.trim()), "Order cancelled: stock back").then((ok) => {
+                  if (ok) setCancelling(false);
+                });
+              }}
+              className="h-9 bg-danger text-xs hover:brightness-110 disabled:opacity-50"
+            >
+              {busy === "cancel" && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+              Cancel order
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {order && refunding && (
+        <Modal open onClose={() => setRefunding(false)} title="Mark refunded" description={`Record that ${money(order.refundDueCents)} was handed back to the customer.`}>
+          <Field label="M-Pesa / bank reference (optional)" value={refundReference} onChange={setRefundReference} />
+          <div className="mt-4 flex justify-end gap-2">
+            <Button type="button" onClick={() => setRefunding(false)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={busy !== null}
+              onClick={() =>
+                void run("refund", () => window.blueLedger.orderRequest.markRefunded(order.id, refundReference.trim()), "Refund recorded").then((ok) => {
+                  if (ok) setRefunding(false);
+                })
+              }
+              className="h-9 bg-danger text-xs hover:brightness-110 disabled:opacity-50"
+            >
+              {busy === "refund" && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+              Mark refunded
             </Button>
           </div>
         </Modal>

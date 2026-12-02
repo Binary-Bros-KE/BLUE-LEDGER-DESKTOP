@@ -144,6 +144,8 @@ export type IpcInvokeMap = {
   "order-request:update": { args: [string, OrderRequestContent]; result: OrderRequestDetail };
   "order-request:approve": { args: [string]; result: OrderRequestDetail };
   "order-request:reject": { args: [string, string]; result: OrderRequestDetail };
+  "order-request:cancel": { args: [string, string]; result: OrderRequestDetail };
+  "order-request:refunded": { args: [string, string]; result: OrderRequestDetail };
   "order-request:release": { args: [string, OrderReleaseInput]; result: OrderRequestDetail };
   "order-request:deliver": { args: [string]; result: OrderRequestDetail };
   "order-request:complete": { args: [string]; result: OrderRequestDetail };
@@ -2497,6 +2499,8 @@ export type BlueLedgerApi = {
     update: (id: string, input: OrderRequestContent) => Promise<OrderRequestDetail>;
     approve: (id: string) => Promise<OrderRequestDetail>;
     reject: (id: string, reason: string) => Promise<OrderRequestDetail>;
+    cancel: (id: string, reason: string) => Promise<OrderRequestDetail>;
+    markRefunded: (id: string, reference: string) => Promise<OrderRequestDetail>;
     release: (id: string, input: OrderReleaseInput) => Promise<OrderRequestDetail>;
     deliver: (id: string) => Promise<OrderRequestDetail>;
     complete: (id: string) => Promise<OrderRequestDetail>;

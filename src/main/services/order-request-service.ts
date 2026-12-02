@@ -118,6 +118,18 @@ export async function approveOrderRequest(id: string): Promise<OrderRequestDetai
   return detail;
 }
 
+/** Cancel after approval (SERVER cancelOrderRequest): its invoice is cancelled or fully credited,
+ * stock goes back and anything paid is refunded — all of which this PC pulls straight away. */
+export async function cancelOrderRequest(id: string, reason: string): Promise<OrderRequestDetail> {
+  const detail = localDetail(await call<OrderRequestDetail>("/cancel", { id, input: { reason } }));
+  pullSoon();
+  return detail;
+}
+
+export async function markOrderRefunded(id: string, reference: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/refunded", { id, input: { reference } }));
+}
+
 export async function rejectOrderRequest(id: string, reason: string): Promise<OrderRequestDetail> {
   return localDetail(await call<OrderRequestDetail>("/reject", { id, input: { reason } }));
 }

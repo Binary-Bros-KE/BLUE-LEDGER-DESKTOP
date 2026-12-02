@@ -401,6 +401,8 @@ export const ipcChannels = {
   orderRequestUpdate: "order-request:update",
   orderRequestApprove: "order-request:approve",
   orderRequestReject: "order-request:reject",
+  orderRequestCancel: "order-request:cancel",
+  orderRequestRefunded: "order-request:refunded",
   orderRequestRelease: "order-request:release",
   orderRequestDeliver: "order-request:deliver",
   orderRequestComplete: "order-request:complete"

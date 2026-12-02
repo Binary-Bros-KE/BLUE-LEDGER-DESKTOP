@@ -216,6 +216,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Wholesale invoices and credit sales.",
     "Within Nairobi CBD",
     "You can only set opening stock for your own storefront or Main Store",
+    "and the invoice was cancelled",
     "at Main Store",
     "e.g. Main branch serving Nairobi CBD walk-in customers",
     "e.g. Nairobi",

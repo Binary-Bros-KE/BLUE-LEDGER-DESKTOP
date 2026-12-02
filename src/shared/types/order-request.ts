@@ -2,12 +2,23 @@
 // services/order-request-service.ts): this PC reads and acts on them through main's
 // order-request-service.ts. Mirrors SERVER's types; ids here are this PC's own (main translates).
 
-export type OrderRequestStatus = "pending" | "rejected" | "approved" | "released" | "delivered" | "completed";
+export type OrderRequestStatus = "pending" | "rejected" | "approved" | "released" | "delivered" | "completed" | "cancelled";
 
 export type OrderStockSource = "storefront" | "main_store";
 
 /** What the signed-in employee may do with an order right now: the screens show exactly these. */
-export type OrderRequestActions = { edit: boolean; approve: boolean; reject: boolean; release: boolean; deliver: boolean; complete: boolean };
+export type OrderRequestActions = {
+  edit: boolean;
+  approve: boolean;
+  reject: boolean;
+  release: boolean;
+  deliver: boolean;
+  complete: boolean;
+  /** Cancel after approval, at any stage (absent from an older server). */
+  cancel?: boolean;
+  /** Record the refund on a rejected order paid before delivery. */
+  markRefunded?: boolean;
+};
 
 export type OrderRequestPayment =
   | { kind: "cash_before_delivery"; methodName: string; reference: string | null; amountCents: number }
@@ -41,6 +52,12 @@ export type OrderRequestListItem = {
   invoiceCancelled: boolean;
   payment: OrderRequestPayment | null;
   refundDueCents: number;
+  refundedAt?: string | null;
+  refundReference?: string | null;
+  /** Cancelled after approval: by whom, when, why. */
+  cancelledByName?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   /** "B/C before / after delivery": live while pending, frozen at approval, null when rejected. */
   balanceBeforeCents: number | null;
   balanceAfterCents: number | null;
