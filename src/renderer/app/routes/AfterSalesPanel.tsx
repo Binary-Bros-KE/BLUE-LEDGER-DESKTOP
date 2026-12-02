@@ -1,9 +1,18 @@
-"use client";
+import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
+import { Button } from "@renderer/shared/components/Button";
+import { DashedPill } from "@renderer/shared/components/DashedPill";
+import { StatTile } from "@renderer/shared/components/StatTile";
+import { cn } from "@renderer/shared/lib/cn";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  Check,
+  CheckCircle2,
+  ClipboardList,
+  Eye,
+  PackageCheck,
+  Truck,
+  type LucideIcon,
   ChevronRight,
-  Clock,
   Plus,
   RefreshCw,
   Search,
@@ -27,28 +36,59 @@ export type AfterSalesApi = {
 };
 const stages: Record<
   AfterSalesStatus,
-  { label: string; color: string; background: string; next?: string }
+  {
+    label: string;
+    color: string;
+    next?: string;
+    icon: LucideIcon;
+    tone: "warning" | "accent" | "success";
+    statTone: "warning" | "accent" | "success" | "primary";
+  }
 > = {
-  received: { label: "Received", color: "#9a6700", background: "#fff5cf", next: "Start repair" },
-  repairing: { label: "Repairing", color: "#2858c7", background: "#eaf0ff", next: "Mark repaired" },
+  received: {
+    label: "Received",
+    color: "var(--brand-warning)",
+    next: "Start repair",
+    icon: PackageCheck,
+    tone: "warning",
+    statTone: "warning"
+  },
+  repairing: {
+    label: "Repairing",
+    color: "var(--brand-accent)",
+    next: "Mark repaired",
+    icon: Wrench,
+    tone: "accent",
+    statTone: "accent"
+  },
   repaired: {
     label: "Repaired",
-    color: "#6e3bb5",
-    background: "#f2eaff",
-    next: "Return to customer"
+    color: "var(--brand-success)",
+    next: "Return to customer",
+    icon: CheckCircle2,
+    tone: "success",
+    statTone: "success"
   },
   returned: {
     label: "Returned",
-    color: "#087b83",
-    background: "#e0f5f5",
-    next: "Complete service"
+    color: "var(--brand-primary)",
+    next: "Complete service",
+    icon: Truck,
+    tone: "accent",
+    statTone: "primary"
   },
-  completed: { label: "Completed", color: "#157345", background: "#e6f5eb" }
+  completed: {
+    label: "Completed",
+    color: "var(--color-teal)",
+    icon: CheckCircle2,
+    tone: "success",
+    statTone: "success"
+  }
 };
 const button =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#17234e]/20 bg-white px-4 py-2 text-sm font-bold text-[#17234e] disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-xs font-extrabold uppercase tracking-wide text-ink transition hover:bg-soft focus:outline-none focus:ring-4 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50";
 const inputClass =
-  "min-h-11 w-full min-w-0 rounded-lg border border-[#17234e]/20 bg-white px-3 py-2 text-sm text-[#17234e] focus:outline-2 focus:outline-[#315de6]";
+  "min-h-10 w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:ring-4 focus:ring-accent/15";
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Could not save this service. Please try again.";
 function dateText(value: string | null) {
@@ -69,14 +109,16 @@ function today() {
   ].join("-");
 }
 function Badge({ status }: { status: AfterSalesStatus }) {
-  const s = stages[status];
+  const stage = stages[status];
+  const Icon = stage.icon;
   return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
-      style={{ color: s.color, background: s.background, borderColor: s.color + "55" }}
+    <DashedPill
+      tone={stage.tone}
+      className={status === "returned" ? "border-primary text-primary" : ""}
     >
-      {status === "completed" ? <Check size={13} /> : <Clock size={13} />} {s.label}
-    </span>
+      <Icon className="size-3" aria-hidden="true" />
+      {stage.label}
+    </DashedPill>
   );
 }
 function Dialog({
@@ -126,9 +168,9 @@ function Dialog({
       previous?.focus();
     };
   }, [onClose]);
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-6"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-ink/40 p-6 sm:items-center"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -139,30 +181,33 @@ function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={heading}
-        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white text-[#17234e] shadow-xl outline-none"
+        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-line bg-white text-ink shadow-soft outline-none"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-[#17234e]/10 p-4 sm:px-6">
-          <h2 id={heading} className="min-w-0 break-words text-xl font-bold">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
+          <h2 id={heading} className="min-w-0 break-words text-lg font-extrabold">
             {title}
           </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="grid size-10 shrink-0 place-items-center rounded-lg border border-[#17234e]/15"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink"
           >
             <X size={20} />
           </button>
         </header>
-        <div className="overflow-y-auto overscroll-contain p-4 sm:p-6">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0 space-y-1.5">
-      <span className="block text-xs font-bold text-[#17234e]/70">{label}</span>
+      <span className="block text-[11px] font-extrabold uppercase tracking-wider text-muted">
+        {label}
+      </span>
       {children}
     </label>
   );
@@ -184,7 +229,7 @@ function Picker({
   const filtered = options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-bold text-[#17234e]/70">{label}</p>
+      <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">{label}</p>
       <button
         type="button"
         className={inputClass + " flex items-center justify-between gap-2 text-left"}
@@ -197,7 +242,7 @@ function Picker({
         <ChevronRight size={16} className="shrink-0" />
       </button>
       {open && (
-        <div className="rounded-lg border border-[#17234e]/20 p-2">
+        <div className="rounded-lg border border-line p-2">
           <input
             aria-label={"Search " + label}
             autoFocus
@@ -211,7 +256,7 @@ function Picker({
               <button
                 key={o.id}
                 type="button"
-                className="block w-full rounded px-2 py-3 text-left text-sm hover:bg-[#eaf0ff]"
+                className="block w-full rounded px-2 py-3 text-left text-sm hover:bg-soft"
                 onClick={() => {
                   onChange(o.id);
                   setOpen(false);
@@ -309,7 +354,10 @@ function ServiceForm({
     <Dialog title={record ? "Edit service" : "New after sales service"} onClose={close}>
       <form onSubmit={save} className="space-y-5">
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          >
             {error}
           </p>
         )}
@@ -440,7 +488,7 @@ function ServiceForm({
                 onChange={(e) => change("remarks", e.target.value)}
               />
             </Field>
-            <p className="text-xs text-[#17234e]/60">
+            <p className="text-xs text-muted">
               Repair and return dates are recorded when you change the service stage.
             </p>
             <div className="flex gap-3">
@@ -455,7 +503,9 @@ function ServiceForm({
               <button
                 type="submit"
                 disabled={saving || !data.customerId || !data.productId}
-                className={button + " flex-1 !border-transparent !bg-[#315de6] !text-white"}
+                className={
+                  button + " flex-1 !border-transparent !bg-ink hover:!bg-primary !text-white"
+                }
               >
                 {saving ? "Saving..." : "Save service"}
               </button>
@@ -515,10 +565,13 @@ function ServiceStageForm({
       <form onSubmit={submit} className="space-y-4">
         <div>
           <p className="break-words text-lg font-bold">{record.customerName}</p>
-          <p className="mt-1 break-words text-sm text-[#17234e]/60">{record.productName}</p>
+          <p className="mt-1 break-words text-sm text-muted">{record.productName}</p>
         </div>
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          >
             {error}
           </p>
         )}
@@ -553,7 +606,7 @@ function ServiceStageForm({
           <button
             type="submit"
             disabled={saving}
-            className={button + " flex-1 !border-transparent !bg-[#315de6] !text-white"}
+            className={button + " flex-1 !border-transparent !bg-ink hover:!bg-primary !text-white"}
           >
             {saving ? "Saving..." : repaired ? "Mark repaired" : "Mark returned"}
           </button>
@@ -658,139 +711,272 @@ export function AfterSalesPanel({
         .includes(search.toLowerCase())
   );
   return (
-    <section className="space-y-5 p-4 pb-10 text-[#17234e] sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">After Sales</h1>
-          <p className="mt-1 text-sm text-[#17234e]/60">
-            Customer repairs, from receipt to collection.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className={button}
-            aria-label="Refresh services"
-            onClick={() => void reload()}
-          >
-            <RefreshCw size={17} />
-          </button>
-          {canCreate && (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="relative mt-6 space-y-5 pb-10 pl-4"
+    >
+      <span
+        className="pointer-events-none absolute -left-[5px] top-2 size-2.5 rounded-full border-2 border-line bg-app"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute bottom-2 left-0 top-2 border-l-2 border-dashed border-line"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute -left-[5px] bottom-2 size-2.5 rounded-full border-2 border-line bg-app"
+        aria-hidden="true"
+      />
+      <section className="rounded-lg border border-line bg-white p-5 shadow-soft">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">
+              After Sales
+            </p>
+            <h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold">
+              <Wrench className="size-5 text-primary" aria-hidden="true" />
+              Service & Repairs
+            </h2>
+            <p className="mt-1 text-xs font-semibold text-muted">
+              Track customer repairs from receipt to collection.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              className={button + " !border-transparent !bg-[#315de6] !text-white"}
-              onClick={() => {
-                setError("");
-                setEditing(null);
-              }}
+              className={button}
+              aria-label="Refresh services"
+              title="Refresh services"
+              onClick={() => void reload()}
             >
-              <Plus size={17} />
-              New service
+              <RefreshCw className="size-4" aria-hidden="true" />
             </button>
+            {canCreate && (
+              <Button
+                onClick={() => {
+                  setError("");
+                  setEditing(null);
+                }}
+                className="h-10"
+              >
+                <Plus className="mr-1.5 size-4" aria-hidden="true" />
+                New service
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-3 xl:grid-cols-6">
+          <button
+            type="button"
+            className="rounded-lg text-left outline-none focus:ring-4 focus:ring-accent/20"
+            aria-pressed={filter === "all"}
+            aria-label="Show all services"
+            onClick={() => setFilter("all")}
+          >
+            <StatTile
+              icon={ClipboardList}
+              label="Total services"
+              value={records ? String(records.length) : "-"}
+              tone="primary"
+            />
+          </button>
+          {AFTER_SALES_STAGES.map((status) => (
+            <button
+              type="button"
+              key={status}
+              aria-label={"Filter " + stages[status].label + " services"}
+              aria-pressed={filter === status}
+              onClick={() => setFilter(filter === status ? "all" : status)}
+              className={cn(
+                "rounded-lg text-left outline-none transition focus:ring-4 focus:ring-accent/20",
+                filter === status && "ring-2 ring-accent ring-offset-2"
+              )}
+            >
+              <StatTile
+                icon={stages[status].icon}
+                label={stages[status].label}
+                value={records ? String(records.filter((r) => r.status === status).length) : "-"}
+                tone={stages[status].statTone}
+              />
+            </button>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-line pb-3">
+          {(["all", ...AFTER_SALES_STAGES] as const).map((status) => (
+            <button
+              type="button"
+              key={status}
+              aria-pressed={filter === status}
+              onClick={() => setFilter(status)}
+              className={cn(
+                "h-8 cursor-pointer rounded-lg px-3 text-xs font-extrabold transition",
+                filter === status ? "bg-primary text-white" : "text-muted hover:bg-soft"
+              )}
+            >
+              {status === "all" ? "All" : stages[status].label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-4">
+          <label className="block w-full max-w-md">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+              Search
+            </span>
+            <div className="relative mt-1.5">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <input
+                aria-label="Search services"
+                className={inputClass + " pl-9"}
+                placeholder="Search service #, customer, product or issue"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </label>
+          <p className="pb-3 text-xs font-semibold text-muted" aria-live="polite">
+            {records
+              ? String(filtered?.length ?? 0) + " of " + records.length + " services"
+              : "Loading services..."}
+          </p>
+        </div>
+        {error && !current && editing === undefined && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger"
+          >
+            {error}
+          </p>
+        )}
+        <div className="mt-5 overflow-x-auto rounded-lg border border-line">
+          <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
+            <colgroup>
+              {[16, 20, 20, 11, 12, 14, 7].map((width, i) => (
+                <col key={i} style={{ width: width + "%" }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr className="bg-primary text-white">
+                {[
+                  "Service #",
+                  "Customer",
+                  "Product / Issue",
+                  "Received",
+                  "Warranty",
+                  "Status",
+                  "Actions"
+                ].map((label) => (
+                  <th
+                    key={label}
+                    className={cn(
+                      "px-3 py-3 text-left text-[10px] font-extrabold uppercase tracking-wide",
+                      label === "Actions" && "text-right"
+                    )}
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered?.map((r) => (
+                <tr
+                  key={r.id}
+                  onClick={() => {
+                    setError("");
+                    setSelected(r.id);
+                  }}
+                  className="cursor-pointer border-t border-line odd:bg-white even:bg-soft/50 hover:bg-soft"
+                >
+                  <td className="px-3 py-3 align-top text-xs font-bold text-primary">
+                    <button
+                      type="button"
+                      className="text-left underline-offset-4 hover:underline focus:outline-none focus:underline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setError("");
+                        setSelected(r.id);
+                      }}
+                    >
+                      {r.serviceNumber}
+                    </button>
+                    {r.syncStatus && r.syncStatus !== "synced" && (
+                      <p className="mt-1 text-[10px] font-semibold text-warning">
+                        {r.syncStatus === "pending" ? "Waiting to sync" : r.syncStatus}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 align-top text-xs">
+                    <p className="break-words font-extrabold text-ink">{r.customerName}</p>
+                    <p className="mt-1 break-words font-semibold text-muted">{r.customerPhone}</p>
+                  </td>
+                  <td className="px-3 py-3 align-top text-xs">
+                    <p className="break-words font-bold text-ink">{r.productName}</p>
+                    <p
+                      className="mt-1 line-clamp-2 break-words font-semibold text-muted"
+                      title={r.productIssue}
+                    >
+                      {r.productIssue}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3 align-top text-xs font-semibold text-muted">
+                    {dateText(r.dateReceived)}
+                  </td>
+                  <td className="px-3 py-3 align-top">
+                    <DashedPill
+                      tone={r.warrantyStatus === "valid" ? "success" : "danger"}
+                      className="px-2 text-[10px]"
+                    >
+                      <ShieldCheck className="size-3" aria-hidden="true" />
+                      {r.warrantyStatus}
+                    </DashedPill>
+                  </td>
+                  <td className="px-3 py-3 align-top">
+                    <Badge status={r.status} />
+                  </td>
+                  <td className="px-3 py-3 align-top text-right">
+                    <button
+                      type="button"
+                      aria-label={"View service " + r.serviceNumber}
+                      title="View service"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setError("");
+                        setSelected(r.id);
+                      }}
+                      className="ml-auto grid size-8 place-items-center rounded-lg border border-line text-muted transition hover:bg-white hover:text-primary focus:outline-none focus:ring-4 focus:ring-accent/20"
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!records && !error && (
+            <p className="py-12 text-center text-sm font-semibold text-muted">
+              Loading services...
+            </p>
+          )}
+          {filtered?.length === 0 && (
+            <div className="py-12 text-center">
+              <Wrench className="mx-auto mb-3 size-8 text-muted" aria-hidden="true" />
+              <p className="text-sm font-extrabold">
+                {records?.length ? "No matching services" : "No after sales services yet"}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-muted">
+                {records?.length
+                  ? "Try a different search or stage."
+                  : "Record the first product brought back for repair."}
+              </p>
+            </div>
           )}
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {AFTER_SALES_STAGES.map((status) => (
-          <button
-            type="button"
-            key={status}
-            aria-pressed={filter === status}
-            onClick={() => setFilter(filter === status ? "all" : status)}
-            className="rounded-xl border p-3 text-left"
-            style={{
-              background: stages[status].background,
-              color: stages[status].color,
-              borderColor: filter === status ? stages[status].color : "transparent"
-            }}
-          >
-            <p className="text-xs font-bold">{stages[status].label}</p>
-            <p className="mt-1 text-2xl font-bold">
-              {records ? records.filter((r) => r.status === status).length : "-"}
-            </p>
-          </button>
-        ))}
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search size={17} className="absolute left-3 top-3.5 text-[#17234e]/40" />
-          <input
-            aria-label="Search services"
-            className={inputClass + " pl-10"}
-            placeholder="Search customer, product, service..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <button
-          type="button"
-          className={button}
-          aria-pressed={filter === "all"}
-          onClick={() => setFilter("all")}
-        >
-          All
-        </button>
-      </div>
-      {error && !current && editing === undefined && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-      {!records && !error && <p className="py-10 text-center">Loading services...</p>}
-      {filtered?.length === 0 && (
-        <div className="rounded-xl border border-dashed border-[#17234e]/20 p-10 text-center">
-          <Wrench size={30} className="mx-auto mb-3 text-[#17234e]/40" />
-          <p className="font-bold">
-            {records?.length ? "No matching services" : "No after sales services yet"}
-          </p>
-          <p className="mt-1 text-sm text-[#17234e]/60">
-            {records?.length
-              ? "Try a different search or stage."
-              : "Record the first product brought back for repair."}
-          </p>
-        </div>
-      )}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {filtered?.map((r) => (
-          <button
-            type="button"
-            key={r.id}
-            onClick={() => {
-              setError("");
-              setSelected(r.id);
-            }}
-            className="min-w-0 space-y-3 rounded-xl border border-[#17234e]/10 border-l-4 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-md"
-            style={{ borderLeftColor: stages[r.status].color }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold">{r.serviceNumber}</span>
-              <Badge status={r.status} />
-            </div>
-            <div>
-              <p className="break-words text-lg font-bold">{r.customerName}</p>
-              <p className="mt-1 break-words text-sm font-semibold">{r.productName}</p>
-            </div>
-            <p className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-[#17234e]/65">
-              {r.productIssue}
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span>Received {dateText(r.dateReceived)}</span>
-              <span
-                className="inline-flex items-center gap-1"
-                style={{ color: r.warrantyStatus === "valid" ? "#157345" : "#a43b30" }}
-              >
-                <ShieldCheck size={14} />
-                Warranty {r.warrantyStatus}
-              </span>
-            </div>
-            {r.syncStatus && r.syncStatus !== "synced" && (
-              <p className="text-xs text-[#9a6700]">
-                {r.syncStatus === "pending" ? "Waiting to sync" : r.syncStatus}
-              </p>
-            )}
-          </button>
-        ))}
-      </div>
+      </section>
       {editing !== undefined && (
         <ServiceForm
           key={editing?.id ?? "new"}
@@ -813,7 +999,10 @@ export function AfterSalesPanel({
         <Dialog title={current.serviceNumber} onClose={closeDetails}>
           <div className="space-y-5">
             {error && (
-              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+              >
                 {error}
               </p>
             )}
@@ -831,14 +1020,14 @@ export function AfterSalesPanel({
                       background:
                         i <= AFTER_SALES_STAGES.indexOf(current.status)
                           ? stages[s].color
-                          : "#e5e7eb"
+                          : "var(--color-line)"
                     }}
                   />
                   <span className="text-[9px] font-bold sm:text-xs">{stages[s].label}</span>
                 </li>
               ))}
             </ol>
-            <dl className="divide-y divide-[#17234e]/10 rounded-xl bg-[#f5f3ec] px-4">
+            <dl className="divide-y divide-line rounded-lg bg-soft px-4">
               {[
                 ["Product", current.productName],
                 ["SKU", current.productSku],
@@ -853,7 +1042,7 @@ export function AfterSalesPanel({
                 ["Returned to customer", dateText(current.returnToCustomerDate)]
               ].map(([label, value]) => (
                 <div key={label} className="grid grid-cols-2 gap-3 py-3 text-sm">
-                  <dt className="text-[#17234e]/60">{label}</dt>
+                  <dt className="text-muted">{label}</dt>
                   <dd className="min-w-0 break-words text-right font-semibold">{value}</dd>
                 </div>
               ))}
@@ -864,22 +1053,24 @@ export function AfterSalesPanel({
               ["Remarks", current.remarks]
             ].map(([label, value]) => (
               <div key={label}>
-                <h4 className="mb-1 text-xs font-bold uppercase text-[#17234e]/55">{label}</h4>
+                <h4 className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                  {label}
+                </h4>
                 <p className="whitespace-pre-wrap break-words text-sm">{value || "Not recorded"}</p>
               </div>
             ))}
-            <details className="rounded-lg border border-[#17234e]/15 p-3">
+            <details className="rounded-lg border border-line p-3">
               <summary className="cursor-pointer text-sm font-bold">
                 Service history ({current.history.length})
               </summary>
-              <ol className="mt-3 space-y-3 border-l-2 border-dashed border-[#17234e]/20 pl-3">
+              <ol className="mt-3 space-y-3 border-l-2 border-dashed border-line pl-3">
                 {current.history.map((event, i) => (
                   <li key={i} className="text-xs">
                     <p className="font-bold">
                       {event.action === "edited" ? "Details updated" : stages[event.status].label} ?{" "}
                       {event.byName}
                     </p>
-                    <p className="mt-1 text-[#17234e]/60">{new Date(event.at).toLocaleString()}</p>
+                    <p className="mt-1 text-muted">{new Date(event.at).toLocaleString()}</p>
                   </li>
                 ))}
               </ol>
@@ -898,7 +1089,9 @@ export function AfterSalesPanel({
                   <button
                     type="button"
                     disabled={busy}
-                    className={button + " flex-1 !border-transparent !bg-[#315de6] !text-white"}
+                    className={
+                      button + " flex-1 !border-transparent !bg-ink hover:!bg-primary !text-white"
+                    }
                     onClick={() => void advance(current)}
                   >
                     {busy ? "Saving..." : stages[current.status].next}
@@ -910,6 +1103,6 @@ export function AfterSalesPanel({
           </div>
         </Dialog>
       )}
-    </section>
+    </motion.div>
   );
 }
