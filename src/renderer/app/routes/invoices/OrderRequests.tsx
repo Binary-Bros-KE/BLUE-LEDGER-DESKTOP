@@ -72,7 +72,8 @@ const EVENT_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
   refunded: "Refund recorded",
   proof_added: "Signed delivery note photo attached",
-  proof_removed: "Signed delivery note photo removed"
+  proof_removed: "Signed delivery note photo removed",
+  payment: "Payment received"
 };
 
 /** Orders still moving come first, then every finished one (completed or rejected) together; each
@@ -416,7 +417,7 @@ export function OrderRequestModal({
               <ol className="mx-3.5 mb-3.5 space-y-1.5 border-l-2 border-dashed border-line pl-3">
                 {order.events.map((event, index) => (
                   <li key={`${event.at}-${index}`} className="text-xs font-semibold text-muted">
-                    <span className="font-extrabold text-ink">{EVENT_LABEL[event.action] ?? event.action}</span> · {event.byName} · {when(event.at)}
+                    <span className="font-extrabold text-ink">{EVENT_LABEL[event.action] ?? event.action}</span>{event.byName ? ` · ${event.byName}` : ""} · {when(event.at)}
                     {event.note && event.action !== "edited" && (
                       <span className="block" data-no-relabel>
                         {event.note}
