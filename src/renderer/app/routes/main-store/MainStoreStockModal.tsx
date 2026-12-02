@@ -70,7 +70,7 @@ export function MainStoreStockModal({
     receive:
       receiveTarget === "storefront"
         ? "Records new stock straight onto that storefront's own shelf — skips Main Store entirely. Handy if you only run one storefront."
-        : "Records new stock arriving at Main Store, earmarked for a storefront (or left unallocated).",
+        : "Records new stock arriving at Main Store.",
     distribute: "Ships stock from Main Store to a storefront — draws from what's earmarked for them first.",
     return: "Returns stock from a storefront back to Main Store, staying earmarked for them.",
     reallocate:
@@ -116,7 +116,7 @@ export function MainStoreStockModal({
       } else if (mode === "receive") {
         await window.blueLedger.mainStore.receive({
           productId: product.productId,
-          storefrontId: storefrontId || null,
+          storefrontId: null,
           quantity: quantityNumber,
           notes
         });
@@ -242,9 +242,7 @@ export function MainStoreStockModal({
                 Direct to Storefront
               </button>
             </div>
-            {receiveTarget === "main_store" ? (
-              <SelectField label="Destination" value={storefrontId} onChange={setStorefrontId} options={bucketOptions} />
-            ) : (
+            {receiveTarget === "storefront" && (
               <SelectField label="Storefront" value={storefrontId} onChange={setStorefrontId} options={storefrontOptions} />
             )}
           </>

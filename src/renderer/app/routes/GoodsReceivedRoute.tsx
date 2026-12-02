@@ -1,4 +1,3 @@
-import type { StockRequestListItem } from "@shared/types/stock-request";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Eye, Loader2, PackageCheck, Plus, Printer, Search, Trash2 } from "lucide-react";
@@ -79,7 +78,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
   const canCreate = can("inventory", "edit");
   // Same deliberate split as MainStoreStockModal: a Manager keeps "inventory" (their own
   // storefront's stock) but never gets "main_store" — see role-service.ts's own comment. Receiving
-  // straight to a storefront doesn't need it; earmarking stock at Main Store does.
+  // straight to a storefront doesn't need it; receiving into Main Store does.
   const canReceiveIntoMainStore = can("main_store", "edit");
   // Same permission MainStoreStockModal's own Transfer tab (distributeFromMainStore) checks — this
   // is the bulk counterpart of that single-product flow, not a separate capability. Also gates the
@@ -106,11 +105,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
   const [destination, setDestination] = useState<Destination>(
     canReceiveIntoMainStore ? "main_store" : "storefront"
   );
-  const [allocationStorefrontId, setAllocationStorefrontId] = useState("");
   const [createLocationId, setCreateLocationId] = useState("");
-  const [linkedRequestId, setLinkedRequestId] = useState("");
-  const [pendingRequests, setPendingRequests] = useState<StockRequestListItem[]>([]);
-  const [requestLoading, setRequestLoading] = useState(false);
   const [createNotes, setCreateNotes] = useState("");
   const [createItems, setCreateItems] = useState<DraftItem[]>([]);
   const [productSearch, setProductSearch] = useState("");
@@ -163,69 +158,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
 
   const effectiveStorefrontLocationId = needsStorefrontPicker ? createLocationId : ownBranchId;
 
-  useEffect(() => {
-    setLinkedRequestId("");
-  }, [destination, effectiveStorefrontLocationId, createOpen]);
-
-  useEffect(() => {
-    if (
-      !createOpen ||
-      destination !== "main_store_transfer" ||
-      !can("stock_requests", "view") ||
-      !can("stock_requests", "approve")
-    )
-      return;
-    let cancelled = false;
-    void window.blueLedger.stockRequest
-      .list()
-      .then((rows) => {
-        if (!cancelled)
-          setPendingRequests(
-            rows.filter(
-              (row) =>
-                row.status === "pending" && row.storefrontId === effectiveStorefrontLocationId
-            )
-          );
-      })
-      .catch((err) => {
-        if (!cancelled) setCreateError(getErrorMessage(err, "Failed to load stock requests"));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [createOpen, destination, effectiveStorefrontLocationId, can]);
-
-  useEffect(() => {
-    if (!linkedRequestId) return;
-    let cancelled = false;
-    setRequestLoading(true);
-    setCreateItems([]);
-    void window.blueLedger.stockRequest
-      .get(linkedRequestId)
-      .then((request) => {
-        if (cancelled) return;
-        if (request.status !== "pending") throw new Error("This request has already been reviewed");
-        setCreateItems(
-          request.items.map((item) => ({
-            productId: item.productId,
-            productName: item.productName,
-            sku: item.sku,
-            quantity: item.quantityRequested
-          }))
-        );
-      })
-      .catch((err) => {
-        if (!cancelled) setCreateError(getErrorMessage(err, "Failed to load request"));
-      })
-      .finally(() => {
-        if (!cancelled) setRequestLoading(false);
-      });
-    return () => {
-      cancelled = true;
-      setRequestLoading(false);
-    };
-  }, [linkedRequestId]);
-
   // Live-preview stock lookups — refreshed whenever the destination (or which bucket/storefront)
   // changes, so "Current Stock" / "New Total" in the preview table always reflect the choice
   // actually being submitted, not a stale snapshot from when the modal opened. A transfer needs
@@ -257,9 +189,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
     if (destination === "main_store") {
       const row = allocationSummary.find((r) => r.productId === productId);
       if (!row) return 0;
-      return allocationStorefrontId
-        ? (row.allocatedByStorefront[allocationStorefrontId] ?? 0)
-        : row.unallocatedQuantity;
+      return row.unallocatedQuantity;
     }
     return storefrontStock.find((r) => r.productId === productId)?.quantity ?? 0;
   }
@@ -330,7 +260,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
 
   function openCreateModal(): void {
     setDestination(canReceiveIntoMainStore ? "main_store" : "storefront");
-    setAllocationStorefrontId("");
     setCreateLocationId("");
     setCreateNotes("");
     setCreateItems([]);
@@ -388,7 +317,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
     event.preventDefault();
     setCreateError(null);
 
-    if (requestLoading) return;
     if (createItems.length === 0) {
       setCreateError("Add at least one product");
       return;
@@ -416,10 +344,8 @@ export function GoodsReceivedRoute(): React.JSX.Element {
     try {
       await window.blueLedger.stockReceipt.create({
         destination,
-        stockRequestId: destination === "main_store_transfer" ? linkedRequestId || null : null,
         locationId: destination !== "main_store" && needsStorefrontPicker ? createLocationId : null,
-        allocationStorefrontId:
-          destination === "main_store" ? allocationStorefrontId || null : null,
+        allocationStorefrontId: null,
         notes: createNotes,
         items: createItems.map((item) => ({
           productId: item.productId,
@@ -526,7 +452,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {canTransferFromMainStore && (
+            {canTransferFromMainStore && storefronts.length > 1 && (
               <Button
                 type="button"
                 onClick={() => setLocationTransferOpen(true)}
@@ -778,7 +704,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
                 type="button"
                 onClick={() => {
                   setDestination("storefront");
-                  setAllocationStorefrontId("");
                 }}
                 className={cn(
                   "flex-1 rounded-md px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-wide transition cursor-pointer",
@@ -794,7 +719,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
                   type="button"
                   onClick={() => {
                     setDestination("main_store_transfer");
-                    setAllocationStorefrontId("");
                   }}
                   className={cn(
                     "flex-1 rounded-md px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-wide transition cursor-pointer",
@@ -809,21 +733,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
             </div>
           )}
 
-          {destination === "main_store" ? (
-            <SelectField
-              label="Earmark for (optional)"
-              value={allocationStorefrontId}
-              onChange={setAllocationStorefrontId}
-              options={[
-                { value: "", label: "Unallocated" },
-                ...storefronts.map((location) => ({
-                  value: location.id,
-                  label: location.locationName
-                }))
-              ]}
-              className="mt-3"
-            />
-          ) : needsStorefrontPicker ? (
+          {destination !== "main_store" && needsStorefrontPicker ? (
             <SelectField
               label="Storefront"
               value={createLocationId}
@@ -838,30 +748,6 @@ export function GoodsReceivedRoute(): React.JSX.Element {
               className="mt-3"
             />
           ) : null}
-
-          {destination === "main_store_transfer" &&
-            can("stock_requests", "view") &&
-            can("stock_requests", "approve") && (
-              <div className="mt-3">
-                <SelectField
-                  label="Fulfil stock request (optional)"
-                  value={linkedRequestId}
-                  onChange={setLinkedRequestId}
-                  options={[
-                    { value: "", label: "Unlinked transfer" },
-                    ...pendingRequests.map((request) => ({
-                      value: request.id,
-                      label: request.requestNumber
-                    }))
-                  ]}
-                />
-                <p className="mt-1 text-xs text-muted">
-                  Links this transfer to the selected request and marks it approved. Lower
-                  quantities record a partial dispatch.
-                </p>
-                {requestLoading && <p className="mt-1 text-xs text-muted">Loading request...</p>}
-              </div>
-            )}
 
           <div className="mt-4 flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
@@ -1018,7 +904,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
             </Button>
             <Button
               type="submit"
-              disabled={createSaving || requestLoading}
+              disabled={createSaving}
               className="h-9 text-xs disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createSaving ? (
@@ -1175,7 +1061,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
         }}
       />
 
-      {canTransferFromMainStore && (
+      {canTransferFromMainStore && storefronts.length > 1 && (
         <LocationTransferModal
           open={locationTransferOpen}
           onClose={() => setLocationTransferOpen(false)}

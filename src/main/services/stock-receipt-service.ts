@@ -1,7 +1,3 @@
-import { getDatabase } from "@main/database/connection";
-import * as stockRequestRepository from "@main/database/repositories/stock-request-repository";
-import { reconcileFulfilledStockRequests } from "@main/database/repositories/stock-request-reconciliation";
-import { assertNotAlreadyDecidedRemotely } from "@main/services/sync-engine";
 import { runInTransaction } from "@main/database/connection";
 import * as inventoryRepository from "@main/database/repositories/inventory-repository";
 import * as locationRepository from "@main/database/repositories/location-repository";
@@ -201,17 +197,7 @@ export async function createStockReceipt(input: unknown): Promise<StockReceipt> 
       throw new Error("No Main Store is set up for this business yet");
     }
     targetLocationId = mainStore.id;
-    allocationStorefrontId = parsed.allocationStorefrontId ?? null;
-    if (allocationStorefrontId) {
-      const bucket = locationRepository.findLocationRowById(allocationStorefrontId);
-      if (
-        !bucket ||
-        bucket.tenant_id !== tenantId ||
-        !isStorefrontType(bucket.location_type as LocationType)
-      ) {
-        throw new Error("Storefront not found");
-      }
-    }
+    allocationStorefrontId = null;
   } else {
     // "storefront" and "main_store_transfer" resolve their target the same way — the only
     // difference is which movement each item's loop iteration below actually applies.
@@ -260,53 +246,14 @@ export async function createStockReceipt(input: unknown): Promise<StockReceipt> 
     }
   }
 
-  let linkedItems: stockRequestRepository.StockRequestItemRow[] = [];
-  if (parsed.stockRequestId) {
-    requirePermission("stock_requests", "approve");
-    requirePermission("stock_requests", "view");
-    if (parsed.destination !== "main_store_transfer")
-      throw new Error("A stock request can only be fulfilled by a Main Store transfer");
-    reconcileFulfilledStockRequests(tenantId);
-    const request = stockRequestRepository.findStockRequestRowById(parsed.stockRequestId);
-    if (!request || request.tenant_id !== tenantId || request.storefront_id !== targetLocationId)
-      throw new Error("Stock request does not belong to this storefront");
-    if (request.status !== "pending") throw new Error("This request has already been reviewed");
-    await assertNotAlreadyDecidedRemotely("stock_requests", request.id, "pending");
-    linkedItems = stockRequestRepository.findStockRequestItemRows(request.id);
-    if (new Set(linkedItems.map((i) => i.product_id)).size !== linkedItems.length)
-      throw new Error("This request has duplicate product lines; fulfil it from Stock Requests");
-    if (new Set(parsed.items.map((i) => i.productId)).size !== parsed.items.length)
-      throw new Error("Each product can appear only once on a linked receipt");
-    const received = new Map<string, number>();
-    for (const item of parsed.items)
-      received.set(item.productId, (received.get(item.productId) ?? 0) + item.quantityReceived);
-    for (const [productId, quantity] of received) {
-      const line = linkedItems.find((i) => i.product_id === productId);
-      if (!line || quantity > line.quantity_requested)
-        throw new Error("Received quantities must belong to and not exceed the selected request");
-    }
-  }
-
   const receiptNumber = generateStockReceiptNumber(tenantId);
   let receiptId = "";
 
   runInTransaction(() => {
-    if (parsed.stockRequestId) {
-      const current = stockRequestRepository.findStockRequestRowById(parsed.stockRequestId);
-      const moved = getDatabase()
-        .prepare(
-          "SELECT 1 FROM stock_movements WHERE tenant_id = ? AND reference_type = 'stock_request_fulfillment' AND reference_id = ? LIMIT 1"
-        )
-        .get(tenantId, parsed.stockRequestId);
-      if (!current || current.status !== "pending" || moved)
-        throw new Error(
-          "This request already has a decision or recorded stock transfer; refresh and review it before continuing"
-        );
-    }
     receiptId = stockReceiptRepository.insertStockReceiptRow({
       tenantId,
       receiptNumber,
-      stockRequestId: parsed.stockRequestId ?? null,
+      stockRequestId: null,
       locationId: targetLocationId,
       allocationStorefrontId,
       notes: parsed.notes,
@@ -446,34 +393,6 @@ export async function createStockReceipt(input: unknown): Promise<StockReceipt> 
           mainStorePreviousQuantity != null
             ? mainStorePreviousQuantity - item.quantityReceived
             : null
-      });
-    }
-    if (parsed.stockRequestId) {
-      const received = stockReceiptRepository.findStockReceiptItemRows(receiptId);
-      for (const line of linkedItems) {
-        const entries = received.filter((i) => i.product_id === line.product_id);
-        const quantity = entries.reduce((sum, i) => sum + i.quantity_received, 0);
-        const first = entries[0];
-        const before =
-          inventoryRepository.findInventoryRow(line.product_id, targetLocationId)?.quantity ?? 0;
-        const main =
-          inventoryRepository.findInventoryRow(line.product_id, mainStoreLocationId!)?.quantity ??
-          0;
-        stockRequestRepository.updateStockRequestItemFulfillmentRow(line.id, {
-          quantityDispatched: quantity,
-          previousQuantity: first?.previous_quantity ?? before,
-          newQuantity: entries.length ? entries[entries.length - 1]!.new_quantity : before,
-          mainStorePreviousQuantity: first?.main_store_previous_quantity ?? main,
-          mainStoreNewQuantity: entries.length
-            ? (entries[entries.length - 1]!.main_store_new_quantity ?? main)
-            : main
-        });
-      }
-      stockRequestRepository.updateStockRequestStatusRow(parsed.stockRequestId, {
-        status: "approved",
-        rejectionReason: null,
-        fulfillmentNote: parsed.notes,
-        reviewedBy: employeeId
       });
     }
   });

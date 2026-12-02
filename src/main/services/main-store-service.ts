@@ -314,14 +314,13 @@ export function computeStockRequestAvailability(tenantId: string, target: string
   return Array.from(byProduct.values());
 }
 
-/** Records new physical stock arriving at Main Store, earmarked for a storefront (or left unallocated). */
+/** Records new physical stock arriving at Main Store as unallocated stock. */
 export function receiveMainStoreStock(input: unknown): MainStoreProductDetail {
   requirePermission("main_store", "edit");
   const parsed: MainStoreReceiveInput = mainStoreReceiveSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
   const mainStore = requireMainStoreLocation(tenantId);
-  if (parsed.storefrontId) requireStorefront(parsed.storefrontId, tenantId);
 
   runInTransaction(() => {
     applyValidatedStockMovement(
@@ -334,7 +333,7 @@ export function receiveMainStoreStock(input: unknown): MainStoreProductDetail {
         referenceId: null,
         performedBy: employeeId,
         notes: parsed.notes,
-        allocationStorefrontId: parsed.storefrontId
+        allocationStorefrontId: null
       },
       tenantId
     );
