@@ -56,15 +56,27 @@ export type NavItem = {
 /** Screens a business running Customer Order Requests (custom profile "orderApprovals") doesn't
  * have: every sale is an order request (main's order-approvals-guard.ts refuses checkout anyway),
  * and it doesn't bill customers on subscriptions or borrow/lend stock. */
-export const HIDDEN_WITH_ORDER_APPROVALS = new Set(["checkout", "receipts", "subscriptions", "borrows"]);
+export const HIDDEN_WITH_ORDER_APPROVALS = new Set([
+  "checkout",
+  "receipts",
+  "subscriptions",
+  "borrows"
+]);
 
 /** With custom profile feature "expenseApprovals" every expense goes through the one Expenses tab
  * (and its approval), so Daily Expenses isn't shown. */
 export const HIDDEN_WITH_EXPENSE_APPROVALS = new Set(["local-purchases"]);
 
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
-export function canViewNavItem(item: NavItem, can: (module: PermissionModuleKey, action: "view") => boolean): boolean {
-  return can(item.permissionModule, "view") || (item.alsoVisibleWith?.some((module) => can(module, "view")) ?? false);
+export function canViewNavItem(
+  item: NavItem,
+  can: (module: PermissionModuleKey, action: "view") => boolean
+): boolean {
+  return (
+    item.key === "after-sales" ||
+    can(item.permissionModule, "view") ||
+    (item.alsoVisibleWith?.some((module) => can(module, "view")) ?? false)
+  );
 }
 
 export type NavGroup = {
@@ -110,7 +122,11 @@ export const navGroups: NavGroup[] = [
         permissionModule: "sales"
       },
       {
-        key: "after-sales", label: "After Sales", description: "Customer repairs and warranty services", icon: PackageCheck, permissionModule: "after_sales"
+        key: "after-sales",
+        label: "After Sales",
+        description: "Customer repairs and warranty services",
+        icon: PackageCheck,
+        permissionModule: "sales"
       },
       {
         key: "quotations",
@@ -140,7 +156,7 @@ export const navGroups: NavGroup[] = [
         icon: Bike,
         permissionModule: "riders"
       },
-            {
+      {
         key: "payment-methods",
         label: "Payment Methods",
         description: "How customers can pay",
@@ -365,7 +381,7 @@ export const navGroups: NavGroup[] = [
       }
     ]
   },
-    {
+  {
     title: "Team",
     items: [
       {

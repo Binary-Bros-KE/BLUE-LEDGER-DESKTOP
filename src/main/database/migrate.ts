@@ -3970,6 +3970,11 @@ INSERT INTO sync_outbox (id, tenant_id, client_id, entity, entity_id, operation,
 VALUES (lower(hex(randomblob(16))), NEW.tenant_id, (SELECT client_id FROM tenant WHERE id = NEW.tenant_id), 'after_sales', NEW.id, 'upsert', 'push', 'queued', 0, '{}', NEW.id || ':' || NEW.updated_at || ':' || lower(hex(randomblob(4))), datetime('now'), datetime('now'));
 END;
 `
+  },
+  {
+    version: 126,
+    name: "employee_after_sales_crud",
+    sql: `ALTER TABLE employees ADD COLUMN after_sales_crud INTEGER NOT NULL DEFAULT 0 CHECK(after_sales_crud IN (0,1));`
   }
 ] as const;
 
@@ -4065,7 +4070,11 @@ export function migrateDatabase(): MigrationFailure[] {
       console.error(
         `[migrate] Migration ${migration.version} (${migration.name}) failed — skipping, will retry next launch: ${cause}`
       );
-      failures.push({ version: migration.version, name: migration.name, error: cause });
+      failures.push({
+        version: migration.version,
+        name: migration.name,
+        error: cause
+      });
     } finally {
       // Always restore enforcement, even if the migration threw — connection.ts opened this
       // connection with it ON and every other code path assumes that.

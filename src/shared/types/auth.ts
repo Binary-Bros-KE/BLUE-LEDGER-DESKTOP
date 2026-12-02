@@ -2,6 +2,7 @@ import type { LogoRatio } from "./logo";
 import type { PermissionsMap } from "./role";
 
 export type AuthEmployeeSummary = {
+  afterSalesCrud?: boolean;
   id: string;
   employeeCode: string;
   firstName: string;

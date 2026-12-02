@@ -50,13 +50,27 @@ beforeEach(() => {
   resetTestDatabase();
   assert.deepEqual(migrateDatabase(), []);
   insert("tenant", { id: "t1", business_name: "Test", client_id: "client" });
-  insert("customers", { id: "c1", tenant_id: "t1", name: "Customer One", phone: "0712345678" });
+  insert("customers", {
+    id: "c1",
+    tenant_id: "t1",
+    name: "Customer One",
+    phone: "0712345678"
+  });
   insert("products", {
     id: "p1",
     tenant_id: "t1",
     name: "Television",
     sku: "TV1",
     status: "active"
+  });
+  insert("employees", {
+    id: "emp",
+    tenant_id: "t1",
+    employee_code: "E1",
+    first_name: "Test",
+    last_name: "Employee",
+    status: "active",
+    after_sales_crud: 1
   });
   setTestSession({
     employeeId: "emp",
@@ -100,7 +114,11 @@ test("repair lifecycle requires real repair/return details and preserves audit h
     {
       id: c.id,
       expectedUpdatedAt: c.updatedAt,
-      input: { ...c, howToRepair: "Replaced power board", dateRepaired: "2026-11-21" }
+      input: {
+        ...c,
+        howToRepair: "Replaced power board",
+        dateRepaired: "2026-11-21"
+      }
     },
     false
   );
@@ -136,7 +154,11 @@ test("stale edits and status changes cannot overwrite newer local work", () => {
   assert.throws(
     () =>
       saveAfterSales(
-        { id: original.id, expectedUpdatedAt: original.updatedAt, input: original },
+        {
+          id: original.id,
+          expectedUpdatedAt: original.updatedAt,
+          input: original
+        },
         false
       ),
     /changed/
@@ -154,10 +176,20 @@ test("stale edits and status changes cannot overwrite newer local work", () => {
 });
 test("permission, tenant, and reference boundaries are enforced", () => {
   const c = create();
-  setTestSession({ employeeId: "emp", branchId: null, permissions: { after_sales: ["view"] } });
+  getDatabase().prepare("UPDATE employees SET after_sales_crud=0 WHERE id='emp'").run();
+  setTestSession({
+    employeeId: "emp",
+    branchId: null,
+    permissions: { after_sales: ["view", "create", "edit"] }
+  });
   assert.throws(create, /permission/);
   assert.throws(
-    () => advanceAfterSales({ id: c.id, expectedUpdatedAt: c.updatedAt, status: "repairing" }),
+    () =>
+      advanceAfterSales({
+        id: c.id,
+        expectedUpdatedAt: c.updatedAt,
+        status: "repairing"
+      }),
     /permission/
   );
   setTestSession({
@@ -165,12 +197,18 @@ test("permission, tenant, and reference boundaries are enforced", () => {
     branchId: null,
     permissions: { after_sales: ["view", "create", "edit"] }
   });
+  getDatabase().prepare("UPDATE employees SET after_sales_crud=1 WHERE id='emp'").run();
   assert.throws(
     () => saveAfterSales({ id: "missing-ref", input: { ...content, customerId: "missing" } }, true),
     /existing customer/
   );
   insert("tenant", { id: "t2", business_name: "Other", client_id: "other" });
-  insert("customers", { id: "c2", tenant_id: "t2", name: "Other", phone: "0799999999" });
+  insert("customers", {
+    id: "c2",
+    tenant_id: "t2",
+    name: "Other",
+    phone: "0799999999"
+  });
   assert.throws(
     () => saveAfterSales({ id: "foreign-ref", input: { ...content, customerId: "c2" } }, true),
     /existing customer/
@@ -214,7 +252,11 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
     readFileSync("src/main/services/sync-engine.ts", "utf8") +
     "\nexport {PAYLOAD_BUILDERS as testPayloads,applyPulledRow as testApply};";
   const bundle = await build({
-    stdin: { contents: source, resolveDir: resolve("src/main/services"), loader: "ts" },
+    stdin: {
+      contents: source,
+      resolveDir: resolve("src/main/services"),
+      loader: "ts"
+    },
     bundle: true,
     write: false,
     platform: "node",
@@ -226,7 +268,10 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
       {
         name: "test-boundaries",
         setup(b) {
-          b.onResolve({ filter: /^electron$/ }, () => ({ path: "electron", namespace: "test" }));
+          b.onResolve({ filter: /^electron$/ }, () => ({
+            path: "electron",
+            namespace: "test"
+          }));
           b.onResolve({ filter: /^@main\/database\/connection$/ }, () => ({
             path: "connection",
             namespace: "test"
@@ -268,7 +313,15 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
     productName: "Television",
     productSku: "TV1",
     status: "received",
-    history: [{ at: now, by: "emp", byName: "Phone user", status: "received", action: "created" }],
+    history: [
+      {
+        at: now,
+        by: "emp",
+        byName: "Phone user",
+        status: "received",
+        action: "created"
+      }
+    ],
     localCreatedAt: now,
     localUpdatedAt: now
   };
@@ -277,9 +330,39 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
   assert.equal(c.syncStatus, "synced");
   assert.equal(c.history[0]?.byName, "Phone user");
   c = saveAfterSales(
-    { id: c.id, expectedUpdatedAt: c.updatedAt, input: { ...c, remarks: "Edited offline on PC" } },
+    {
+      id: c.id,
+      expectedUpdatedAt: c.updatedAt,
+      input: { ...c, remarks: "Edited offline on PC" }
+    },
     false
   );
+  const employeePayload = engine.testPayloads.employees!("emp");
+  assert.equal(employeePayload.afterSalesCrud, true);
+  engine.testApply(
+    "employees",
+    {
+      ...employeePayload,
+      afterSalesCrud: false,
+      localUpdatedAt: "2099-01-01T00:00:00.000Z"
+    },
+    true
+  );
+  assert.equal(
+    getDatabase().prepare("SELECT after_sales_crud AS allowed FROM employees WHERE id='emp'").get()
+      .allowed,
+    0
+  );
+  engine.testApply(
+    "employees",
+    {
+      ...employeePayload,
+      afterSalesCrud: true,
+      localUpdatedAt: "2099-01-02T00:00:00.000Z"
+    },
+    true
+  );
+  assert.equal(engine.testPayloads.employees!("emp").afterSalesCrud, true);
   const outgoing = engine.testPayloads.after_sales!(c.id);
   assert.equal(outgoing.remarks, "Edited offline on PC");
   assert.equal(outgoing.baseUpdatedAt, now);
@@ -293,7 +376,11 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
   // Choosing the remote copy explicitly is still supported by the existing Cloud Sync conflict UI.
   engine.testApply(
     "after_sales",
-    { ...phone, remarks: "Concurrent phone edit", localUpdatedAt: "2099-01-01T00:00:00.000Z" },
+    {
+      ...phone,
+      remarks: "Concurrent phone edit",
+      localUpdatedAt: "2099-01-01T00:00:00.000Z"
+    },
     true
   );
   assert.equal(listAfterSales().find((r) => r.id === c.id)?.remarks, "Concurrent phone edit");
@@ -301,7 +388,11 @@ test("real sync engine pulls phone-created repairs and pushes desktop edits with
 
 test("stage actions capture independent dates atomically without a separate edit", () => {
   let c = create();
-  c = advanceAfterSales({ id: c.id, expectedUpdatedAt: c.updatedAt, status: "repairing" });
+  c = advanceAfterSales({
+    id: c.id,
+    expectedUpdatedAt: c.updatedAt,
+    status: "repairing"
+  });
   const count = c.history.length;
   assert.throws(() =>
     advanceAfterSales({
@@ -347,4 +438,39 @@ test("stage actions capture independent dates atomically without a separate edit
     c.history.map((e) => e.action),
     ["created", "status", "status", "status"]
   );
+});
+
+test("employee grants work without role permissions; viewers and Super Admins remain supported", () => {
+  setTestSession({ employeeId: "emp", branchId: null, permissions: {} });
+  const c = create();
+  getDatabase().prepare("UPDATE employees SET after_sales_crud=0 WHERE id='emp'").run();
+  assert.equal(listAfterSales().length, 1);
+  assert.throws(
+    () =>
+      saveAfterSales(
+        {
+          id: c.id,
+          expectedUpdatedAt: c.updatedAt,
+          input: { ...content, remarks: "Denied" }
+        },
+        false
+      ),
+    /permission/
+  );
+  setTestSession({
+    employeeId: "emp",
+    branchId: null,
+    permissions: {},
+    isSuperAdmin: true
+  });
+  assert.equal(
+    advanceAfterSales({
+      id: c.id,
+      expectedUpdatedAt: c.updatedAt,
+      status: "repairing"
+    }).status,
+    "repairing"
+  );
+  setTestSession(null);
+  assert.throws(listAfterSales, /signed in/);
 });

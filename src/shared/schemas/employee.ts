@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { optionalText } from "@shared/schemas/common";
 import { salaryLineItemSchema } from "@shared/schemas/salary";
-import { EMPLOYEE_STATUS_OPTIONS, GENDER_OPTIONS, type EmployeeStatus, type Gender } from "@shared/types/employee";
+import {
+  EMPLOYEE_STATUS_OPTIONS,
+  GENDER_OPTIONS,
+  type EmployeeStatus,
+  type Gender
+} from "@shared/types/employee";
 
 const employeeStatusValues = EMPLOYEE_STATUS_OPTIONS.map((option) => option.value) as [
   EmployeeStatus,
@@ -23,13 +28,17 @@ const genderSchema = z
   .optional()
   .transform((value) => (value ? value : null));
 
-const pinSchema = z.string().trim().regex(/^\d{6}$/, "PIN must be exactly 6 digits");
+const pinSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "PIN must be exactly 6 digits");
 const optionalPinSchema = z
   .union([z.literal(""), pinSchema])
   .optional()
   .transform((value) => (value ? value : undefined));
 
 const employeeBaseFields = {
+  afterSalesCrud: z.boolean().optional(),
   employeeCode: z
     .string()
     .trim()

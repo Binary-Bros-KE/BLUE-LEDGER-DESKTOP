@@ -1,6 +1,12 @@
 import { getDatabase } from "@main/database/connection";
 import type { EmployeeCreateInput, EmployeeUpdateInput } from "@shared/schemas/employee";
-import type { Employee, EmployeeListItem, EmployeeStatus, EmployeeSyncStatus, Gender } from "@shared/types/employee";
+import type {
+  Employee,
+  EmployeeListItem,
+  EmployeeStatus,
+  EmployeeSyncStatus,
+  Gender
+} from "@shared/types/employee";
 import type { SalaryLineItem } from "@shared/types/salary";
 
 export type EmployeeRow = {
@@ -20,6 +26,7 @@ export type EmployeeRow = {
   job_title: string | null;
   hire_date: string | null;
   role_id: string | null;
+  after_sales_crud: number;
   pin_hash: string | null;
   username: string | null;
   password_hash: string | null;
@@ -45,7 +52,10 @@ export type EmployeeListRow = EmployeeRow & {
 };
 
 /** Pass null for locationId to see every branch's employees (e.g. a super-admin with no assigned branch). */
-export function findAllEmployeeRows(tenantId: string, locationId: string | null): EmployeeListRow[] {
+export function findAllEmployeeRows(
+  tenantId: string,
+  locationId: string | null
+): EmployeeListRow[] {
   return getDatabase()
     .prepare(
       `
@@ -63,8 +73,7 @@ export function findAllEmployeeRows(tenantId: string, locationId: string | null)
 
 export function findEmployeeRowById(id: string): EmployeeRow | undefined {
   return getDatabase().prepare("SELECT * FROM employees WHERE id = ?").get(id) as
-    | EmployeeRow
-    | undefined;
+    EmployeeRow | undefined;
 }
 
 export function findEmployeeByCodeRow(
@@ -89,7 +98,9 @@ export function findEmployeeByUsernameRow(
   const excludeClause = excludeId ? "AND id != ?" : "";
   const params = excludeId ? [tenantId, username, excludeId] : [tenantId, username];
   return getDatabase()
-    .prepare(`SELECT * FROM employees WHERE tenant_id = ? AND lower(username) = lower(?) ${excludeClause}`)
+    .prepare(
+      `SELECT * FROM employees WHERE tenant_id = ? AND lower(username) = lower(?) ${excludeClause}`
+    )
     .get(...params) as EmployeeRow | undefined;
 }
 
@@ -99,7 +110,6 @@ export function countEmployeesByRoleRow(roleId: string): number {
     .get(roleId) as { count: number };
   return row.count;
 }
-
 
 export function insertEmployeeRow(
   input: EmployeeCreateInput & {
@@ -154,6 +164,9 @@ export function insertEmployeeRow(
       input.createdBy
     );
 
+  getDatabase()
+    .prepare("UPDATE employees SET after_sales_crud=? WHERE id=?")
+    .run(input.afterSalesCrud ? 1 : 0, input.id);
   const row = findEmployeeRowById(input.id);
   if (!row) {
     throw new Error("Failed to create employee record");
@@ -163,7 +176,10 @@ export function insertEmployeeRow(
 
 export function updateEmployeeRow(
   id: string,
-  input: EmployeeUpdateInput & { pinHash: string | null; passwordHash: string | null }
+  input: EmployeeUpdateInput & {
+    pinHash: string | null;
+    passwordHash: string | null;
+  }
 ): EmployeeRow {
   const now = new Date().toISOString();
 
@@ -171,6 +187,7 @@ export function updateEmployeeRow(
     .prepare(
       `
       UPDATE employees SET
+        after_sales_crud = COALESCE(?, after_sales_crud),
         employee_code = ?,
         first_name = ?,
         middle_name = ?,
@@ -199,6 +216,7 @@ export function updateEmployeeRow(
     `
     )
     .run(
+      input.afterSalesCrud === undefined ? null : input.afterSalesCrud ? 1 : 0,
       input.employeeCode,
       input.firstName,
       input.middleName,
@@ -236,7 +254,9 @@ export function setEmployeeStatusRow(id: string, status: EmployeeStatus): Employ
   const now = new Date().toISOString();
 
   getDatabase()
-    .prepare("UPDATE employees SET status = ?, sync_status = 'pending', updated_at = ? WHERE id = ?")
+    .prepare(
+      "UPDATE employees SET status = ?, sync_status = 'pending', updated_at = ? WHERE id = ?"
+    )
     .run(status, now, id);
 
   const row = findEmployeeRowById(id);
@@ -297,6 +317,7 @@ export function mapEmployeeRow(row: EmployeeRow): Employee {
     jobTitle: row.job_title,
     hireDate: row.hire_date,
     roleId: row.role_id,
+    afterSalesCrud: Boolean(row.after_sales_crud),
     username: row.username,
     status: row.status as EmployeeStatus,
     hasPin: Boolean(row.pin_hash),

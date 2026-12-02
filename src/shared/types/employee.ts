@@ -22,6 +22,7 @@ export type EmployeeSyncStatus = "pending" | "synced" | "syncing" | "error";
 
 /** Fields exposed in the create/edit form (never the hashes themselves). */
 export type EmployeeInputFields = {
+  afterSalesCrud?: boolean;
   employeeCode: string;
   firstName: string;
   middleName: string | null;

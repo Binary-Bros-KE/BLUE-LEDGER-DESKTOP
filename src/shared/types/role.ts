@@ -1,7 +1,14 @@
 import type { ProfileFeature } from "@shared/lib/custom-profiles";
 export type RoleId = string;
 
-export const PERMISSION_ACTIONS = ["view", "create", "edit", "delete", "approve", "export"] as const;
+export const PERMISSION_ACTIONS = [
+  "view",
+  "create",
+  "edit",
+  "delete",
+  "approve",
+  "export"
+] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
@@ -17,15 +24,31 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
 /** Every manageable area of the app, and which actions are meaningful for it. */
 export const PERMISSION_MODULES = [
   { key: "dashboard", label: "Dashboard", actions: ["view"] },
-  { key: "products", label: "Products", actions: ["view", "create", "edit", "delete", "export"] },
-  { key: "categories", label: "Categories", actions: ["view", "create", "edit", "delete"] },
-  { key: "inventory", label: "Inventory", actions: ["view", "create", "edit", "export"] },
+  {
+    key: "products",
+    label: "Products",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
+  {
+    key: "categories",
+    label: "Categories",
+    actions: ["view", "create", "edit", "delete"]
+  },
+  {
+    key: "inventory",
+    label: "Inventory",
+    actions: ["view", "create", "edit", "export"]
+  },
   {
     key: "main_store",
     label: "Main Store",
     actions: ["view", "create", "edit", "export"]
   },
-  { key: "stock_transfers", label: "Stock Transfers", actions: ["view", "create", "approve", "export"] },
+  {
+    key: "stock_transfers",
+    label: "Stock Transfers",
+    actions: ["view", "create", "approve", "export"]
+  },
   {
     key: "sales",
     label: "Sales",
@@ -38,23 +61,56 @@ export const PERMISSION_MODULES = [
   },
   // Customer Order Requests (custom profile "orderApprovals", SERVER order-request-service.ts) — the
   // Roles screen only lists these for a business with that profile.
-  { key: "order_requests", label: "Order Requests", actions: ["view", "create", "edit", "approve"], profileFeature: "orderApprovals" },
-  { key: "order_fulfilment", label: "Order Fulfilment", actions: ["view", "edit"], profileFeature: "orderApprovals" },
+  {
+    key: "order_requests",
+    label: "Order Requests",
+    actions: ["view", "create", "edit", "approve"],
+    profileFeature: "orderApprovals"
+  },
+  {
+    key: "order_fulfilment",
+    label: "Order Fulfilment",
+    actions: ["view", "edit"],
+    profileFeature: "orderApprovals"
+  },
   {
     key: "purchases",
     label: "Purchases",
     actions: ["view", "create", "edit", "delete", "approve", "export"]
   },
-  { key: "customers", label: "Customers", actions: ["view", "create", "edit", "delete", "export"] },
-  { key: "suppliers", label: "Suppliers", actions: ["view", "create", "edit", "delete", "export"] },
-  { key: "after_sales", label: "After Sales", actions: ["view", "create", "edit"] },
-  { key: "riders", label: "Riders", actions: ["view", "create", "edit", "delete", "export"] },
-  { key: "stock_requests", label: "Stock Requests", actions: ["view", "create", "approve", "export"] },
+  {
+    key: "customers",
+    label: "Customers",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
+  {
+    key: "suppliers",
+    label: "Suppliers",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
+  {
+    key: "riders",
+    label: "Riders",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
+  {
+    key: "stock_requests",
+    label: "Stock Requests",
+    actions: ["view", "create", "approve", "export"]
+  },
   // Requests to BUY stock from a supplier (see purchase-requisition.ts). "approve" = turn one into a
   // Purchase. Roles saved before this module existed get a computed default — see
   // withLaterModuleDefaults (shared/lib/role-defaults.ts).
-  { key: "purchase_requisitions", label: "Purchase Requisitions", actions: ["view", "create", "approve"] },
-  { key: "expenses", label: "Expenses", actions: ["view", "create", "edit", "delete", "export"] },
+  {
+    key: "purchase_requisitions",
+    label: "Purchase Requisitions",
+    actions: ["view", "create", "approve"]
+  },
+  {
+    key: "expenses",
+    label: "Expenses",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
   {
     key: "expense_categories",
     label: "Expense Categories",
@@ -68,10 +124,18 @@ export const PERMISSION_MODULES = [
   // Goods taken on credit from a LOCAL supplier, for a role without the Purchases module (e.g. a
   // Cashier). See purchase-service.ts requirePurchaseAccess. No computed default on purpose: until an
   // owner ticks this, a saved role has no access (it adds stock and debt).
-  { key: "local_credit_purchases", label: "Local Credit Purchases", actions: ["view", "create", "edit"] },
+  {
+    key: "local_credit_purchases",
+    label: "Local Credit Purchases",
+    actions: ["view", "create", "edit"]
+  },
   // Without this a role only ever sees local suppliers and their purchases, whatever else it's ticked
   // for (Suppliers, Purchases, Reports). Saved roles get a computed default — see withLaterModuleDefaults.
-  { key: "international_suppliers", label: "International Suppliers", actions: ["view"] },
+  {
+    key: "international_suppliers",
+    label: "International Suppliers",
+    actions: ["view"]
+  },
   {
     key: "subscriptions",
     label: "Subscriptions",
@@ -82,17 +146,33 @@ export const PERMISSION_MODULES = [
     label: "Borrow & Lend",
     actions: ["view", "create", "edit", "export"]
   },
-  { key: "employees", label: "Employees", actions: ["view", "create", "edit", "delete", "export"] },
+  {
+    key: "employees",
+    label: "Employees",
+    actions: ["view", "create", "edit", "delete", "export"]
+  },
   {
     key: "salaries",
     label: "Salaries",
     actions: ["view", "create", "edit", "delete", "export"]
   },
-  { key: "roles", label: "Roles", actions: ["view", "create", "edit", "delete"] },
+  {
+    key: "roles",
+    label: "Roles",
+    actions: ["view", "create", "edit", "delete"]
+  },
   { key: "reports", label: "Reports", actions: ["view", "export"] },
   { key: "settings", label: "Settings", actions: ["view", "edit"] },
-  { key: "business_profile", label: "Business Profile", actions: ["view", "edit"] },
-  { key: "locations", label: "Locations", actions: ["view", "create", "edit", "delete"] },
+  {
+    key: "business_profile",
+    label: "Business Profile",
+    actions: ["view", "edit"]
+  },
+  {
+    key: "locations",
+    label: "Locations",
+    actions: ["view", "create", "edit", "delete"]
+  },
   {
     key: "payment_methods",
     label: "Payment Methods",
@@ -104,7 +184,12 @@ export const PERMISSION_MODULES = [
   { key: "owner_app", label: "Owner Mobile App", actions: ["view"] },
   { key: "online_store", label: "Online Store", actions: ["view", "edit"] },
   { key: "administration", label: "Administration", actions: ["view", "edit"] }
-] as const satisfies ReadonlyArray<{ key: string; label: string; actions: readonly PermissionAction[]; profileFeature?: ProfileFeature }>;
+] as const satisfies ReadonlyArray<{
+  key: string;
+  label: string;
+  actions: readonly PermissionAction[];
+  profileFeature?: ProfileFeature;
+}>;
 
 export type PermissionModuleKey = (typeof PERMISSION_MODULES)[number]["key"];
 

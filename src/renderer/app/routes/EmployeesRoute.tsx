@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
-import { Eye, ImagePlus, KeyRound, Loader2, Pencil, Plus, Search, Trash2, UserCog, X } from "lucide-react";
+import {
+  Eye,
+  ImagePlus,
+  KeyRound,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  UserCog,
+  X
+} from "lucide-react";
 import { EmployeeDetailModal } from "@renderer/app/routes/employees/EmployeeDetailModal";
 import { Button } from "@renderer/shared/components/Button";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { ExportMenu } from "@renderer/shared/components/ExportMenu";
 import { Field, SelectField } from "@renderer/shared/components/form-fields";
-import { LineItemEditor, toLineDrafts, toLineItems, type LineDraft } from "@renderer/shared/components/LineItemEditor";
+import {
+  LineItemEditor,
+  toLineDrafts,
+  toLineItems,
+  type LineDraft
+} from "@renderer/shared/components/LineItemEditor";
 import { Modal } from "@renderer/shared/components/Modal";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { cn } from "@renderer/shared/lib/cn";
@@ -26,6 +42,7 @@ import type { Location } from "@shared/types/location";
 import type { RolePickerItem } from "@shared/types/role";
 
 type FormState = {
+  afterSalesCrud: boolean;
   employeeCode: string;
   firstName: string;
   middleName: string;
@@ -52,6 +69,7 @@ type FormState = {
 };
 
 const emptyForm: FormState = {
+  afterSalesCrud: false,
   employeeCode: "",
   firstName: "",
   middleName: "",
@@ -79,6 +97,7 @@ const emptyForm: FormState = {
 
 function toFormState(employee: EmployeeListItem): FormState {
   return {
+    afterSalesCrud: Boolean(employee.afterSalesCrud),
     employeeCode: employee.employeeCode,
     firstName: employee.firstName,
     middleName: employee.middleName ?? "",
@@ -180,14 +199,21 @@ export function EmployeesRoute(): React.JSX.Element {
     [roles]
   );
   const branchOptions = useMemo(
-    () => locations.map((location) => ({ value: location.id, label: location.locationName })),
+    () =>
+      locations.map((location) => ({
+        value: location.id,
+        label: location.locationName
+      })),
     [locations]
   );
   /** A branch-scoped Manager can only ever staff their own storefront — showing every branch (or the
    * "no branch" cross-storefront option) here would let them create an employee outside their own
    * scope. Super Admin still sees and picks freely from all of them. */
   const formBranchOptions = useMemo(
-    () => (isSuperAdmin ? branchOptions : branchOptions.filter((option) => option.value === session?.branch?.id)),
+    () =>
+      isSuperAdmin
+        ? branchOptions
+        : branchOptions.filter((option) => option.value === session?.branch?.id),
     [branchOptions, isSuperAdmin, session?.branch?.id]
   );
 
@@ -197,7 +223,8 @@ export function EmployeesRoute(): React.JSX.Element {
 
     return employees.filter((employee) => {
       if (term) {
-        const haystack = `${employee.firstName} ${employee.lastName} ${employee.employeeCode} ${employee.phone ?? ""} ${employee.email ?? ""}`.toLowerCase();
+        const haystack =
+          `${employee.firstName} ${employee.lastName} ${employee.employeeCode} ${employee.phone ?? ""} ${employee.email ?? ""}`.toLowerCase();
         if (!haystack.includes(term)) return false;
       }
       if (roleFilter && employee.roleId !== roleFilter) return false;
@@ -218,9 +245,14 @@ export function EmployeesRoute(): React.JSX.Element {
     if (!filteredEmployees) return null;
     const filterParts: string[] = [];
     if (searchTerm.trim()) filterParts.push(`Search: "${searchTerm.trim()}"`);
-    if (roleFilter) filterParts.push(`Role: ${roleOptions.find((r) => r.value === roleFilter)?.label ?? roleFilter}`);
+    if (roleFilter)
+      filterParts.push(
+        `Role: ${roleOptions.find((r) => r.value === roleFilter)?.label ?? roleFilter}`
+      );
     if (branchFilter) {
-      filterParts.push(`Branch: ${branchOptions.find((b) => b.value === branchFilter)?.label ?? branchFilter}`);
+      filterParts.push(
+        `Branch: ${branchOptions.find((b) => b.value === branchFilter)?.label ?? branchFilter}`
+      );
     }
     if (statusFilter) filterParts.push(`Status: ${statusFilter}`);
 
@@ -243,12 +275,24 @@ export function EmployeesRoute(): React.JSX.Element {
         role: employee.roleName ?? "Unassigned",
         branch: employee.branchName ?? "All storefronts",
         phone: employee.phone ?? "—",
-        status: EMPLOYEE_STATUS_OPTIONS.find((option) => option.value === employee.status)?.label ?? employee.status,
-        lastLogin: employee.lastLogin ? format(new Date(employee.lastLogin), "MMM d, yyyy") : "Never"
+        status:
+          EMPLOYEE_STATUS_OPTIONS.find((option) => option.value === employee.status)?.label ??
+          employee.status,
+        lastLogin: employee.lastLogin
+          ? format(new Date(employee.lastLogin), "MMM d, yyyy")
+          : "Never"
       })),
       fileBaseName: `Employees_${new Date().toISOString().slice(0, 10)}`
     };
-  }, [filteredEmployees, searchTerm, roleFilter, branchFilter, statusFilter, roleOptions, branchOptions]);
+  }, [
+    filteredEmployees,
+    searchTerm,
+    roleFilter,
+    branchFilter,
+    statusFilter,
+    roleOptions,
+    branchOptions
+  ]);
 
   const hasActiveFilters = Boolean(searchTerm || roleFilter || branchFilter || statusFilter);
 
@@ -281,7 +325,10 @@ export function EmployeesRoute(): React.JSX.Element {
 
   function openCreateModal(): void {
     setEditingId(null);
-    setForm({ ...emptyForm, branchId: isSuperAdmin ? "" : (session?.branch?.id ?? "") });
+    setForm({
+      ...emptyForm,
+      branchId: isSuperAdmin ? "" : (session?.branch?.id ?? "")
+    });
     setError(null);
     setModalOpen(true);
   }
@@ -325,8 +372,10 @@ export function EmployeesRoute(): React.JSX.Element {
       confirmPin: form.confirmPin,
       password: form.password,
       photoPath: form.photoPath,
-      defaultBasicSalaryCents: form.defaultBasicSalary.trim() === "" ? null : toCents(form.defaultBasicSalary),
+      defaultBasicSalaryCents:
+        form.defaultBasicSalary.trim() === "" ? null : toCents(form.defaultBasicSalary),
       defaultAllowances: toLineItems(form.defaultAllowanceLines),
+      ...(isSuperAdmin ? { afterSalesCrud: form.afterSalesCrud } : {}),
       defaultDeductions: toLineItems(form.defaultDeductionLines)
     };
 
@@ -349,7 +398,10 @@ export function EmployeesRoute(): React.JSX.Element {
     }
   }
 
-  async function handleStatusChange(employee: EmployeeListItem, status: EmployeeStatus): Promise<void> {
+  async function handleStatusChange(
+    employee: EmployeeListItem,
+    status: EmployeeStatus
+  ): Promise<void> {
     setActionError(null);
     try {
       await window.blueLedger.employee.setStatus(employee.id, status);
@@ -401,13 +453,16 @@ export function EmployeesRoute(): React.JSX.Element {
       <section className="rounded-lg border border-line bg-white p-5 shadow-soft">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">Employees</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">
+              Employees
+            </p>
             <h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold">
               <UserCog className="size-5 text-primary" aria-hidden="true" />
               Staff accounts
             </h2>
             <p className="mt-1 text-xs font-semibold text-muted">
-              Every person who can access this installation, and the role that governs their permissions.
+              Every person who can access this installation, and the role that governs their
+              permissions.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -545,7 +600,10 @@ export function EmployeesRoute(): React.JSX.Element {
                 </thead>
                 <tbody>
                   {(filteredEmployees ?? []).map((employee) => (
-                    <tr key={employee.id} className="border-t border-line odd:bg-white even:bg-soft/50">
+                    <tr
+                      key={employee.id}
+                      className="border-t border-line odd:bg-white even:bg-soft/50"
+                    >
                       <td className="truncate px-4 py-3 text-xs font-extrabold tabular-nums">
                         {employee.employeeCode}
                       </td>
@@ -568,7 +626,9 @@ export function EmployeesRoute(): React.JSX.Element {
                       <td className="truncate px-4 py-3 text-sm font-semibold text-muted">
                         {employee.branchName ?? "All storefronts"}
                       </td>
-                      <td className="truncate px-4 py-3 text-sm tabular-nums">{employee.phone ?? "—"}</td>
+                      <td className="truncate px-4 py-3 text-sm tabular-nums">
+                        {employee.phone ?? "—"}
+                      </td>
                       <td className="px-4 py-3">
                         <select
                           value={employee.status}
@@ -593,7 +653,9 @@ export function EmployeesRoute(): React.JSX.Element {
                         </select>
                       </td>
                       <td className="px-4 py-3 text-right text-xs tabular-nums text-muted">
-                        {employee.lastLogin ? format(new Date(employee.lastLogin), "MMM d, yyyy") : "Never"}
+                        {employee.lastLogin
+                          ? format(new Date(employee.lastLogin), "MMM d, yyyy")
+                          : "Never"}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
@@ -645,6 +707,16 @@ export function EmployeesRoute(): React.JSX.Element {
         widthClassName="max-w-2xl"
       >
         <form onSubmit={handleSubmit}>
+          {isSuperAdmin && (
+            <label className="mb-4 flex items-center gap-3 rounded-lg border border-border p-3">
+              <input
+                type="checkbox"
+                checked={form.afterSalesCrud}
+                onChange={(e) => updateField("afterSalesCrud", e.target.checked)}
+              />
+              After Sales CRUD
+            </label>
+          )}
           {error && (
             <div className="mb-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">
               {error}
@@ -681,7 +753,9 @@ export function EmployeesRoute(): React.JSX.Element {
                   </Button>
                 )}
               </div>
-              <p className="mt-1.5 text-[11px] font-semibold text-muted">JPG, PNG, or WEBP · max 10MB</p>
+              <p className="mt-1.5 text-[11px] font-semibold text-muted">
+                JPG, PNG, or WEBP · max 10MB
+              </p>
             </div>
           </div>
 
@@ -743,7 +817,9 @@ export function EmployeesRoute(): React.JSX.Element {
           </div>
 
           <div className="mt-5 border-t border-line pt-5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Employment</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+              Employment
+            </p>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="Employee Code"
@@ -763,7 +839,17 @@ export function EmployeesRoute(): React.JSX.Element {
                 value={form.branchId}
                 onChange={(value) => updateField("branchId", value)}
                 disabled={!isSuperAdmin}
-                options={isSuperAdmin ? [{ value: "", label: "No branch — sees every storefront" }, ...formBranchOptions] : formBranchOptions}
+                options={
+                  isSuperAdmin
+                    ? [
+                        {
+                          value: "",
+                          label: "No branch — sees every storefront"
+                        },
+                        ...formBranchOptions
+                      ]
+                    : formBranchOptions
+                }
               />
               <Field
                 label="Job Title"
@@ -793,10 +879,13 @@ export function EmployeesRoute(): React.JSX.Element {
           </div>
 
           <div className="mt-5 border-t border-line pt-5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Default Compensation</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+              Default Compensation
+            </p>
             <p className="mt-1 text-[11px] font-semibold text-muted">
-              Optional — pre-fills the Process Salary form when this employee is selected. Any line can still be
-              edited or removed while processing a specific salary without changing what&rsquo;s saved here.
+              Optional — pre-fills the Process Salary form when this employee is selected. Any line
+              can still be edited or removed while processing a specific salary without changing
+              what&rsquo;s saved here.
             </p>
             <div className="mt-3">
               <Field
@@ -831,7 +920,8 @@ export function EmployeesRoute(): React.JSX.Element {
               Sign-in Credentials
             </p>
             <p className="mt-1 text-[11px] font-semibold text-muted">
-              PINs and passwords are hashed before storage — Blue Ledger never stores them in plain text.
+              PINs and passwords are hashed before storage — Blue Ledger never stores them in plain
+              text.
               {editingId && " Leave blank to keep the current value."}
             </p>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -864,7 +954,9 @@ export function EmployeesRoute(): React.JSX.Element {
                 type="password"
                 value={form.password}
                 onChange={(value) => updateField("password", value)}
-                placeholder={editingId ? "Leave blank to keep current password" : "Optional, min. 8 characters"}
+                placeholder={
+                  editingId ? "Leave blank to keep current password" : "Optional, min. 8 characters"
+                }
               />
             </div>
           </div>
@@ -896,9 +988,20 @@ export function EmployeesRoute(): React.JSX.Element {
   );
 }
 
-function Th({ children, className }: { children: React.ReactNode; className?: string }): React.JSX.Element {
+function Th({
+  children,
+  className
+}: {
+  children: React.ReactNode;
+  className?: string;
+}): React.JSX.Element {
   return (
-    <th className={cn("px-4 py-2.5 text-left text-[10px] font-extrabold uppercase tracking-wider", className)}>
+    <th
+      className={cn(
+        "px-4 py-2.5 text-left text-[10px] font-extrabold uppercase tracking-wider",
+        className
+      )}
+    >
       {children}
     </th>
   );

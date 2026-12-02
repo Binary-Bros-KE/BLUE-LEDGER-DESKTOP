@@ -420,7 +420,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
     const row = afterSalesRepository.findAfterSalesRow(id);
     if (!row) return null;
     const c = afterSalesRepository.mapAfterSalesRow(row);
-    return { serviceNumber: c.serviceNumber, customerName: c.customerName, customerPhone: c.customerPhone, productName: c.productName, productSku: c.productSku, dateReceived: c.dateReceived, purchaseReceiptDate: c.purchaseReceiptDate, warrantyStatus: c.warrantyStatus, productIssue: c.productIssue, howToRepair: c.howToRepair, costCoveredBy: c.costCoveredBy, dateRepaired: c.dateRepaired, returnToCustomerDate: c.returnToCustomerDate, remarks: c.remarks, status: c.status, history: c.history, id: c.id,
+    return { serviceNumber: c.serviceNumber, customerName: c.customerName, customerPhone: c.customerPhone, productName: c.productName, productSku: c.productSku, dateReceived: c.dateReceived, purchaseReceiptDate: c.purchaseReceiptDate, warrantyStatus: c.warrantyStatus, productIssue: c.productIssue, howToRepair: c.howToRepair, costCoveredBy: c.costCoveredBy, dateRepaired: c.dateRepaired, returnToCustomerDate: c.returnToCustomerDate, remarks: c.remarks, status: c.status, history: c.history.map((event) => ({...event, by: resolveCloudRef("employees", event.by)})), id: c.id,
       customerId: resolveCloudRef("customers",c.customerId), productId: resolveCloudRef("products",c.productId),
       localCreatedAt: c.createdAt, localUpdatedAt: c.updatedAt, baseUpdatedAt: row.synced_updated_at };
   },
@@ -844,6 +844,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
     return {
       id: e.id,
       employeeCode: e.employeeCode,
+      afterSalesCrud: Boolean(e.afterSalesCrud),
       firstName: e.firstName,
       middleName: e.middleName,
       lastName: e.lastName,
@@ -2083,6 +2084,7 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
     naturalKey: { local: "employee_code", cloud: "employeeCode" },
     columns: [
       { local: "employee_code", cloud: "employeeCode" },
+      { local: "after_sales_crud", cloud: "afterSalesCrud", type: "bool", default: 0 },
       { local: "first_name", cloud: "firstName" },
       { local: "middle_name", cloud: "middleName" },
       { local: "last_name", cloud: "lastName" },

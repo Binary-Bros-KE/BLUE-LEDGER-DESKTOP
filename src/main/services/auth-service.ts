@@ -7,7 +7,12 @@ import { loginInputSchema } from "@shared/schemas/auth";
 import type { AuthSession } from "@shared/types/auth";
 import type { EmployeeRow } from "@main/database/repositories/employee-repository";
 import type { LogoRatio } from "@shared/types/logo";
-import { PERMISSION_MODULES, type PermissionAction, type PermissionModuleKey, type PermissionsMap } from "@shared/types/role";
+import {
+  PERMISSION_MODULES,
+  type PermissionAction,
+  type PermissionModuleKey,
+  type PermissionsMap
+} from "@shared/types/role";
 
 const MAX_FAILED_ATTEMPTS = 10;
 const LOCKOUT_MINUTES = 15;
@@ -18,19 +23,28 @@ let currentSession: AuthSession | null = null;
 function buildSession(row: EmployeeRow, tenantId: string): AuthSession {
   const roleRow = row.role_id ? roleRepository.findRoleRowById(row.role_id) : undefined;
   const role = roleRow ? roleRepository.mapRoleRow(roleRow) : null;
-  const branchRow = row.branch_id ? locationRepository.findLocationRowById(row.branch_id) : undefined;
+  const branchRow = row.branch_id
+    ? locationRepository.findLocationRowById(row.branch_id)
+    : undefined;
 
   return {
     tenantId,
     employee: {
       id: row.id,
       employeeCode: row.employee_code,
+      afterSalesCrud: Boolean(row.after_sales_crud),
       firstName: row.first_name,
       lastName: row.last_name,
       jobTitle: row.job_title,
       photoPath: row.photo_path
     },
-    role: role ? { id: role.id, roleName: role.roleName, isSuperAdmin: role.isSuperAdmin } : null,
+    role: role
+      ? {
+          id: role.id,
+          roleName: role.roleName,
+          isSuperAdmin: role.isSuperAdmin
+        }
+      : null,
     branch: branchRow
       ? {
           id: branchRow.id,
@@ -85,7 +99,9 @@ export function login(input: unknown): AuthSession {
     if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
       const lockedUntil = new Date(Date.now() + LOCKOUT_MINUTES * 60_000).toISOString();
       employeeRepository.recordFailedLoginRow(row.id, nextAttempts, lockedUntil);
-      throw new Error(`Too many failed attempts. This account is locked for ${LOCKOUT_MINUTES} minutes.`);
+      throw new Error(
+        `Too many failed attempts. This account is locked for ${LOCKOUT_MINUTES} minutes.`
+      );
     }
 
     employeeRepository.recordFailedLoginRow(row.id, nextAttempts, null);
@@ -103,8 +119,11 @@ export function logout(): void {
   currentSession = null;
 }
 
-
 export function getSession(): AuthSession | null {
+  if (currentSession) {
+    const row = employeeRepository.findEmployeeRowById(currentSession.employee.id);
+    currentSession.employee.afterSalesCrud = Boolean(row?.after_sales_crud);
+  }
   return currentSession;
 }
 
@@ -130,14 +149,18 @@ export function requirePermission(module: PermissionModuleKey, action: Permissio
  * financial data via "sales:view" without being granted "reports:view" (and the Reports tabs that
  * comes with).
  */
-export function requirePermissionAnyOf(checks: Array<[PermissionModuleKey, PermissionAction]>): void {
+export function requirePermissionAnyOf(
+  checks: Array<[PermissionModuleKey, PermissionAction]>
+): void {
   if (!currentSession) {
     throw new Error("You must be signed in to do that");
   }
   if (checks.some(([module, action]) => hasPermission(module, action))) {
     return;
   }
-  const described = checks.map(([module, action]) => `${action} ${module.replace(/_/g, " ")}`).join(" or ");
+  const described = checks
+    .map(([module, action]) => `${action} ${module.replace(/_/g, " ")}`)
+    .join(" or ");
   throw new Error(`Your role doesn't have permission to ${described}`);
 }
 

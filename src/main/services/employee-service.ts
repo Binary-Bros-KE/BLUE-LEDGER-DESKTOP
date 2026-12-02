@@ -1,13 +1,25 @@
+import { getCurrentIsSuperAdmin } from "@main/services/auth-service";
 import { randomUUID } from "node:crypto";
 import { dateTableAsBootSeed } from "@main/database/boot-seed";
 import * as employeeRepository from "@main/database/repositories/employee-repository";
 import * as locationRepository from "@main/database/repositories/location-repository";
 import * as roleRepository from "@main/database/repositories/role-repository";
 import { hashSecret } from "@main/lib/password-hash";
-import { getCurrentBranchScope, getCurrentEmployeeId, requirePermission } from "@main/services/auth-service";
-import { deleteManagedEmployeePhoto, finalizeEmployeePhotoPath } from "@main/services/image-service";
+import {
+  getCurrentBranchScope,
+  getCurrentEmployeeId,
+  requirePermission
+} from "@main/services/auth-service";
+import {
+  deleteManagedEmployeePhoto,
+  finalizeEmployeePhotoPath
+} from "@main/services/image-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
-import { employeeCreateSchema, employeeUpdateSchema, type EmployeeCreateInput } from "@shared/schemas/employee";
+import {
+  employeeCreateSchema,
+  employeeUpdateSchema,
+  type EmployeeCreateInput
+} from "@shared/schemas/employee";
 import type { Employee, EmployeeListItem, EmployeeStatus } from "@shared/types/employee";
 
 const DEFAULT_SYSTEM_EMPLOYEE_CODE = "SYSTEM";
@@ -162,6 +174,8 @@ export function getEmployee(id: string): Employee {
 export function createEmployee(input: unknown): Employee {
   requirePermission("employees", "create");
   const parsed = employeeCreateSchema.parse(input);
+  if (parsed.afterSalesCrud && !getCurrentIsSuperAdmin())
+    throw new Error("Only a Super Admin can grant After Sales CRUD");
   assertBranchAssignmentAllowed(parsed.branchId, getCurrentBranchScope());
   const { tenantId } = getCurrentTenant();
   return createEmployeeInternal(parsed, tenantId, getCurrentEmployeeId());
@@ -175,6 +189,12 @@ export function updateEmployee(id: string, input: unknown): Employee {
     throw new Error("Employee not found");
   }
 
+  if (
+    parsed.afterSalesCrud !== undefined &&
+    parsed.afterSalesCrud !== Boolean(existing.after_sales_crud) &&
+    !getCurrentIsSuperAdmin()
+  )
+    throw new Error("Only a Super Admin can change After Sales CRUD");
   const { tenantId } = getCurrentTenant();
   assertRoleBelongsToTenant(parsed.roleId, tenantId);
   assertBranchBelongsToTenant(parsed.branchId, tenantId);
@@ -219,7 +239,9 @@ export function deleteEmployee(id: string): { id: string } {
   // achieves "this person can no longer log in" without losing the historical link from their past
   // sales/salary records.
   if (existing.sync_status !== "pending") {
-    throw new Error("This employee has already synced to the cloud — set their status to Inactive instead of deleting them.");
+    throw new Error(
+      "This employee has already synced to the cloud — set their status to Inactive instead of deleting them."
+    );
   }
   employeeRepository.deleteEmployeeRow(id);
   deleteManagedEmployeePhoto(existing.photo_path);
