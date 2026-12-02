@@ -34,6 +34,8 @@ import { DeliveryNotePreview } from "@renderer/shared/components/DeliveryNotePre
 import { ExportMenu } from "@renderer/shared/components/ExportMenu";
 import {
   ExtraChargesSection,
+  emptyLogistics,
+  logisticsInput,
   type DeliveryDraft,
   type ServiceChargeDraft
 } from "@renderer/shared/components/ExtraChargesSection";
@@ -270,6 +272,9 @@ export function InvoicesRoute(): React.JSX.Element {
   // Custom profile feature "plainOrderDocuments": an order request never shows the tax breakdown or
   // the storefront's details, and its form doesn't offer either switch (SERVER enforces it too).
   const plainOrder = orderMode && hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
+  // Custom profile feature "formDeliveryNote": an order's delivery also takes the Logistic Details,
+  // which the storekeeper finds prefilled when dispatching.
+  const formNote = orderMode && hasProfileFeature(tenantContext?.customProfiles, "formDeliveryNote");
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
   const canDuplicate = canCreate && (!orderMode || canApproveOrders);
@@ -1335,7 +1340,8 @@ export function InvoicesRoute(): React.JSX.Element {
           physicalAddress: p.delivery.physicalAddress,
           notes: p.delivery.notes ?? "",
           fee: fromCents(p.delivery.feeCents),
-          cost: fromCents(p.delivery.costCents)
+          cost: fromCents(p.delivery.costCents),
+          ...(p.delivery.logistics ? { logistics: { ...emptyLogistics, ...p.delivery.logistics } } : {})
         }
         : null
     );
@@ -1699,7 +1705,8 @@ export function InvoicesRoute(): React.JSX.Element {
           physicalAddress: createDelivery.physicalAddress,
           notes: createDelivery.notes,
           feeCents: toCents(createDelivery.fee),
-          costCents: toCents(createDelivery.cost)
+          costCents: toCents(createDelivery.cost),
+          ...(formNote ? { logistics: logisticsInput(createDelivery.logistics) } : {})
         }
         : undefined,
       stockSource: orderStockSource,
@@ -3261,6 +3268,7 @@ export function InvoicesRoute(): React.JSX.Element {
             delivery={createDelivery}
             onDeliveryChange={setCreateDelivery}
             customerName={selectedCreateCustomer?.name ?? ""}
+            showLogistics={formNote}
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />
 

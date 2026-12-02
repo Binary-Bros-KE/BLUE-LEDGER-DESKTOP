@@ -620,11 +620,13 @@ function DispatchModal({
   const [notes, setNotes] = useState(order.delivery?.notes ?? "");
   // The delivery note's Logistic Details (custom profile feature "formDeliveryNote").
   const formNote = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "formDeliveryNote"));
-  const [deliveryMode, setDeliveryMode] = useState("");
-  const [vehicleNo, setVehicleNo] = useState("");
-  const [driverName, setDriverName] = useState("");
-  const [logisticsDate, setLogisticsDate] = useState(order.deliveryDate ?? "");
-  const [deliveryTime, setDeliveryTime] = useState("");
+  // Prefilled from whatever was entered when the order was placed; the storekeeper may change it.
+  const placed = order.delivery?.logistics;
+  const [deliveryMode, setDeliveryMode] = useState(placed?.mode ?? "");
+  const [vehicleNo, setVehicleNo] = useState(placed?.vehicleNo ?? "");
+  const [driverName, setDriverName] = useState(placed?.driverName ?? "");
+  const [logisticsDate, setLogisticsDate] = useState(placed?.deliveryDate || order.deliveryDate || "");
+  const [deliveryTime, setDeliveryTime] = useState(placed?.deliveryTime ?? "");
 
   useEffect(() => {
     void window.blueLedger.rider

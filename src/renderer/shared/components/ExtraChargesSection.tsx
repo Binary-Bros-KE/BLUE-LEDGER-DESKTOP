@@ -54,7 +54,21 @@ export type DeliveryDraft = {
   notes: string;
   fee: string;
   cost: string;
+  /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
+  logistics?: DeliveryLogisticsDraft;
 };
+
+export type DeliveryLogisticsDraft = { mode: string; vehicleNo: string; driverName: string; deliveryDate: string; deliveryTime: string };
+
+export const emptyLogistics: DeliveryLogisticsDraft = { mode: "", vehicleNo: "", driverName: "", deliveryDate: "", deliveryTime: "" };
+
+/** Only the Logistic Details filled in, or undefined when none were. */
+export function logisticsInput(logistics: DeliveryLogisticsDraft | undefined): Partial<DeliveryLogisticsDraft> | undefined {
+  const entries = Object.entries(logistics ?? {})
+    .map(([key, value]) => [key, value.trim()] as const)
+    .filter(([, value]) => value !== "");
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
 
 export function emptyDeliveryDraft(recipientName: string): DeliveryDraft {
   return {
@@ -82,8 +96,11 @@ export function ExtraChargesSection({
   onDeliveryChange,
   customerName,
   tenantTaxConfig,
-  className
+  className,
+  showLogistics = false
 }: {
+  /** Also collect the delivery note's Logistic Details (an order request with "formDeliveryNote"). */
+  showLogistics?: boolean;
   serviceCharges: ServiceChargeDraft[];
   onServiceChargesChange: (next: ServiceChargeDraft[]) => void;
   delivery: DeliveryDraft | null;
@@ -127,6 +144,11 @@ export function ExtraChargesSection({
   function updateDelivery(patch: Partial<DeliveryDraft>): void {
     if (!delivery) return;
     onDeliveryChange({ ...delivery, ...patch });
+  }
+
+  function updateLogistics(patch: Partial<DeliveryLogisticsDraft>): void {
+    if (!delivery) return;
+    onDeliveryChange({ ...delivery, logistics: { ...emptyLogistics, ...delivery.logistics, ...patch } });
   }
 
   const activeRiders = riders.filter((rider) => rider.status === "active");
@@ -289,6 +311,45 @@ export function ExtraChargesSection({
               placeholder="Optional delivery instructions"
               rows={2}
             />
+
+            {showLogistics && (
+              <div className="space-y-3 rounded-lg border border-line bg-white p-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Logistic details</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Field
+                    label="Delivery mode"
+                    value={delivery.logistics?.mode ?? ""}
+                    onChange={(value) => updateLogistics({ mode: value })}
+                    placeholder="e.g. Company truck"
+                  />
+                  <Field
+                    label="Vehicle no."
+                    value={delivery.logistics?.vehicleNo ?? ""}
+                    onChange={(value) => updateLogistics({ vehicleNo: value.toUpperCase() })}
+                    placeholder="KDA 123A"
+                  />
+                  <Field
+                    label="Driver name"
+                    value={delivery.logistics?.driverName ?? ""}
+                    onChange={(value) => updateLogistics({ driverName: value })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Delivery date"
+                    type="date"
+                    value={delivery.logistics?.deliveryDate ?? ""}
+                    onChange={(value) => updateLogistics({ deliveryDate: value })}
+                  />
+                  <Field
+                    label="Time of delivery"
+                    type="time"
+                    value={delivery.logistics?.deliveryTime ?? ""}
+                    onChange={(value) => updateLogistics({ deliveryTime: value })}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Field
