@@ -66,6 +66,8 @@ export function DeliveryProofs({ order, onChanged }: { order: OrderRequestDetail
   const [viewing, setViewing] = useState<string | null>(null);
 
   if (!order.proofRequired || !["released", "delivered", "completed"].includes(order.status)) return null;
+  // A completed order shows its photos, if any, never the prompt.
+  if (order.status === "completed" && proofs.length === 0) return null;
 
   async function act(action: () => Promise<OrderRequestDetail>): Promise<void> {
     setBusy(true);
@@ -83,7 +85,7 @@ export function DeliveryProofs({ order, onChanged }: { order: OrderRequestDetail
       <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Signed delivery note</p>
       {proofs.length === 0 && (
         <p className="mt-1 text-xs font-semibold text-ink">
-          Print the delivery note, have it signed, then attach a photo or scan of it. The order can't be marked delivered or completed without it.
+          Please upload the signed delivery note to complete.
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-end gap-2">
