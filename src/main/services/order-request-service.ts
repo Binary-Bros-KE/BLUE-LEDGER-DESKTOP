@@ -127,6 +127,20 @@ export async function cancelOrderRequest(id: string, reason: string): Promise<Or
   return detail;
 }
 
+/** Photos of the signed delivery note (SERVER addDeliveryProof): `image` is a JPEG data URL. */
+export async function addOrderDeliveryProof(id: string, image: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/proofs/add", { id, input: { image } }));
+}
+
+export async function removeOrderDeliveryProof(id: string, proofId: string): Promise<OrderRequestDetail> {
+  return localDetail(await call<OrderRequestDetail>("/proofs/remove", { id, input: { proofId } }));
+}
+
+/** The photo itself, as a data URL to show. */
+export async function orderDeliveryProofImage(id: string, proofId: string): Promise<string> {
+  return (await call<{ dataUrl: string }>("/proofs/image", { id, input: { proofId } })).dataUrl;
+}
+
 export async function markOrderRefunded(id: string, reference: string): Promise<OrderRequestDetail> {
   return localDetail(await call<OrderRequestDetail>("/refunded", { id, input: { reference } }));
 }

@@ -13,6 +13,9 @@ import {
   getOrderCustomerBalance,
   getOrderRequest,
   cancelOrderRequest,
+  addOrderDeliveryProof,
+  removeOrderDeliveryProof,
+  orderDeliveryProofImage,
   markOrderRefunded,
   createBalanceForward,
   listOrderRequests,
@@ -1284,4 +1287,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestRelease, (_event, id: string, input: OrderReleaseInput) => releaseOrderRequest(id, input));
   ipcMain.handle(ipcChannels.orderRequestDeliver, (_event, id: string) => deliverOrderRequest(id));
   ipcMain.handle(ipcChannels.orderRequestComplete, (_event, id: string) => completeOrderRequest(id));
+  ipcMain.handle(ipcChannels.orderRequestProofAdd, (_event, id: string, image: string) => addOrderDeliveryProof(id, image));
+  ipcMain.handle(ipcChannels.orderRequestProofRemove, (_event, id: string, proofId: string) => removeOrderDeliveryProof(id, proofId));
+  ipcMain.handle(ipcChannels.orderRequestProofImage, (_event, id: string, proofId: string) => orderDeliveryProofImage(id, proofId));
 }

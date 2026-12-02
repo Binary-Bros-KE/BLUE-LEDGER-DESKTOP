@@ -12,6 +12,7 @@ import type { OrderReleaseInput, OrderRequestDetail, OrderRequestListItem, Order
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { realCustomerPhone } from "@renderer/shared/components/ExtraChargesSection";
+import { DeliveryProofs } from "./DeliveryProofs";
 
 /**
  * Customer Order Requests (custom profile "orderApprovals"; SERVER order-request-service.ts) on the
@@ -69,7 +70,9 @@ const EVENT_LABEL: Record<string, string> = {
   delivered: "Delivered",
   completed: "Completed",
   cancelled: "Cancelled",
-  refunded: "Refund recorded"
+  refunded: "Refund recorded",
+  proof_added: "Signed delivery note photo attached",
+  proof_removed: "Signed delivery note photo removed"
 };
 
 /** Orders still moving come first, then every finished one (completed or rejected) together; each
@@ -246,6 +249,9 @@ export function OrderRequestModal({
     void load();
   }, [load]);
 
+  // Custom profile feature "deliveryProof": delivered / completed wait for a photo of the signed note.
+  const needsProof = Boolean(order?.proofRequired) && (order?.deliveryProofs ?? []).length === 0;
+
   async function run(name: string, action: () => Promise<OrderRequestDetail>, done: string): Promise<boolean> {
     setBusy(name);
     setActionError(null);
@@ -421,6 +427,14 @@ export function OrderRequestModal({
               </ol>
           </details>
 
+          <DeliveryProofs
+            order={order}
+            onChanged={(next) => {
+              setOrder(next);
+              onChanged();
+            }}
+          />
+
           {actionError && <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{actionError}</div>}
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
@@ -473,7 +487,8 @@ export function OrderRequestModal({
             {order.actions.deliver && (
               <Button
                 type="button"
-                disabled={busy !== null}
+                disabled={busy !== null || needsProof}
+                title={needsProof ? "Attach a photo of the signed delivery note first" : undefined}
                 onClick={() => void run("deliver", () => window.blueLedger.orderRequest.deliver(order.id), "Marked delivered")}
                 className="h-9 text-xs disabled:opacity-50"
               >
@@ -484,7 +499,8 @@ export function OrderRequestModal({
             {order.actions.complete && (
               <Button
                 type="button"
-                disabled={busy !== null}
+                disabled={busy !== null || needsProof}
+                title={needsProof ? "Attach a photo of the signed delivery note first" : undefined}
                 onClick={() => void run("complete", () => window.blueLedger.orderRequest.complete(order.id), "Order completed")}
                 className="h-9 text-xs disabled:opacity-50"
               >

@@ -151,6 +151,9 @@ export type IpcInvokeMap = {
   "order-request:release": { args: [string, OrderReleaseInput]; result: OrderRequestDetail };
   "order-request:deliver": { args: [string]; result: OrderRequestDetail };
   "order-request:complete": { args: [string]; result: OrderRequestDetail };
+  "order-request:proof-add": { args: [string, string]; result: OrderRequestDetail };
+  "order-request:proof-remove": { args: [string, string]; result: OrderRequestDetail };
+  "order-request:proof-image": { args: [string, string]; result: string };
   "app:get-context": {
     args: [];
     result: AppContext;
@@ -2518,6 +2521,9 @@ export type BlueLedgerApi = {
     release: (id: string, input: OrderReleaseInput) => Promise<OrderRequestDetail>;
     deliver: (id: string) => Promise<OrderRequestDetail>;
     complete: (id: string) => Promise<OrderRequestDetail>;
+    addProof: (id: string, image: string) => Promise<OrderRequestDetail>;
+    removeProof: (id: string, proofId: string) => Promise<OrderRequestDetail>;
+    proofImage: (id: string, proofId: string) => Promise<string>;
   };
   report: {
     salesFinancialOverview: (range: DateRangeInput) => Promise<SalesFinancialOverview>;

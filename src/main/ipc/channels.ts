@@ -405,5 +405,8 @@ export const ipcChannels = {
   orderRequestRefunded: "order-request:refunded",
   orderRequestRelease: "order-request:release",
   orderRequestDeliver: "order-request:deliver",
-  orderRequestComplete: "order-request:complete"
+  orderRequestComplete: "order-request:complete",
+  orderRequestProofAdd: "order-request:proof-add",
+  orderRequestProofRemove: "order-request:proof-remove",
+  orderRequestProofImage: "order-request:proof-image"
 } as const satisfies Record<string, IpcChannel>;

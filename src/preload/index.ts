@@ -509,7 +509,10 @@ const api: BlueLedgerApi = {
     markRefunded: (id, reference) => invoke("order-request:refunded", id, reference),
     release: (id, input) => invoke("order-request:release", id, input),
     deliver: (id) => invoke("order-request:deliver", id),
-    complete: (id) => invoke("order-request:complete", id)
+    complete: (id) => invoke("order-request:complete", id),
+    addProof: (id, image) => invoke("order-request:proof-add", id, image),
+    removeProof: (id, proofId) => invoke("order-request:proof-remove", id, proofId),
+    proofImage: (id, proofId) => invoke("order-request:proof-image", id, proofId)
   },
   report: {
     salesFinancialOverview: (range) => invoke("report:sales-financial-overview", range),
