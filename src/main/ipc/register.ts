@@ -1,3 +1,4 @@
+import * as afterSalesService from "@main/services/after-sales-service";
 import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
 import { sendBillingTopUpStkPush } from "@main/services/billing-mpesa-service";
 import { submitBillingPesapalTopUp } from "@main/services/billing-pesapal-service";
@@ -880,6 +881,11 @@ export function registerIpcHandlers(): void {
     adjustSupplierBalance(id, input)
   );
   ipcMain.handle(ipcChannels.supplierBalanceHistory, (_event, id: string) => listSupplierBalanceEntries(id));
+  ipcMain.handle("after-sales:list", () => afterSalesService.listAfterSales());
+  ipcMain.handle("after-sales:lookups", () => afterSalesService.afterSalesLookups());
+  ipcMain.handle("after-sales:create", (_e,input:unknown) => afterSalesService.saveAfterSales(input,true));
+  ipcMain.handle("after-sales:update", (_e,input:unknown) => afterSalesService.saveAfterSales(input,false));
+  ipcMain.handle("after-sales:advance", (_e,input:unknown) => afterSalesService.advanceAfterSales(input));
   ipcMain.handle(ipcChannels.riderList, () => listRiders());
   ipcMain.handle(ipcChannels.riderGet, (_event, id: string) => getRider(id));
   ipcMain.handle(ipcChannels.riderCreate, (_event, input: unknown) => createRider(input));

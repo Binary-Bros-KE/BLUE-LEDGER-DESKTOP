@@ -8,6 +8,7 @@ export type SyncStatus = "queued" | "syncing" | "synced" | "failed" | "conflict"
 export type SyncEntity =
   | "categories"
   | "payment_methods"
+  | "after_sales"
   | "riders"
   | "suppliers"
   | "supplier_balance_entries"

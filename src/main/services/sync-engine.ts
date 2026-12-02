@@ -1,3 +1,4 @@
+import * as afterSalesRepository from "@main/database/repositories/after-sales-repository";
 import { reconcileFulfilledStockRequests } from "@main/database/repositories/stock-request-reconciliation";
 import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
@@ -75,6 +76,7 @@ const SYNC_ENTITIES: SyncEntity[] = [
   "customers",
   "employees",
   "products",
+  "after_sales",
   // Depends on products + locations already existing locally on pull (FK) — must come after both.
   "stock_movements",
   // Depends on products + locations, same as stock_movements — but no longer reconstructed by
@@ -142,6 +144,7 @@ const BESPOKE_APPLY_ENTITIES = new Set<SyncEntity>([
  * has no concurrent-edit scenario to guard against. */
 const CONFLICT_AWARE_ENTITIES = new Set<SyncEntity>([
   "products",
+  "after_sales",
   "categories",
   "payment_methods",
   "riders",
@@ -412,6 +415,14 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       localUpdatedAt: w.updatedAt,
       baseUpdatedAt: row.synced_updated_at
     };
+  },
+  after_sales: (id) => {
+    const row = afterSalesRepository.findAfterSalesRow(id);
+    if (!row) return null;
+    const c = afterSalesRepository.mapAfterSalesRow(row);
+    return { serviceNumber: c.serviceNumber, customerName: c.customerName, customerPhone: c.customerPhone, productName: c.productName, productSku: c.productSku, dateReceived: c.dateReceived, purchaseReceiptDate: c.purchaseReceiptDate, warrantyStatus: c.warrantyStatus, productIssue: c.productIssue, howToRepair: c.howToRepair, costCoveredBy: c.costCoveredBy, dateRepaired: c.dateRepaired, returnToCustomerDate: c.returnToCustomerDate, remarks: c.remarks, status: c.status, history: c.history, id: c.id,
+      customerId: resolveCloudRef("customers",c.customerId), productId: resolveCloudRef("products",c.productId),
+      localCreatedAt: c.createdAt, localUpdatedAt: c.updatedAt, baseUpdatedAt: row.synced_updated_at };
   },
   riders: (id) => {
     const row = riderRepository.findRiderRowById(id);
@@ -1904,6 +1915,26 @@ type EntityApplyConfig = {
 // Partial, not Record<SyncEntity, ...> — BESPOKE_APPLY_ENTITIES (currently just "sales") are routed
 // to their own apply function before this map is ever consulted, so they deliberately have no entry.
 const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
+  after_sales: { table: "after_sales", columns: [
+    { local: "service_number", cloud: "serviceNumber" },
+    { local: "customer_id", cloud: "customerId", refEntity: "customers", refNotNull: true },
+    { local: "customer_name", cloud: "customerName" },
+    { local: "customer_phone", cloud: "customerPhone" },
+    { local: "product_id", cloud: "productId", refEntity: "products", refNotNull: true },
+    { local: "product_name", cloud: "productName" },
+    { local: "product_sku", cloud: "productSku" },
+    { local: "date_received", cloud: "dateReceived" },
+    { local: "purchase_receipt_date", cloud: "purchaseReceiptDate" },
+    { local: "warranty_status", cloud: "warrantyStatus" },
+    { local: "product_issue", cloud: "productIssue" },
+    { local: "how_to_repair", cloud: "howToRepair" },
+    { local: "cost_covered_by", cloud: "costCoveredBy" },
+    { local: "date_repaired", cloud: "dateRepaired" },
+    { local: "return_to_customer_date", cloud: "returnToCustomerDate" },
+    { local: "remarks", cloud: "remarks" },
+    { local: "status", cloud: "status" },
+    { local: "history", cloud: "history", type: "json" }
+  ] },
   categories: {
     table: "categories",
     columns: [
@@ -2582,6 +2613,11 @@ function applyPulledRow(entity: SyncEntity, row: Record<string, unknown>, force 
     return; // local is already same-or-newer — never overwrite a more recent local edit.
   }
 
+  // Pull runs before push: keep offline repair edits for optimistic conflict review.
+  if (!force && entity === "after_sales" && existing) {
+    const local = afterSalesRepository.findAfterSalesRow(existing.id);
+    if (local && local.sync_status !== "synced") return;
+  }
   const now = new Date().toISOString();
   const localTenantId = tenantRepository.findTenantRow()!.id;
   // Accepting the server's row as truth — for a conflict-aware entity, this IS the new baseline
@@ -4822,6 +4858,7 @@ const CONFLICT_LABEL_BUILDERS: Partial<Record<SyncEntity, (entityId: string) => 
     const row = categoryRepository.findCategoryRowById(id);
     return row ? row.name : id;
   },
+  after_sales: (id) => afterSalesRepository.findAfterSalesRow(id)?.service_number ?? id,
   riders: (id) => {
     const row = riderRepository.findRiderRowById(id);
     return row ? row.name : id;

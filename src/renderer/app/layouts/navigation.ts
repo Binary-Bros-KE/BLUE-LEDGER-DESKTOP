@@ -131,6 +131,9 @@ export const navGroups: NavGroup[] = [
         permissionModule: "subscriptions"
       },
       {
+        key: "after-sales", label: "After Sales", description: "Customer repairs and warranty services", icon: PackageCheck, permissionModule: "after_sales"
+      },
+      {
         key: "riders",
         label: "Riders",
         description: "Delivery couriers",

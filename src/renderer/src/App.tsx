@@ -1,3 +1,4 @@
+import { AfterSalesRoute } from "@renderer/app/routes/AfterSalesRoute";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@renderer/app/layouts/AppShell";
@@ -201,6 +202,8 @@ export function App(): React.JSX.Element {
         <SubscriptionsRoute />
       ) : activeNavKey === "suppliers" ? (
         <SuppliersRoute />
+      ) : activeNavKey === "after-sales" ? (
+        <AfterSalesRoute />
       ) : activeNavKey === "riders" ? (
         <RidersRoute />
       ) : activeNavKey === "purchases" ? (

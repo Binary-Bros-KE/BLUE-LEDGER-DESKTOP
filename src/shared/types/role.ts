@@ -47,6 +47,7 @@ export const PERMISSION_MODULES = [
   },
   { key: "customers", label: "Customers", actions: ["view", "create", "edit", "delete", "export"] },
   { key: "suppliers", label: "Suppliers", actions: ["view", "create", "edit", "delete", "export"] },
+  { key: "after_sales", label: "After Sales", actions: ["view", "create", "edit"] },
   { key: "riders", label: "Riders", actions: ["view", "create", "edit", "delete", "export"] },
   { key: "stock_requests", label: "Stock Requests", actions: ["view", "create", "approve", "export"] },
   // Requests to BUY stock from a supplier (see purchase-requisition.ts). "approve" = turn one into a

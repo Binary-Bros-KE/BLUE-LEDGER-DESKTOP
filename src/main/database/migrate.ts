@@ -3933,6 +3933,43 @@ const migrations = [
     sql: `
     ALTER TABLE delivery_notes ADD COLUMN logistics_json TEXT;
   `
+  },
+  {
+    version: 125,
+    name: "after_sales",
+    sql: `
+CREATE TABLE after_sales (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenant(id),
+service_number TEXT NOT NULL,
+customer_id TEXT NOT NULL,
+customer_name TEXT NOT NULL,
+customer_phone TEXT NOT NULL,
+product_id TEXT NOT NULL,
+product_name TEXT NOT NULL,
+product_sku TEXT NOT NULL,
+date_received TEXT NOT NULL,
+purchase_receipt_date TEXT NOT NULL,
+warranty_status TEXT NOT NULL,
+product_issue TEXT NOT NULL,
+how_to_repair TEXT NOT NULL,
+cost_covered_by TEXT NOT NULL,
+date_repaired TEXT,
+return_to_customer_date TEXT,
+remarks TEXT NOT NULL,
+status TEXT NOT NULL,
+history TEXT NOT NULL,
+created_at TEXT NOT NULL, updated_at TEXT NOT NULL, sync_status TEXT NOT NULL DEFAULT 'pending', last_synced_at TEXT, synced_updated_at TEXT,
+FOREIGN KEY(customer_id) REFERENCES customers(id), FOREIGN KEY(product_id) REFERENCES products(id),
+CHECK(status IN ('received','repairing','repaired','returned','completed')), CHECK(warranty_status IN ('valid','expired')), CHECK(cost_covered_by IN ('customer','company')));
+CREATE INDEX idx_after_sales_tenant_status ON after_sales(tenant_id,status);
+CREATE TRIGGER trg_after_sales_sync_ai AFTER INSERT ON after_sales  BEGIN
+INSERT INTO sync_outbox (id, tenant_id, client_id, entity, entity_id, operation, direction, status, attempt_count, payload_json, idempotency_key, created_at, updated_at)
+VALUES (lower(hex(randomblob(16))), NEW.tenant_id, (SELECT client_id FROM tenant WHERE id = NEW.tenant_id), 'after_sales', NEW.id, 'upsert', 'push', 'queued', 0, '{}', NEW.id || ':' || NEW.updated_at || ':' || lower(hex(randomblob(4))), datetime('now'), datetime('now'));
+END;
+CREATE TRIGGER trg_after_sales_sync_au AFTER UPDATE ON after_sales WHEN NEW.updated_at != OLD.updated_at BEGIN
+INSERT INTO sync_outbox (id, tenant_id, client_id, entity, entity_id, operation, direction, status, attempt_count, payload_json, idempotency_key, created_at, updated_at)
+VALUES (lower(hex(randomblob(16))), NEW.tenant_id, (SELECT client_id FROM tenant WHERE id = NEW.tenant_id), 'after_sales', NEW.id, 'upsert', 'push', 'queued', 0, '{}', NEW.id || ':' || NEW.updated_at || ':' || lower(hex(randomblob(4))), datetime('now'), datetime('now'));
+END;
+`
   }
 ] as const;
 

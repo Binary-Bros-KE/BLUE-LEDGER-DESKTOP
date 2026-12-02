@@ -215,6 +215,7 @@ const api: BlueLedgerApi = {
     adjustBalance: (id, input) => invoke("supplier:balance-adjust", id, input),
     balanceHistory: (id) => invoke("supplier:balance-history", id)
   },
+  afterSales: { list: () => invoke("after-sales:list"), lookups: () => invoke("after-sales:lookups"), create: (input) => invoke("after-sales:create",input), update: (input) => invoke("after-sales:update",input), advance: (input) => invoke("after-sales:advance",input) },
   rider: {
     list: () => invoke("rider:list"),
     get: (id) => invoke("rider:get", id),

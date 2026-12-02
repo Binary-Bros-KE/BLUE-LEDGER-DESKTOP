@@ -1,3 +1,4 @@
+import type { AfterSalesCase, AfterSalesLookups } from "./after-sales";
 import type { PaymentDateRange } from "../lib/payment-date-filter";
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
 import type {
@@ -759,6 +760,11 @@ export type IpcInvokeMap = {
     args: [string];
     result: SupplierBalanceEntry[];
   };
+  "after-sales:list": { args: []; result: AfterSalesCase[] };
+  "after-sales:lookups": { args: []; result: AfterSalesLookups };
+  "after-sales:create": { args: [unknown]; result: AfterSalesCase };
+  "after-sales:update": { args: [unknown]; result: AfterSalesCase };
+  "after-sales:advance": { args: [unknown]; result: AfterSalesCase };
   "rider:list": {
     args: [];
     result: Rider[];
@@ -2034,6 +2040,13 @@ export type BlueLedgerApi = {
       input: Record<string, unknown>
     ) => Promise<IpcInvokeMap["supplier:balance-adjust"]["result"]>;
     balanceHistory: (id: string) => Promise<IpcInvokeMap["supplier:balance-history"]["result"]>;
+  };
+  afterSales: {
+    list: () => Promise<AfterSalesCase[]>;
+    lookups: () => Promise<AfterSalesLookups>;
+    create: (input: unknown) => Promise<AfterSalesCase>;
+    update: (input: unknown) => Promise<AfterSalesCase>;
+    advance: (input: unknown) => Promise<AfterSalesCase>;
   };
   rider: {
     list: () => Promise<IpcInvokeMap["rider:list"]["result"]>;
