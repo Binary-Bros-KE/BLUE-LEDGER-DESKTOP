@@ -324,6 +324,7 @@ function NavButton({
       <button
         type="button"
         onClick={onSelect}
+        title={item.label}
         onMouseEnter={(event) => collapsed && setTooltipAnchor(event.currentTarget.getBoundingClientRect())}
         onMouseLeave={() => setTooltipAnchor(null)}
         className={cn(
@@ -347,7 +348,7 @@ function NavButton({
               animate={{ opacity: 1, width: "auto" }}
               exit={{ opacity: 0, width: 0 }}
               transition={FADE_TRANSITION}
-              className="relative z-10 min-w-0 whitespace-normal break-words text-left"
+              className="relative z-10 min-w-0 flex-1 truncate text-left"
             >
               {item.label}
             </motion.span>
