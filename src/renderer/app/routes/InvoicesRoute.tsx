@@ -662,14 +662,16 @@ export function InvoicesRoute(): React.JSX.Element {
     setViewingSale(null);
   }
 
-  async function openDeliveryNote(invoice: InvoiceListItem): Promise<void> {
+  async function openDeliveryNote(invoice: Pick<InvoiceListItem, "id" | "invoiceNumber" | "locationId">): Promise<void> {
     setDeliveryLoading(true);
     setActionError(null);
     try {
       const delivery = await window.blueLedger.deliveryNote.getForSale(invoice.id);
       if (delivery) setViewingDelivery({ delivery, sourceNumber: invoice.invoiceNumber, locationId: invoice.locationId, saleId: invoice.id });
+      else showErrorToast("No delivery note is available for this order.");
     } catch (err) {
       setActionError(getErrorMessage(err, "Failed to load delivery note"));
+      showErrorToast(getErrorMessage(err, "Failed to load delivery note"));
     } finally {
       setDeliveryLoading(false);
     }
@@ -1870,14 +1872,12 @@ export function InvoicesRoute(): React.JSX.Element {
       <section className="rounded-lg border border-line bg-white p-5 shadow-soft">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">Invoices</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal">{orderMode ? "Sales" : "Invoices"}</p>
             <h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold">
               <FileText className="size-5 text-primary" aria-hidden="true" />
-              Billing &amp; Receivables
+              {orderMode ? "Customer Order Request" : "Billing & Receivables"}
             </h2>
-            <p className="mt-1 text-xs font-semibold text-muted">
-              Wholesale invoices and credit sales.
-            </p>
+            {!orderMode && <p className="mt-1 text-xs font-semibold text-muted">Wholesale invoices and credit sales.</p>}
           </div>
           <div className="flex items-center gap-2">
             {canExport && exportRequest && <ExportMenu request={exportRequest} />}
@@ -2650,7 +2650,10 @@ export function InvoicesRoute(): React.JSX.Element {
             sourceDocumentNumber={viewingDelivery.sourceNumber}
             parentEntity="sale"
             parentEntityId={viewingDelivery.saleId}
-            onDeliveredChange={(next) => setViewingDelivery((prev) => (prev ? { ...prev, delivery: next } : prev))}
+            onDeliveredChange={(next) => {
+              setViewingDelivery((prev) => (prev ? { ...prev, delivery: next } : prev));
+              if (orderMode) void loadOrders();
+            }}
           />
         ) : null}
       </Modal>
@@ -2878,12 +2881,16 @@ export function InvoicesRoute(): React.JSX.Element {
         </form>
       </Modal>
 
-      {openOrderId && (
+      {openOrderId && !viewingDelivery && !deliveryLoading && (
         <OrderRequestModal
           id={openOrderId}
           currency={currency}
           onClose={() => setOpenOrderId(null)}
           onEdit={openEditOrder}
+          onOpenDeliveryNote={(order) => {
+            if (!order.saleId) return;
+            void openDeliveryNote({ id: order.saleId, invoiceNumber: order.invoiceNumber ?? order.requestNumber, locationId: order.locationId });
+          }}
           onOpenDocument={(saleId) => {
             setOpenOrderId(null);
             void openView(saleId);

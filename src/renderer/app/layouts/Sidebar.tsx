@@ -68,7 +68,7 @@ export function Sidebar(): React.JSX.Element {
       navGroups
         .map((group) => ({
           ...group,
-          items: group.items.filter(
+          items: group.items.map((item) => orderApprovals && item.key === "invoices" ? { ...item, label: "Customer Order Request" } : item).filter(
             (item) =>
               canViewNavItem(item, can) &&
               (!orderApprovals || !HIDDEN_WITH_ORDER_APPROVALS.has(item.key)) &&
@@ -347,7 +347,7 @@ function NavButton({
               animate={{ opacity: 1, width: "auto" }}
               exit={{ opacity: 0, width: 0 }}
               transition={FADE_TRANSITION}
-              className="relative z-10 overflow-hidden whitespace-nowrap text-left"
+              className="relative z-10 min-w-0 whitespace-normal break-words text-left"
             >
               {item.label}
             </motion.span>
@@ -358,7 +358,7 @@ function NavButton({
             <span className="absolute right-2 top-1.5 z-10 size-2.5 rounded-full bg-danger ring-2 ring-primary" aria-hidden="true" />
           ) : (
             <span
-              className="relative z-10 ml-auto grid min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[10px] font-extrabold leading-5 text-white"
+              className="relative z-10 ml-auto grid min-w-5 flex-none place-items-center rounded-full bg-danger px-1.5 text-[10px] font-extrabold leading-5 text-white"
               aria-label={`${badgeCount} pending`}
             >
               {badgeCount > 99 ? "99+" : badgeCount}

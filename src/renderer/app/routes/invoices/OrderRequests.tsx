@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, FileText, Loader2, PackageCheck, Truck, X, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, Loader2, PackageCheck, Truck, X, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
@@ -92,10 +92,13 @@ function StatusPill({ status }: { status: OrderRequestStatus }): React.JSX.Eleme
 
 function PaymentLine({ order }: { order: OrderRequestListItem }): React.JSX.Element | null {
   if (!order.payment) return null;
-  return order.payment.kind === "cash_before_delivery" ? (
-    <p className="text-xs font-extrabold text-success">Paid before delivery · {order.payment.methodName}</p>
-  ) : (
-    <p className="text-xs font-semibold text-muted">Pay within {order.payment.days} days</p>
+  const paid = order.payment.kind === "cash_before_delivery";
+  const Icon = paid ? CheckCircle2 : Clock;
+  return (
+    <span className={cn("my-1 inline-flex max-w-full items-center gap-1.5 rounded-full border border-dotted bg-transparent px-2.5 py-1 text-xs font-extrabold", paid ? "border-success text-success" : "border-muted text-muted")}>
+      <Icon className="size-3.5 flex-none" aria-hidden="true" />
+      <span>{order.payment.kind === "cash_before_delivery" ? "PAID · " + order.payment.methodName.toUpperCase().replace(/M-PESA/g, "MPESA") : "Pay within " + order.payment.days + " days"}</span>
+    </span>
   );
 }
 
@@ -200,6 +203,7 @@ export function OrderRequestModal({
   onClose,
   onEdit,
   onOpenDocument,
+  onOpenDeliveryNote,
   onChanged
 }: {
   id: string;
@@ -207,6 +211,7 @@ export function OrderRequestModal({
   onClose: () => void;
   onEdit: (order: OrderRequestDetail) => void;
   onOpenDocument: (saleId: string) => void;
+  onOpenDeliveryNote: (order: OrderRequestDetail) => void;
   onChanged: () => void;
 }): React.JSX.Element {
   const [order, setOrder] = useState<OrderRequestDetail | null>(null);
@@ -257,8 +262,8 @@ export function OrderRequestModal({
     <Modal
       open
       onClose={onClose}
-      title={order ? `${order.requestNumber} · ${STATUS_LABEL[order.status]}` : "Order Request"}
-      {...(order ? { description: `${order.customerName} · ${money(order.totalCents)}` } : {})}
+      title={order ? order.requestNumber : "Order Request"}
+      {...(order ? { description: `${order.requestedByName.trim().split(/\s+/)[0]} · ${when(order.requestedAt)}` } : {})}
       widthClassName="max-w-3xl"
     >
       {loadError && <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{loadError}</div>}
@@ -292,55 +297,34 @@ export function OrderRequestModal({
             </div>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1 rounded-lg bg-soft p-3.5 text-xs font-semibold text-muted">
-              <p className="text-sm font-extrabold text-ink" data-no-relabel>
-                {order.customerName}
-              </p>
-              {(order.customerSalesRegion || order.customerLocation) && (
-                <p data-no-relabel>{[order.customerSalesRegion, order.customerLocation].filter(Boolean).join(" · ")}</p>
-              )}
-              <p>Billed from {order.locationName}</p>
-              {order.deliveryDate && <p className="font-extrabold text-ink">Delivery {new Date(order.deliveryDate).toLocaleDateString("en-GB")}</p>}
-              {order.balanceBeforeCents !== null && order.balanceAfterCents !== null && (
+          <div className="rounded-lg bg-soft p-4">
+            <p className="mb-4 text-xl font-extrabold leading-snug break-words text-ink" data-no-relabel>{order.customerName}</p>
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-6 gap-y-2.5 text-sm">
+              {order.deliveryDate && (
                 <>
-                  <p>
-                    B/C before delivery <span className="font-extrabold text-ink">{money(order.balanceBeforeCents)}</span>
-                  </p>
-                  <p>
-                    B/C after delivery <span className="font-extrabold text-ink">{money(order.balanceAfterCents)}</span>
-                  </p>
+                  <dt className="font-semibold text-muted">Delivery</dt>
+                  <dd className="text-right font-extrabold text-ink">{new Date(order.deliveryDate).toLocaleDateString("en-GB")}</dd>
                 </>
               )}
-              <p className="font-extrabold text-accent">Stock from {order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}</p>
-              <PaymentLine order={order} />
-              <p>Due {new Date(order.dueDate).toLocaleDateString("en-GB")}</p>
-              <p>
-                Placed by {order.requestedByName} · {when(order.requestedAt)}
-              </p>
-              {order.invoiceNumber && <p className="font-extrabold text-ink">Invoice {order.invoiceNumber}</p>}
-              {order.deliveryNoteNumber && order.status !== "approved" && <p>Delivery note {order.deliveryNoteNumber}</p>}
-              {(order.dispatchRiders ?? []).length > 0 && (
-                <p data-no-relabel>
-                  {(order.dispatchRiders ?? []).length > 1 ? "Riders" : "Rider"} {(order.dispatchRiders ?? []).join(", ")}
-                </p>
+              {order.balanceBeforeCents !== null && order.balanceAfterCents !== null && (
+                <>
+                  <dt className="font-semibold text-muted">B/C before delivery</dt>
+                  <dd className="text-right font-extrabold break-words text-ink">{money(order.balanceBeforeCents)}</dd>
+                  <dt className="font-semibold text-muted">B/C after delivery</dt>
+                  <dd className="text-right font-extrabold break-words text-ink">{money(order.balanceAfterCents)}</dd>
+                </>
               )}
-            </div>
-            <div>
-              <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted">History</p>
-              <ol className="space-y-1.5 border-l-2 border-dashed border-line pl-3">
-                {order.events.map((event, index) => (
-                  <li key={`${event.at}-${index}`} className="text-xs font-semibold text-muted">
-                    <span className="font-extrabold text-ink">{EVENT_LABEL[event.action] ?? event.action}</span> · {event.byName} · {when(event.at)}
-                    {event.note && event.action !== "edited" && (
-                      <span className="block" data-no-relabel>
-                        {event.note}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
+              <dt className="font-semibold text-muted">Stock</dt>
+              <dd className="text-right font-extrabold break-words text-accent">{order.stockSource === "main_store" ? "Main Store" : order.stockLocationName}</dd>
+              {order.payment && (
+                <>
+                  <dt className="font-semibold text-muted">Payment</dt>
+                  <dd className="min-w-0 text-right"><PaymentLine order={order} /></dd>
+                </>
+              )}
+              <dt className="font-semibold text-muted">Due date</dt>
+              <dd className="text-right font-extrabold text-ink">{new Date(order.dueDate).toLocaleDateString("en-GB")}</dd>
+            </dl>
           </div>
 
           <div className="rounded-lg border border-line">
@@ -389,13 +373,38 @@ export function OrderRequestModal({
             </p>
           )}
 
+          <details className="group rounded-lg border border-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-xs font-extrabold text-muted [&::-webkit-details-marker]:hidden">
+              History
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+              <ol className="mx-3.5 mb-3.5 space-y-1.5 border-l-2 border-dashed border-line pl-3">
+                {order.events.map((event, index) => (
+                  <li key={`${event.at}-${index}`} className="text-xs font-semibold text-muted">
+                    <span className="font-extrabold text-ink">{EVENT_LABEL[event.action] ?? event.action}</span> · {event.byName} · {when(event.at)}
+                    {event.note && event.action !== "edited" && (
+                      <span className="block" data-no-relabel>
+                        {event.note}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+          </details>
+
           {actionError && <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{actionError}</div>}
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+            {order.saleId && !order.invoiceCancelled && ["released", "delivered", "completed"].includes(order.status) && (
+              <Button type="button" onClick={() => onOpenDeliveryNote(order)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+                <Truck className="mr-1.5 size-4" aria-hidden="true" />
+                Delivery note
+              </Button>
+            )}
             {order.saleId && (
-              <Button type="button" onClick={() => onOpenDocument(order.saleId!)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+              <Button type="button" onClick={() => onOpenDocument(order.saleId!)} data-no-relabel className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
                 <FileText className="mr-1.5 size-4" aria-hidden="true" />
-                Open invoice{order.deliveryNoteNumber ? " & delivery note" : ""}
+                Open invoice
               </Button>
             )}
             {order.actions.edit && (
