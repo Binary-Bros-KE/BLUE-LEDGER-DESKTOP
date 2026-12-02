@@ -3275,6 +3275,7 @@ export function InvoicesRoute(): React.JSX.Element {
             onDeliveryChange={setCreateDelivery}
             customerName={selectedCreateCustomer?.name ?? ""}
             showLogistics={formNote}
+            customerPhone={selectedCreateCustomer?.phone ?? null}
             showOtherRiders={multipleRiders}
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />

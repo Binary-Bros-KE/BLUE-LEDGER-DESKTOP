@@ -64,6 +64,8 @@ export type OrderRequestListItem = {
   deliveryDate: string | null;
   customerSalesRegion: string | null;
   customerLocation: string | null;
+  /** To prefill the delivery note's customer contact. */
+  customerPhone?: string | null;
   actions: OrderRequestActions;
 };
 
@@ -101,7 +103,7 @@ export type OrderRequestDelivery = {
   feeCents: number;
   costCents: number;
   /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
-  logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string } | null | undefined;
+  logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string; customerPhone?: string; customerPhone2?: string; contactPhone?: string; contactPhone2?: string } | null | undefined;
   /** Riders going out with the main one (custom profile feature "multipleRiders"). */
   otherRiderIds?: string[] | undefined;
 };
@@ -159,7 +161,7 @@ export type OrderReleaseInput = {
   /** Riders going out with the main one (custom profile feature "multipleRiders"). */
   otherRiderIds?: string[] | undefined;
   /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
-  logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string } | undefined;
+  logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string; customerPhone?: string; customerPhone2?: string; contactPhone?: string; contactPhone2?: string } | undefined;
   recipientName: string;
   country: string;
   town: string;

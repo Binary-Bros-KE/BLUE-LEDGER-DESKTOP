@@ -86,7 +86,7 @@ export type SaleServiceCharge = {
 export type DeliveryGoodsLine = { name: string; detail: string | null; quantity: string };
 
 /** A delivery note's Logistic Details: dates YYYY-MM-DD, time HH:MM. */
-export type DeliveryLogistics = { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string };
+export type DeliveryLogistics = { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string; customerPhone?: string; customerPhone2?: string; contactPhone?: string; contactPhone2?: string };
 
 export type DeliveryRiderDetails = { name: string; phone: string | null; company: string | null; vehicleDescription: string | null };
 

@@ -11,6 +11,7 @@ import type { Rider } from "@shared/types/rider";
 import type { OrderReleaseInput, OrderRequestDetail, OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import { realCustomerPhone } from "@renderer/shared/components/ExtraChargesSection";
 
 /**
  * Customer Order Requests (custom profile "orderApprovals"; SERVER order-request-service.ts) on the
@@ -628,6 +629,10 @@ function DispatchModal({
   const [driverName, setDriverName] = useState(placed?.driverName ?? "");
   const [logisticsDate, setLogisticsDate] = useState(placed?.deliveryDate || order.deliveryDate || "");
   const [deliveryTime, setDeliveryTime] = useState(placed?.deliveryTime ?? "");
+  const [customerPhone, setCustomerPhone] = useState(placed?.customerPhone || realCustomerPhone(order.customerPhone));
+  const [customerPhone2, setCustomerPhone2] = useState(placed?.customerPhone2 ?? "");
+  const [contactPhone, setContactPhone] = useState(placed?.contactPhone ?? "");
+  const [contactPhone2, setContactPhone2] = useState(placed?.contactPhone2 ?? "");
 
   useEffect(() => {
     void window.blueLedger.rider
@@ -686,10 +691,14 @@ function DispatchModal({
         )}
         {formNote && (
           <div className="grid gap-3 rounded-lg border border-line bg-soft/40 p-3 sm:col-span-2 sm:grid-cols-2">
+            <Field label="Customer contact" value={customerPhone} onChange={setCustomerPhone} placeholder="07…" />
+            <Field label="Secondary contact" value={customerPhone2} onChange={setCustomerPhone2} placeholder="Optional" />
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted sm:col-span-2">Logistic details</p>
             <Field label="Delivery mode" value={deliveryMode} onChange={setDeliveryMode} placeholder="e.g. Company lorry" />
             <Field label="Vehicle no." value={vehicleNo} onChange={(value) => setVehicleNo(value.toUpperCase())} placeholder="e.g. KDA 456X" />
             <Field label="Driver name" value={driverName} onChange={setDriverName} className="sm:col-span-2" />
+            <Field label="Logistics contact" value={contactPhone} onChange={setContactPhone} placeholder="07…" />
+            <Field label="Secondary contact" value={contactPhone2} onChange={setContactPhone2} placeholder="Optional" />
             <Field label="Delivery date" type="date" value={logisticsDate} onChange={setLogisticsDate} />
             <Field label="Time of delivery" type="time" value={deliveryTime} onChange={setDeliveryTime} />
           </div>
@@ -715,7 +724,19 @@ function DispatchModal({
               country: country.trim(),
               notes: notes.trim(),
               ...(formNote
-                ? { logistics: { mode: deliveryMode.trim(), vehicleNo: vehicleNo.trim(), driverName: driverName.trim(), deliveryDate: logisticsDate, deliveryTime } }
+                ? {
+                  logistics: {
+                    mode: deliveryMode.trim(),
+                    vehicleNo: vehicleNo.trim(),
+                    driverName: driverName.trim(),
+                    deliveryDate: logisticsDate,
+                    deliveryTime,
+                    customerPhone: customerPhone.trim(),
+                    customerPhone2: customerPhone2.trim(),
+                    contactPhone: contactPhone.trim(),
+                    contactPhone2: contactPhone2.trim()
+                  }
+                }
                 : {})
             });
           }}

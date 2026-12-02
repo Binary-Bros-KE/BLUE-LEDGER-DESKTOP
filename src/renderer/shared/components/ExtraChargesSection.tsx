@@ -60,9 +60,15 @@ export type DeliveryDraft = {
   otherRiderIds?: string[];
 };
 
-export type DeliveryLogisticsDraft = { mode: string; vehicleNo: string; driverName: string; deliveryDate: string; deliveryTime: string };
+export type DeliveryLogisticsDraft = { mode: string; vehicleNo: string; driverName: string; deliveryDate: string; deliveryTime: string; customerPhone: string; customerPhone2: string; contactPhone: string; contactPhone2: string };
 
-export const emptyLogistics: DeliveryLogisticsDraft = { mode: "", vehicleNo: "", driverName: "", deliveryDate: "", deliveryTime: "" };
+export const emptyLogistics: DeliveryLogisticsDraft = { mode: "", vehicleNo: "", driverName: "", deliveryDate: "", deliveryTime: "", customerPhone: "", customerPhone2: "", contactPhone: "", contactPhone2: "" };
+
+/** A customer's phone to prefill a delivery contact with: imported customers with no number carry
+ * placeholders (0700000001…), which are left out. */
+export function realCustomerPhone(phone: string | null | undefined): string {
+  return phone && !/^07000\d{5}$/.test(phone) ? phone : "";
+}
 
 /** Only the Logistic Details filled in, or undefined when none were. */
 export function logisticsInput(logistics: DeliveryLogisticsDraft | undefined): Partial<DeliveryLogisticsDraft> | undefined {
@@ -100,8 +106,11 @@ export function ExtraChargesSection({
   tenantTaxConfig,
   className,
   showLogistics = false,
-  showOtherRiders = false
+  showOtherRiders = false,
+  customerPhone
 }: {
+  /** Prefills the delivery note's customer contact (with showLogistics). */
+  customerPhone?: string | null;
   /** Let more than one rider go out with it (custom profile feature "multipleRiders"). */
   showOtherRiders?: boolean;
   /** Also collect the delivery note's Logistic Details (an order request with "formDeliveryNote"). */
@@ -143,7 +152,9 @@ export function ExtraChargesSection({
   }
 
   function toggleDelivery(enabled: boolean): void {
-    onDeliveryChange(enabled ? emptyDeliveryDraft(customerName ?? "") : null);
+    const phone = showLogistics ? realCustomerPhone(customerPhone) : "";
+    const draft = emptyDeliveryDraft(customerName ?? "");
+    onDeliveryChange(enabled ? (phone ? { ...draft, logistics: { ...emptyLogistics, customerPhone: phone } } : draft) : null);
   }
 
   function updateDelivery(patch: Partial<DeliveryDraft>): void {
@@ -362,6 +373,20 @@ export function ExtraChargesSection({
 
             {showLogistics && (
               <div className="space-y-3 rounded-lg border border-line bg-white p-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Customer contact"
+                    value={delivery.logistics?.customerPhone ?? ""}
+                    onChange={(value) => updateLogistics({ customerPhone: value })}
+                    placeholder="07…"
+                  />
+                  <Field
+                    label="Secondary contact"
+                    value={delivery.logistics?.customerPhone2 ?? ""}
+                    onChange={(value) => updateLogistics({ customerPhone2: value })}
+                    placeholder="Optional"
+                  />
+                </div>
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Logistic details</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Field
@@ -380,6 +405,20 @@ export function ExtraChargesSection({
                     label="Driver name"
                     value={delivery.logistics?.driverName ?? ""}
                     onChange={(value) => updateLogistics({ driverName: value })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Logistics contact"
+                    value={delivery.logistics?.contactPhone ?? ""}
+                    onChange={(value) => updateLogistics({ contactPhone: value })}
+                    placeholder="07…"
+                  />
+                  <Field
+                    label="Secondary contact"
+                    value={delivery.logistics?.contactPhone2 ?? ""}
+                    onChange={(value) => updateLogistics({ contactPhone2: value })}
+                    placeholder="Optional"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">

@@ -13,6 +13,12 @@ export type DeliveryLogistics = {
   deliveryDate?: string | null;
   /** HH:MM, 24-hour */
   deliveryTime?: string | null;
+  /** The customer's contact numbers (secondary optional). */
+  customerPhone?: string | null;
+  customerPhone2?: string | null;
+  /** Who to call about the transport (secondary optional). */
+  contactPhone?: string | null;
+  contactPhone2?: string | null;
 };
 
 export type FormDeliveryNoteData = {
@@ -70,6 +76,16 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   );
 }
 
+/** Label above, value below: for values too long to share a line. */
+function Stacked({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div className="py-1">
+      <span className="block text-[11px] text-black/60">{label}</span>
+      <Line value={value} />
+    </div>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-3">
@@ -110,9 +126,11 @@ export function FormDeliveryNote({ note }: { note: FormDeliveryNoteData }) {
       </div>
 
       <Section title="Customer Details">
-        <Row label="Customer Name" value={note.customerName ?? note.recipientName} />
-        <Row label="Customer Location" value={[note.deliveryAddress, note.town, note.country].filter(Boolean).join(", ")} />
-        {note.customerName && note.recipientName && note.recipientName !== note.customerName && <Row label="Received By" value={note.recipientName} />}
+        <Stacked label="Customer Name" value={note.customerName ?? note.recipientName} />
+        <Stacked label="Customer Location" value={[note.deliveryAddress, note.town, note.country].filter(Boolean).join(", ")} />
+        <Stacked label="Contact" value={logistics.customerPhone} />
+        {logistics.customerPhone2 && <Stacked label="Secondary Contact" value={logistics.customerPhone2} />}
+        {note.customerName && note.recipientName && note.recipientName !== note.customerName && <Stacked label="Received By" value={note.recipientName} />}
       </Section>
 
       <div className="mt-3 overflow-hidden rounded-md border-[1.5px]" style={{ borderColor: BLUE }}>
@@ -152,6 +170,8 @@ export function FormDeliveryNote({ note }: { note: FormDeliveryNoteData }) {
         <Row label="Delivery Mode" value={logistics.mode} />
         <Row label="Vehicle No." value={logistics.vehicleNo} />
         <Row label="Driver Name" value={logistics.driverName} />
+        <Row label="Contact" value={logistics.contactPhone} />
+        {logistics.contactPhone2 && <Row label="Secondary Contact" value={logistics.contactPhone2} />}
         <Row label="Delivery Date" value={deliveryDate} />
         <div className="flex items-end gap-2 py-1">
           <span className="w-28 flex-none">Time of Delivery</span>
