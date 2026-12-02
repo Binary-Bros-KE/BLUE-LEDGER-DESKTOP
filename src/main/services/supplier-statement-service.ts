@@ -1,3 +1,4 @@
+import { redactDocumentStorefront } from "@shared/lib/document-privacy";
 import { assertSupplierVisible } from "@main/services/supplier-service";
 import * as purchaseRepository from "@main/database/repositories/purchase-repository";
 import * as supplierRepository from "@main/database/repositories/supplier-repository";
@@ -96,7 +97,7 @@ export function getSupplierStatement(supplierId: string, filtersInput: unknown =
     0
   );
 
-  return {
+  return redactDocumentStorefront({
     businessName: tenant.businessName,
     physicalAddress: tenant.physicalAddress,
     primaryPhone: tenant.primaryPhone,
@@ -125,5 +126,5 @@ export function getSupplierStatement(supplierId: string, filtersInput: unknown =
     totalOrderedCents,
     totalPaidCents,
     totalOutstandingCents
-  };
+  }, tenant.customProfiles);
 }

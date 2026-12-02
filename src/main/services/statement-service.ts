@@ -1,3 +1,4 @@
+import { redactDocumentStorefront } from "@shared/lib/document-privacy";
 import * as customerRepository from "@main/database/repositories/customer-repository";
 import * as saleRepository from "@main/database/repositories/sale-repository";
 import { requirePermission } from "@main/services/auth-service";
@@ -78,7 +79,7 @@ export function getCustomerStatement(customerId: string, filtersInput: unknown =
   const totalPaidCents = outstandingInvoices.reduce((sum, invoice) => sum + invoice.amountPaidCents, 0);
   const totalOutstandingCents = outstandingInvoices.reduce((sum, invoice) => sum + invoice.balanceDueCents, 0);
 
-  return {
+  return redactDocumentStorefront({
     businessName: tenant.businessName,
     physicalAddress: tenant.physicalAddress,
     primaryPhone: tenant.primaryPhone,
@@ -104,5 +105,5 @@ export function getCustomerStatement(customerId: string, filtersInput: unknown =
     totalInvoicedCents,
     totalPaidCents,
     totalOutstandingCents
-  };
+  }, tenant.customProfiles);
 }
