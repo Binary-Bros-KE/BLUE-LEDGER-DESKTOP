@@ -265,6 +265,9 @@ export function InvoicesRoute(): React.JSX.Element {
   // (invoices/OrderRequests.tsx) and its form places order requests — one stock source per order,
   // Cash before delivery or pay later instead of a due date and an initial payment.
   const orderMode = hasProfileFeature(tenantContext?.customProfiles, "orderApprovals");
+  // Custom profile feature "plainOrderDocuments": an order request never shows the tax breakdown or
+  // the storefront's details, and its form doesn't offer either switch (SERVER enforces it too).
+  const plainOrder = orderMode && hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
   const canDuplicate = canCreate && (!orderMode || canApproveOrders);
@@ -1658,8 +1661,8 @@ export function InvoicesRoute(): React.JSX.Element {
       customerId: createCustomerId!,
       transactionType: "invoice",
       invoiceNotes: createNotes.trim() || undefined,
-      includeTaxBreakdown: createIncludeTaxBreakdown,
-      includeBusinessInfo: createIncludeBusinessInfo,
+      includeTaxBreakdown: plainOrder ? false : createIncludeTaxBreakdown,
+      includeBusinessInfo: plainOrder ? false : createIncludeBusinessInfo,
       locationId: session && !session.branch ? createStorefrontId || undefined : undefined,
       items: createItems.map((line) => {
         const factor = unitFactor(productById.get(line.productId)?.unitConfig ?? null, line.unitCode);
@@ -3210,23 +3213,27 @@ export function InvoicesRoute(): React.JSX.Element {
             ))}
           </div>
 
-          <div className="mt-4">
+          {!plainOrder && (
+            <div className="mt-4">
             <CheckboxField
               label="Include tax information"
               description="Shows the Tax Breakdown section on this invoice's print, download, and share — can still be changed later from the invoice's own detail view"
               checked={createIncludeTaxBreakdown}
               onChange={setCreateIncludeTaxBreakdown}
             />
-          </div>
+            </div>
+          )}
 
-          <div className="mt-4">
+          {!plainOrder && (
+            <div className="mt-4">
             <CheckboxField
               label="Include storefront information"
               description="Shows the shop name, logo, address, contacts and header/footer text on this invoice — can still be changed later from the invoice's own detail view"
               checked={createIncludeBusinessInfo}
               onChange={setCreateIncludeBusinessInfo}
             />
-          </div>
+            </div>
+          )}
 
           <ExtraChargesSection
             serviceCharges={createServiceCharges}
