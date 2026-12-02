@@ -1,3 +1,4 @@
+import { orderNeedsAttention } from "@shared/lib/order-request-attention";
 import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
 import { initialPaymentDateSelection, localDateKey, paymentDateRange, matchesPaymentDate } from "@shared/lib/payment-date-filter";
 import { overdueLabel } from "@shared/lib/overdue";
@@ -308,6 +309,8 @@ export function InvoicesRoute(): React.JSX.Element {
       const list = await window.blueLedger.orderRequest.list(undefined, paymentRange);
       if (sequence !== orderLoadSequence.current) return;
       setOrders(list);
+      // A payment-date filter must never narrow the sidebar's overall attention count.
+      if (!paymentRange) useOrderRequestAlertsStore.getState().setNeedsMeCount(list.filter(orderNeedsAttention).length);
       setOrdersError(null);
     } catch (err) {
       if (sequence === orderLoadSequence.current) setOrdersError(getErrorMessage(err, "Could not load order requests"));

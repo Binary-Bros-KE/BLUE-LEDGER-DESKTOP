@@ -1,3 +1,4 @@
+import { orderNeedsAttention as needsMe } from "@shared/lib/order-request-attention";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, Clock, FileText, Loader2, PackageCheck, Truck, X, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -80,9 +81,6 @@ const EVENT_LABEL: Record<string, string> = {
  * group by order number, highest first, so ORQ-0001 sits at the bottom and an order is easy to find. */
 const STAGE_ORDER: Record<OrderRequestStatus, number> = { pending: 0, approved: 0, released: 0, delivered: 0, completed: 1, rejected: 1, cancelled: 1 };
 
-export function needsMe(item: OrderRequestListItem): boolean {
-  return Object.values(item.actions).some(Boolean) && !(item.status === "pending" && !item.actions.approve);
-}
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });

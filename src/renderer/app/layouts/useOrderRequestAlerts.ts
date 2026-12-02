@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import type { OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
-import { needsMe } from "@renderer/app/routes/invoices/OrderRequests";
+import { orderNeedsAttention as needsMe } from "@shared/lib/order-request-attention";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { showInfoToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
