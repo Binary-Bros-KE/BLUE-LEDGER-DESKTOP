@@ -8,6 +8,7 @@ import { generateDocumentNumber } from "@main/services/document-number-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import { customerInputSchema } from "@shared/schemas/customer";
 import type { Customer, CustomerStatus } from "@shared/types/customer";
+import { resolveLocalRef } from "@main/services/sync-engine";
 
 /** Device-tagged (e.g. "CUST-D1-00042") — see generateDocumentNumber's own doc comment. Two
  * offline devices independently incrementing a plain local max used to be able to mint the exact
@@ -39,9 +40,22 @@ export function ownCustomersOnly(): string | null {
   return getCurrentEmployeeId();
 }
 
-function assertOwnCustomer(createdBy: string | null): void {
+/** Everyone handling a customer, as local employee ids: who created it, then the others (SERVER
+ * Customer.handlerIds, synced as cloud ids). */
+function handlersOf(row: Pick<customerRepository.CustomerRow, "created_by" | "handler_ids">): string[] {
+  let others: unknown = [];
+  try {
+    others = JSON.parse(row.handler_ids ?? "[]");
+  } catch {
+    others = [];
+  }
+  const local = (Array.isArray(others) ? others : []).map((id) => resolveLocalRef("employees", id)).filter((id): id is string => typeof id === "string" && id !== "");
+  return [...new Set([row.created_by, ...local].filter((id): id is string => Boolean(id)))];
+}
+
+function assertOwnCustomer(row: Pick<customerRepository.CustomerRow, "created_by" | "handler_ids"> | null | undefined): void {
   const own = ownCustomersOnly();
-  if (own && createdBy !== own) throw new Error("You can only use customers you created");
+  if (own && !(row && handlersOf(row).includes(own))) throw new Error("You can only use your own customers");
 }
 
 export function listCustomers(): Customer[] {
@@ -49,10 +63,24 @@ export function listCustomers(): Customer[] {
   const { tenantId } = getCurrentTenant();
   const locationId = getCurrentBranchScope();
   const own = ownCustomersOnly();
+  // Custom profile feature "ownRecordsOnly": customers belong to salespeople, shown by first name.
+  const showSalesPeople = hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "ownRecordsOnly");
+  const firstNames = showSalesPeople
+    ? new Map(
+        (getDatabase().prepare("SELECT id, first_name FROM employees WHERE tenant_id = ?").all(tenantId) as Array<{ id: string; first_name: string }>).map(
+          (employee) => [employee.id, employee.first_name.trim()]
+        )
+      )
+    : new Map<string, string>();
   return customerRepository
     .findAllCustomerRows(tenantId, locationId)
-    .filter((row) => !own || row.created_by === own)
-    .map(customerRepository.mapCustomerRow);
+    .filter((row) => !own || handlersOf(row).includes(own))
+    .map((row) => ({
+      ...customerRepository.mapCustomerRow(row),
+      ...(showSalesPeople
+        ? { salesPeople: handlersOf(row).map((id) => firstNames.get(id)).filter((name): name is string => Boolean(name)) }
+        : {})
+    }));
 }
 
 export function getCustomer(id: string): Customer {
@@ -61,7 +89,7 @@ export function getCustomer(id: string): Customer {
   if (!row) {
     throw new Error("Customer not found");
   }
-  assertOwnCustomer(row.created_by);
+  assertOwnCustomer(row);
   return customerRepository.mapCustomerRow(row);
 }
 
@@ -94,7 +122,7 @@ export function updateCustomer(id: string, input: unknown): Customer {
   if (!existing) {
     throw new Error("Customer not found");
   }
-  assertOwnCustomer(existing.created_by);
+  assertOwnCustomer(existing);
 
   assertUniquePhone(existing.tenant_id, parsed.phone, id);
 
@@ -104,7 +132,7 @@ export function updateCustomer(id: string, input: unknown): Customer {
 
 export function setCustomerStatus(id: string, status: CustomerStatus): Customer {
   requirePermission("customers", "edit");
-  assertOwnCustomer(customerRepository.findCustomerRowById(id)?.created_by ?? null);
+  assertOwnCustomer(customerRepository.findCustomerRowById(id));
   const row = customerRepository.setCustomerStatusRow(id, status);
   return customerRepository.mapCustomerRow(row);
 }

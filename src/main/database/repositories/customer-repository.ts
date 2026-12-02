@@ -5,6 +5,8 @@ import type { Customer, CustomerStatus, CustomerSyncStatus } from "@shared/types
 export type CustomerRow = {
   /** Migration 123: the employee who created it (null before then). */
   created_by: string | null;
+  /** Migration 128: the other salespeople handling it, cloud employee ids as JSON (null when none). */
+  handler_ids?: string | null;
   id: string;
   tenant_id: string;
   customer_code: string;

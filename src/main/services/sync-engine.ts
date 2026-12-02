@@ -2018,7 +2018,9 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       // location_id likewise never synced at all (see project memory) — not added here either.
       { local: "notes", cloud: "notes" },
       { local: "status", cloud: "status" },
-      { local: "created_by", cloud: "createdBy", refEntity: "employees" }
+      { local: "created_by", cloud: "createdBy", refEntity: "employees" },
+      // Migration 128: pulled only (set on the phone), cloud employee ids as JSON.
+      { local: "handler_ids", cloud: "handlerIds", type: "json" }
     ]
   },
   products: {

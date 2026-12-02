@@ -3982,6 +3982,16 @@ END;
     version: 127,
     name: "expense_service_provider",
     sql: `ALTER TABLE expenses ADD COLUMN service_provider TEXT;`
+  },
+  {
+    // The other salespeople handling a customer (SERVER Customer.handlerIds, cloud employee ids as
+    // JSON), pulled only. The customers cursor is reset so every customer is pulled once more with it.
+    version: 128,
+    name: "customer_handlers",
+    sql: `
+    ALTER TABLE customers ADD COLUMN handler_ids TEXT;
+    DELETE FROM app_settings WHERE key = 'sync_cursor:customers';
+  `
   }
 ] as const;
 

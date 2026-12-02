@@ -356,6 +356,16 @@ export function CustomersRoute(): React.JSX.Element {
                         {customer.companyName && (
                           <span className="block truncate text-xs font-semibold text-muted">{customer.companyName}</span>
                         )}
+                        {/* The salespeople handling this customer. */}
+                        {(customer.salesPeople ?? []).length > 0 && (
+                          <span className="mt-1 flex flex-wrap gap-1" data-no-relabel>
+                            {(customer.salesPeople ?? []).map((name) => (
+                              <span key={name} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                                {name}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </td>
                       <td className="truncate px-4 py-3 text-xs font-semibold text-muted">
                         {customer.phone}
