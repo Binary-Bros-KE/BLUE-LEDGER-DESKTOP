@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Truck, Wrench } from "lucide-react";
+import { Plus, Trash2, Truck, Wrench, X } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { CheckboxField, Field, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
@@ -56,6 +56,8 @@ export type DeliveryDraft = {
   cost: string;
   /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
   logistics?: DeliveryLogisticsDraft;
+  /** Riders going out with the main one (custom profile feature "multipleRiders"). */
+  otherRiderIds?: string[];
 };
 
 export type DeliveryLogisticsDraft = { mode: string; vehicleNo: string; driverName: string; deliveryDate: string; deliveryTime: string };
@@ -97,8 +99,11 @@ export function ExtraChargesSection({
   customerName,
   tenantTaxConfig,
   className,
-  showLogistics = false
+  showLogistics = false,
+  showOtherRiders = false
 }: {
+  /** Let more than one rider go out with it (custom profile feature "multipleRiders"). */
+  showOtherRiders?: boolean;
   /** Also collect the delivery note's Logistic Details (an order request with "formDeliveryNote"). */
   showLogistics?: boolean;
   serviceCharges: ServiceChargeDraft[];
@@ -152,6 +157,10 @@ export function ExtraChargesSection({
   }
 
   const activeRiders = riders.filter((rider) => rider.status === "active");
+  // Picked riders show as chips; the dropdown offers only the rest, so a long rider list stays one control.
+  const otherIds = (delivery?.otherRiderIds ?? []).filter((id) => id !== delivery?.riderId);
+  const pickedOthers = otherIds.map((id) => activeRiders.find((rider) => rider.id === id)).filter((rider): rider is Rider => Boolean(rider));
+  const otherChoices = activeRiders.filter((rider) => rider.id !== delivery?.riderId && !otherIds.includes(rider.id));
 
   return (
     <div className={cn("mt-3 space-y-4 border-t border-line pt-3", className)}>
@@ -287,6 +296,45 @@ export function ExtraChargesSection({
                 </div>
               </div>
             </div>
+
+            {showOtherRiders && delivery.riderId && (pickedOthers.length > 0 || otherChoices.length > 0) && (
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Other riders going with them</span>
+                {pickedOthers.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {pickedOthers.map((rider) => (
+                      <span key={rider.id} className="inline-flex items-center gap-1 rounded-full bg-primary py-1 pl-3 pr-1 text-xs font-bold text-white" data-no-relabel>
+                        {rider.name}
+                        <button
+                          type="button"
+                          onClick={() => updateDelivery({ otherRiderIds: otherIds.filter((id) => id !== rider.id) })}
+                          aria-label={`Remove ${rider.name}`}
+                          className="grid size-5 place-items-center rounded-full hover:bg-white/20"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {otherChoices.length > 0 && (
+                  <select
+                    value=""
+                    onChange={(event) => {
+                      if (event.target.value) updateDelivery({ otherRiderIds: [...otherIds, event.target.value] });
+                    }}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                  >
+                    <option value="">{pickedOthers.length > 0 ? "Add another rider" : "Add a rider"}</option>
+                    {otherChoices.map((rider) => (
+                      <option key={rider.id} value={rider.id}>
+                        {rider.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field

@@ -275,6 +275,8 @@ export function InvoicesRoute(): React.JSX.Element {
   // Custom profile feature "formDeliveryNote": an order's delivery also takes the Logistic Details,
   // which the storekeeper finds prefilled when dispatching.
   const formNote = orderMode && hasProfileFeature(tenantContext?.customProfiles, "formDeliveryNote");
+  // Custom profile feature "multipleRiders": an order's delivery can name more than one rider.
+  const multipleRiders = orderMode && hasProfileFeature(tenantContext?.customProfiles, "multipleRiders");
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
   const canDuplicate = canCreate && (!orderMode || canApproveOrders);
@@ -1341,7 +1343,8 @@ export function InvoicesRoute(): React.JSX.Element {
           notes: p.delivery.notes ?? "",
           fee: fromCents(p.delivery.feeCents),
           cost: fromCents(p.delivery.costCents),
-          ...(p.delivery.logistics ? { logistics: { ...emptyLogistics, ...p.delivery.logistics } } : {})
+          ...(p.delivery.logistics ? { logistics: { ...emptyLogistics, ...p.delivery.logistics } } : {}),
+          ...(p.delivery.otherRiderIds?.length ? { otherRiderIds: p.delivery.otherRiderIds } : {})
         }
         : null
     );
@@ -1706,7 +1709,10 @@ export function InvoicesRoute(): React.JSX.Element {
           notes: createDelivery.notes,
           feeCents: toCents(createDelivery.fee),
           costCents: toCents(createDelivery.cost),
-          ...(formNote ? { logistics: logisticsInput(createDelivery.logistics) } : {})
+          ...(formNote ? { logistics: logisticsInput(createDelivery.logistics) } : {}),
+          ...(multipleRiders && createDelivery.riderId
+            ? { otherRiderIds: (createDelivery.otherRiderIds ?? []).filter((id) => id !== createDelivery.riderId) }
+            : {})
         }
         : undefined,
       stockSource: orderStockSource,
@@ -3269,6 +3275,7 @@ export function InvoicesRoute(): React.JSX.Element {
             onDeliveryChange={setCreateDelivery}
             customerName={selectedCreateCustomer?.name ?? ""}
             showLogistics={formNote}
+            showOtherRiders={multipleRiders}
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />
 

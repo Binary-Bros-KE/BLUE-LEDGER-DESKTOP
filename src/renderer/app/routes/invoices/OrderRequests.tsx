@@ -606,7 +606,8 @@ function DispatchModal({
   const multipleRiders = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "multipleRiders"));
   const [riders, setRiders] = useState<Rider[]>([]);
   const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
-  const [otherRiderIds, setOtherRiderIds] = useState<string[]>([]);
+  // Prefilled with the riders named when the order was placed.
+  const [otherRiderIds, setOtherRiderIds] = useState<string[]>(order.delivery?.otherRiderIds ?? []);
   // Picked riders show as chips; the dropdown offers only the rest, so a long rider list stays one control.
   const pickedOthers = otherRiderIds
     .filter((id) => id !== riderId)

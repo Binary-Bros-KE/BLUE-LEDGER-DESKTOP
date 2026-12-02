@@ -102,6 +102,8 @@ export type OrderRequestDelivery = {
   costCents: number;
   /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
   logistics?: { mode?: string; vehicleNo?: string; driverName?: string; deliveryDate?: string; deliveryTime?: string } | null | undefined;
+  /** Riders going out with the main one (custom profile feature "multipleRiders"). */
+  otherRiderIds?: string[] | undefined;
 };
 
 /** A request's content as this PC sends it. */
