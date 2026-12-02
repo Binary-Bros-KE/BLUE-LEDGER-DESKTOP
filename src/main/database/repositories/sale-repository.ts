@@ -1,3 +1,4 @@
+import { recordedPaymentTimes } from "@shared/lib/payment-date-filter";
 import { findCreditedValueForSale } from "@main/database/repositories/sale-return-repository";
 import { mpesaStatusForSale, parseMpesaVerifications } from "@shared/lib/mpesa-verification";
 import type { MpesaVerifications } from "@shared/types/mpesa";
@@ -228,6 +229,7 @@ export function findMaxInvoiceNumberRow(tenantId: string): string[] {
 }
 
 export type InvoiceRow = {
+  payments?: string;
   id: string;
   invoice_number: string | null;
   receipt_number: string | null;
@@ -261,6 +263,7 @@ export function findAllInvoiceRows(tenantId: string, locationId: string | null):
         s.due_date,
         s.grand_total_cents,
         s.amount_paid_cents,
+        s.payments,
         s.balance_due_cents,
         s.payment_status,
         s.created_at,
@@ -360,6 +363,7 @@ export function mapInvoiceListRow(row: InvoiceRow): InvoiceListItem {
     dueDate: row.due_date,
     grandTotalCents: row.grand_total_cents,
     amountPaidCents: row.amount_paid_cents,
+    paymentRecordedAt: recordedPaymentTimes(row.payments),
     balanceDueCents: row.balance_due_cents,
     paymentStatus: computePaymentStatus({
       balanceDueCents: row.balance_due_cents,

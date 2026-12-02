@@ -1,3 +1,4 @@
+import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
 import { randomUUID } from "node:crypto";
 import { getCurrentEmployeeId } from "@main/services/auth-service";
 import { API_BASE_URL } from "@main/services/license-service";
@@ -87,8 +88,8 @@ function pullSoon(): void {
   void pullDeltas().catch(() => undefined);
 }
 
-export async function listOrderRequests(status?: OrderRequestStatus): Promise<OrderRequestListItem[]> {
-  const list = await call<OrderRequestListItem[]>("/list", { input: status ? { status } : {} });
+export async function listOrderRequests(status?: OrderRequestStatus, paymentRange?: PaymentDateRange): Promise<OrderRequestListItem[]> {
+  const list = await call<OrderRequestListItem[]>("/list", { input: { ...(status ? { status } : {}), ...paymentRange } });
   return list.map(localItem);
 }
 

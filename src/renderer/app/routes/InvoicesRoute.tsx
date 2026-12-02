@@ -1,3 +1,5 @@
+import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
+import { initialPaymentDateSelection, localDateKey, paymentDateRange, matchesPaymentDate } from "@shared/lib/payment-date-filter";
 import { overdueLabel } from "@shared/lib/overdue";
 import { InvoiceCreditNotes } from "./invoices/InvoiceCreditNotes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -271,6 +273,10 @@ export function InvoicesRoute(): React.JSX.Element {
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
   const canDuplicate = canCreate && (!orderMode || canApproveOrders);
+  const [paymentDateSelection, setPaymentDateSelection] = useState(initialPaymentDateSelection);
+  const paymentToday = localDateKey();
+  const paymentRange = useMemo(() => paymentDateRange(paymentDateSelection, new Date(paymentToday + "T12:00:00")), [paymentDateSelection, paymentToday]);
+  const orderLoadSequence = useRef(0);
   const [orders, setOrders] = useState<OrderRequestListItem[] | null>(null);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
@@ -290,13 +296,16 @@ export function InvoicesRoute(): React.JSX.Element {
 
   const loadOrders = useCallback(async (): Promise<void> => {
     if (!orderMode) return;
+    const sequence = ++orderLoadSequence.current;
     try {
-      setOrders(await window.blueLedger.orderRequest.list());
+      const list = await window.blueLedger.orderRequest.list(undefined, paymentRange);
+      if (sequence !== orderLoadSequence.current) return;
+      setOrders(list);
       setOrdersError(null);
     } catch (err) {
-      setOrdersError(getErrorMessage(err, "Could not load order requests"));
+      if (sequence === orderLoadSequence.current) setOrdersError(getErrorMessage(err, "Could not load order requests"));
     }
-  }, [orderMode]);
+  }, [orderMode, paymentRange]);
 
   useEffect(() => {
     void loadOrders();
@@ -560,7 +569,7 @@ export function InvoicesRoute(): React.JSX.Element {
       list = list.filter((invoice) => new Date(invoice.createdAt).getTime() >= sevenDaysAgo);
     }
 
-    list = list.filter((invoice) => matchesYearFilter(invoice.invoiceDate, yearFilter));
+    list = list.filter((invoice) => paymentRange ? matchesPaymentDate(invoice.paymentRecordedAt, paymentRange) : matchesYearFilter(invoice.invoiceDate, yearFilter));
 
     if (locationFilter) {
       list = list.filter((invoice) => invoice.locationId === locationFilter);
@@ -588,14 +597,15 @@ export function InvoicesRoute(): React.JSX.Element {
     });
 
     return sorted;
-  }, [invoices, activeTab, searchTerm, yearFilter, locationFilter, sortKey, sortDir, orderMode, orderSaleIds]);
+  }, [invoices, activeTab, searchTerm, yearFilter, locationFilter, sortKey, sortDir, orderMode, orderSaleIds, paymentRange]);
 
   const exportRequest = useMemo<ExportListRequest | null>(() => {
     if (!filteredInvoices) return null;
     const filterParts: string[] = [];
     if (activeTab !== "all") filterParts.push(`Filter: ${FILTER_TABS.find((tab) => tab.value === activeTab)?.label}`);
     if (searchTerm.trim()) filterParts.push(`Search: "${searchTerm.trim()}"`);
-    if (yearFilter !== ALL_YEARS_VALUE) filterParts.push(`Year: ${yearFilter}`);
+    if (!paymentRange && yearFilter !== ALL_YEARS_VALUE) filterParts.push(`Year: ${yearFilter}`);
+    if (paymentRange) filterParts.push("Payment recorded on: " + (paymentDateSelection.mode === "today" ? paymentToday : paymentDateSelection.date));
     if (locationFilter) {
       filterParts.push(`Storefront: ${filterLocations.find((l) => l.id === locationFilter)?.locationName ?? locationFilter}`);
     }
@@ -637,7 +647,7 @@ export function InvoicesRoute(): React.JSX.Element {
         : [],
       fileBaseName: `Invoices_${new Date().toISOString().slice(0, 10)}`
     };
-  }, [filteredInvoices, summary, activeTab, searchTerm, yearFilter, locationFilter, filterLocations, currency]);
+  }, [filteredInvoices, summary, activeTab, searchTerm, yearFilter, locationFilter, filterLocations, currency, paymentRange, paymentDateSelection, paymentToday]);
 
   function toggleSort(key: SortKey): void {
     if (sortKey === key) {
@@ -1947,6 +1957,15 @@ export function InvoicesRoute(): React.JSX.Element {
           </div>
         )}
 
+        <div className="mt-4">
+          <PaymentDateFilter value={paymentDateSelection} onChange={(next) => {
+            orderLoadSequence.current += 1;
+            setPaymentDateSelection(next);
+            setOrders(null);
+            if (next.mode !== "all") setYearFilter(ALL_YEARS_VALUE);
+          }} />
+        </div>
+
         {orderMode && <OrderRequestsPanel orders={orders} error={ordersError} currency={currency} onOpen={setOpenOrderId} />}
 
         {orderMode && <p className="mt-8 text-[11px] font-extrabold uppercase tracking-wider text-muted">Earlier documents</p>}
@@ -1986,6 +2005,7 @@ export function InvoicesRoute(): React.JSX.Element {
           </label>
           <SelectField
             label="Year"
+            disabled={Boolean(paymentRange)}
             value={yearFilter}
             onChange={setYearFilter}
             options={yearFilterOptions(availableYears)}

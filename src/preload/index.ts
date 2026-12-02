@@ -497,7 +497,7 @@ const api: BlueLedgerApi = {
     saveCheckoutLayout: (layout) => invoke("preferences:save-checkout-layout", layout)
   },
   orderRequest: {
-    list: (status) => invoke("order-request:list", status),
+    list: (status, paymentRange) => invoke("order-request:list", status, paymentRange),
     get: (id) => invoke("order-request:get", id),
     customerBalance: (customerId) => invoke("order-request:customer-balance", customerId),
     create: (input) => invoke("order-request:create", input),

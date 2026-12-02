@@ -12,6 +12,7 @@ export type InvoiceListItem = {
   dueDate: string | null;
   grandTotalCents: number;
   amountPaidCents: number;
+  paymentRecordedAt?: string[];
   balanceDueCents: number;
   paymentStatus: PaymentStatus;
   createdAt: string;

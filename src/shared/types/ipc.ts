@@ -1,3 +1,4 @@
+import type { PaymentDateRange } from "../lib/payment-date-filter";
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
 import type {
   OrderReleaseInput,
@@ -136,7 +137,7 @@ import type { CustomerStatementViewModel } from "./statement";
 import type { SupplierStatementViewModel } from "./supplier-statement";
 
 export type IpcInvokeMap = {
-  "order-request:list": { args: [OrderRequestStatus | undefined]; result: OrderRequestListItem[] };
+  "order-request:list": { args: [OrderRequestStatus | undefined, PaymentDateRange?]; result: OrderRequestListItem[] };
   "order-request:get": { args: [string]; result: OrderRequestDetail };
   "expense:decide": { args: [string, "approved" | "rejected", string | null]; result: Expense };
   "order-request:customer-balance": { args: [string]; result: { owesCents: number } };
@@ -2492,7 +2493,7 @@ export type BlueLedgerApi = {
   };
   /** Customer Order Requests — on the cloud, through main's order-request-service.ts (needs internet). */
   orderRequest: {
-    list: (status?: OrderRequestStatus) => Promise<OrderRequestListItem[]>;
+    list: (status?: OrderRequestStatus, paymentRange?: PaymentDateRange) => Promise<OrderRequestListItem[]>;
     get: (id: string) => Promise<OrderRequestDetail>;
     customerBalance: (customerId: string) => Promise<{ owesCents: number }>;
     create: (input: OrderRequestContent & { id: string; approveNow?: boolean | undefined }) => Promise<OrderRequestDetail>;
