@@ -1,7 +1,8 @@
 import { orderNeedsAttention } from "@shared/lib/order-request-attention";
 import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
 import { initialPaymentDateSelection, localDateKey, paymentDateRange, matchesPaymentDate } from "@shared/lib/payment-date-filter";
-import { overdueLabel } from "@shared/lib/overdue";
+import { paymentDeadline } from "@shared/lib/payment-deadline";
+import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
 import { InvoiceCreditNotes } from "./invoices/InvoiceCreditNotes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LineQuantityField } from "@renderer/shared/components/LineQuantityField";
@@ -202,9 +203,16 @@ function statusLabel(status: PaymentStatus): string {
   return PAYMENT_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status;
 }
 
-/** An overdue invoice's pill says how long it's been overdue ("30 days") instead of just "Overdue". */
+function invoiceCountdown(invoice: {paymentStatus: PaymentStatus; dueDate: string | null}) {
+  return invoice.paymentStatus === "paid" || invoice.paymentStatus === "cancelled" ? null : paymentDeadline(invoice.dueDate);
+}
+function invoiceCountdownClass(invoice: {paymentStatus: PaymentStatus; dueDate: string | null}): string {
+  const countdown = invoiceCountdown(invoice);
+  return countdown ? countdown.overdue ? "border-solid border-danger bg-danger text-white" : "border-solid border-accent bg-accent text-white" : "";
+}
+/** Unsettled invoices count down to their deadline, then count overdue calendar days. */
 function invoiceStatusLabel(invoice: { paymentStatus: PaymentStatus; dueDate: string | null }): string {
-  return invoice.paymentStatus === "overdue" && invoice.dueDate ? overdueLabel(invoice.dueDate) : statusLabel(invoice.paymentStatus);
+  return invoiceCountdown(invoice)?.label ?? statusLabel(invoice.paymentStatus);
 }
 
 function transactionTypeLabel(type: TransactionType): string {
@@ -252,6 +260,7 @@ function Th({
 }
 
 export function InvoicesRoute(): React.JSX.Element {
+  usePaymentDay();
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
   const tenantContext = useAppStore((state) => state.context?.tenant ?? null);
   const { can, session } = usePermissions();
@@ -2126,7 +2135,7 @@ export function InvoicesRoute(): React.JSX.Element {
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <DashedPill tone={statusTone(invoice.paymentStatus)}>
+                          <DashedPill tone={statusTone(invoice.paymentStatus)} className={invoiceCountdownClass(invoice)}>
                             {invoiceStatusLabel(invoice)}
                           </DashedPill>
                           {cancellationStatusBySaleId.get(invoice.id)?.pending && (
@@ -2199,7 +2208,7 @@ export function InvoicesRoute(): React.JSX.Element {
         ) : viewingSale ? (
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <DashedPill tone={statusTone(viewingSale.paymentStatus)}>{invoiceStatusLabel(viewingSale)}</DashedPill>
+              <DashedPill tone={statusTone(viewingSale.paymentStatus)} className={invoiceCountdownClass(viewingSale)}>{invoiceStatusLabel(viewingSale)}</DashedPill>
               <DashedPill tone="accent">{transactionTypeLabel(viewingSale.transactionType)}</DashedPill>
               {cancellationStatusBySaleId.get(viewingSale.id)?.pending && (
                 <DashedPill tone="accent">Cancellation Pending</DashedPill>
