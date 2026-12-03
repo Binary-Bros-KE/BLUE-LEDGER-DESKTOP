@@ -1,3 +1,4 @@
+import { useSellingValueOnly } from "@renderer/shared/hooks/use-selling-value-only";
 import { HorizontalBarList } from "@renderer/shared/components/charts/HorizontalBarList";
 import { cn } from "@renderer/shared/lib/cn";
 import { formatCents } from "@renderer/shared/lib/money";
@@ -15,10 +16,17 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
   );
 }
 
+/** Share of the total at selling price (sellingValueOnly; the stored percent is by buying value). */
+function sellingPercent(cents: number, totalCents: number): string {
+  return `${(totalCents > 0 ? (cents / totalCents) * 100 : 0).toFixed(1)}%`;
+}
+
 /** Stock value by category — cross-location, since a category's value spans
  * wherever its products happen to sit (Main Store, one storefront, several). */
 export function InventoryStockValueSection({ entries }: { entries: StockValueBreakdownEntry[] }): React.JSX.Element {
-  const bars = entries.map((entry) => ({ key: entry.id, label: entry.name, value: entry.valueCents }));
+  const sellingOnly = useSellingValueOnly();
+  const retailTotalCents = entries.reduce((sum, entry) => sum + entry.retailValueCents, 0);
+  const bars = entries.map((entry) => ({ key: entry.id, label: entry.name, value: sellingOnly ? entry.retailValueCents : entry.valueCents }));
 
   return (
     <div className="rounded-lg border border-line bg-white p-4">
@@ -33,7 +41,7 @@ export function InventoryStockValueSection({ entries }: { entries: StockValueBre
               <tr className="bg-primary text-white">
                 <Th>Category</Th>
                 <Th className="text-right">Units</Th>
-                <Th className="text-right">Value (Buying)</Th>
+                {!sellingOnly && <Th className="text-right">Value (Buying)</Th>}
                 <Th className="text-right">Value (Selling)</Th>
                 <Th className="text-right">% of Total</Th>
               </tr>
@@ -43,9 +51,11 @@ export function InventoryStockValueSection({ entries }: { entries: StockValueBre
                 <tr key={entry.id} className="border-t border-line odd:bg-white even:bg-soft/50">
                   <td className="truncate px-3 py-2 font-bold text-ink">{entry.name}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-muted">{entry.quantity}</td>
-                  <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{money(entry.valueCents)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-muted">{money(entry.retailValueCents)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-muted">{entry.percentOfTotal.toFixed(1)}%</td>
+                  {!sellingOnly && <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{money(entry.valueCents)}</td>}
+                  <td className={cn("px-3 py-2 text-right tabular-nums", sellingOnly ? "font-bold text-ink" : "text-muted")}>{money(entry.retailValueCents)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-muted">
+                    {sellingOnly ? sellingPercent(entry.retailValueCents, retailTotalCents) : `${entry.percentOfTotal.toFixed(1)}%`}
+                  </td>
                 </tr>
               ))}
             </tbody>

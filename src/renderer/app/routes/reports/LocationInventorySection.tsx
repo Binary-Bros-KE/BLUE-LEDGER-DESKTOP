@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { ReportExportMenu } from "@renderer/shared/components/ReportExportMenu";
+import { useSellingValueOnly } from "@renderer/shared/hooks/use-selling-value-only";
 import { cn } from "@renderer/shared/lib/cn";
 import { formatCents } from "@renderer/shared/lib/money";
 import type { LocationInventorySection as LocationInventorySectionData, LocationProductRow } from "@shared/types/inventory-report";
@@ -92,6 +93,10 @@ export function LocationInventorySection({
   const [mainStoreFilter, setMainStoreFilter] = useState<MainStoreFilter>("all");
   const [storefrontFilter, setStorefrontFilter] = useState<StorefrontFilter>("all");
   const [showMovements, setShowMovements] = useState(true);
+  // Custom profile feature "sellingValueOnly": this location's own stock at selling price, no costs.
+  const sellingOnly = useSellingValueOnly();
+  const sellingPercent = (row: LocationProductRow): string =>
+    `${(section.retailValueCents > 0 ? (row.ownRetailValueCents / section.retailValueCents) * 100 : 0).toFixed(1)}%`;
 
   const visibleRows = useMemo(
     () => (section.isMainStore ? filterMainStoreRows(section.products, mainStoreFilter) : filterStorefrontRows(section.products, storefrontFilter)),
@@ -112,7 +117,7 @@ export function LocationInventorySection({
         {exportRequest && <ReportExportMenu request={exportRequest} />}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className={cn("mt-3 grid grid-cols-2 gap-2", sellingOnly ? "sm:grid-cols-4" : "sm:grid-cols-5")}>
         <div className="rounded-md border border-line bg-soft/60 px-3 py-2">
           <p className="text-[9px] font-bold uppercase tracking-wide text-muted">Products</p>
           <p className="mt-0.5 text-lg font-bold tabular-nums text-ink">{section.productCount}</p>
@@ -129,10 +134,12 @@ export function LocationInventorySection({
             {section.outOfStockCount}
           </p>
         </div>
-        <div className="rounded-md border border-line bg-soft/60 px-3 py-2">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-muted">Stock Value (Buying)</p>
-          <p className="mt-0.5 text-lg font-bold tabular-nums text-ink">{money(section.stockValueCents)}</p>
-        </div>
+        {!sellingOnly && (
+          <div className="rounded-md border border-line bg-soft/60 px-3 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-muted">Stock Value (Buying)</p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums text-ink">{money(section.stockValueCents)}</p>
+          </div>
+        )}
         <div className="rounded-md border border-line bg-soft/60 px-3 py-2">
           <p className="text-[9px] font-bold uppercase tracking-wide text-muted">Stock Value (Selling)</p>
           <p className="mt-0.5 text-lg font-bold tabular-nums text-ink">{money(section.retailValueCents)}</p>
@@ -201,7 +208,7 @@ export function LocationInventorySection({
         <p className="mt-4 text-sm font-semibold text-muted">No products match this filter.</p>
       ) : (
         <>
-          {showMainStoreReference && (
+          {showMainStoreReference && !sellingOnly && (
             <p className="mt-3 text-[11px] font-semibold text-muted">
               Value and % below combine this shop&rsquo;s own stock with Main Store&rsquo;s stock of the same product —
               the Stock Value tile above is this shop&rsquo;s own stock only.
@@ -226,7 +233,7 @@ export function LocationInventorySection({
                   {section.isMainStore && (
                     <th className="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider">Qty in Storefronts</th>
                   )}
-                  <th className="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider">Unit Cost</th>
+                  <th className="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider">{sellingOnly ? "Unit Price" : "Unit Cost"}</th>
                   <th className="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider">Value</th>
                   <th className="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider">%</th>
                 </tr>
@@ -262,9 +269,9 @@ export function LocationInventorySection({
                         <Severity isLow={row.storefrontIsLow ?? false} isOutOfStock={row.storefrontIsOutOfStock ?? false} tone="shop" />
                       </td>
                     )}
-                    <td className="px-3 py-2 text-right tabular-nums text-muted">{money(row.buyingPriceCents)}</td>
-                    <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{money(row.valueCents)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-muted">{row.percentOfLocationValue.toFixed(1)}%</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-muted">{money(sellingOnly ? row.sellingPriceCents : row.buyingPriceCents)}</td>
+                    <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{money(sellingOnly ? row.ownRetailValueCents : row.valueCents)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-muted">{sellingOnly ? sellingPercent(row) : `${row.percentOfLocationValue.toFixed(1)}%`}</td>
                   </tr>
                 ))}
               </tbody>

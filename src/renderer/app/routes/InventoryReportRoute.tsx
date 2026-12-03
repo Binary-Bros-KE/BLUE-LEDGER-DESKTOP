@@ -4,6 +4,7 @@ import { Boxes, Loader2 } from "lucide-react";
 import { ReportExportMenu } from "@renderer/shared/components/ReportExportMenu";
 import { ReportStorefrontFilter } from "@renderer/shared/components/ReportStorefrontFilter";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
+import { useSellingValueOnly } from "@renderer/shared/hooks/use-selling-value-only";
 import { useReportLocationFilter } from "@renderer/shared/hooks/use-report-location-filter";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { formatCents } from "@renderer/shared/lib/money";
@@ -22,6 +23,10 @@ function money(cents: number): string {
   return formatCents(cents);
 }
 
+function percentOf(cents: number, totalCents: number): string {
+  return `${(totalCents > 0 ? (cents / totalCents) * 100 : 0).toFixed(1)}%`;
+}
+
 function productRowTone(row: LocationProductRow, isMainStore: boolean): "danger" | "warning" | undefined {
   if (isMainStore) {
     if (row.storefrontIsOutOfStock) return "danger";
@@ -34,8 +39,9 @@ function productRowTone(row: LocationProductRow, isMainStore: boolean): "danger"
 }
 
 /** One location's own tiles + product table, as export sections — reused both for the full,
- * every-location report and for a single storefront's own scoped export button. */
-function buildLocationExportSections(section: LocationInventorySectionData): ReportExportSection[] {
+ * every-location report and for a single storefront's own scoped export button. sellingOnly (custom
+ * profile feature "sellingValueOnly"): selling price and value only, no cost or margin. */
+function buildLocationExportSections(section: LocationInventorySectionData, sellingOnly: boolean): ReportExportSection[] {
   const showMainStoreReference = !section.isMainStore && section.products.some((p) => p.mainStoreQuantity !== null);
 
   const columns = [
@@ -49,10 +55,14 @@ function buildLocationExportSections(section: LocationInventorySectionData): Rep
       : []),
     { key: "qty", header: section.isMainStore ? "Qty in Store" : "Qty Available Here", align: "right" as const },
     ...(section.isMainStore ? [{ key: "storefrontQty", header: "Qty in Storefronts", align: "right" as const }] : []),
-    { key: "unitCost", header: "Unit Cost", align: "right" as const },
-    { key: "value", header: "Value (Buying)", align: "right" as const },
+    ...(sellingOnly
+      ? [{ key: "unitPrice", header: "Unit Price", align: "right" as const }]
+      : [
+          { key: "unitCost", header: "Unit Cost", align: "right" as const },
+          { key: "value", header: "Value (Buying)", align: "right" as const }
+        ]),
     { key: "retail", header: "Value (Selling)", align: "right" as const },
-    { key: "margin", header: "Margin", align: "right" as const },
+    ...(sellingOnly ? [] : [{ key: "margin", header: "Margin", align: "right" as const }]),
     { key: "percent", header: "%", align: "right" as const }
   ];
 
@@ -64,7 +74,7 @@ function buildLocationExportSections(section: LocationInventorySectionData): Rep
         { label: "Products", value: String(section.productCount) },
         { label: "Low Stock", value: String(section.lowStockCount) },
         { label: "Out of Stock", value: String(section.outOfStockCount) },
-        { label: "Stock Value (Buying)", value: money(section.stockValueCents) },
+        ...(sellingOnly ? [] : [{ label: "Stock Value (Buying)", value: money(section.stockValueCents) }]),
         { label: "Stock Value (Selling)", value: money(section.retailValueCents) }
       ]
     },
@@ -82,11 +92,14 @@ function buildLocationExportSections(section: LocationInventorySectionData): Rep
           qty: String(row.quantity),
           storefrontQty: row.storefrontTotalQuantity !== null ? String(row.storefrontTotalQuantity) : "—",
           unitCost: money(row.buyingPriceCents),
+          unitPrice: money(row.sellingPriceCents),
           // This location's own stock only, so the table adds up to its Stock Value tiles above.
           value: money(row.ownValueCents),
           retail: money(row.ownRetailValueCents),
           margin: money(row.ownRetailValueCents - row.ownValueCents),
-          percent: `${(section.stockValueCents > 0 ? (row.ownValueCents / section.stockValueCents) * 100 : 0).toFixed(1)}%`,
+          percent: sellingOnly
+            ? percentOf(row.ownRetailValueCents, section.retailValueCents)
+            : percentOf(row.ownValueCents, section.stockValueCents),
           ...(tone ? { _tone: tone } : {})
         };
       })
@@ -101,6 +114,7 @@ export function InventoryReportRoute(): React.JSX.Element {
   const { can } = usePermissions();
   const canExport = can("reports", "export");
   const locationFilter = useReportLocationFilter();
+  const sellingOnly = useSellingValueOnly();
   const [activeTab, setActiveTab] = useState<InventoryReportTab>("live");
   const [data, setData] = useState<InventoryReportData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -141,18 +155,20 @@ export function InventoryReportRoute(): React.JSX.Element {
       map.set(section.locationId, {
         module: "reports",
         title: `Inventory Report — ${section.locationName}`,
-        sections: buildLocationExportSections(section),
+        sections: buildLocationExportSections(section, sellingOnly),
         orientation: "portrait",
         fileBaseName: `InventoryReport_${section.locationName.replace(/[^a-z0-9]+/gi, "_")}_${dateSuffix}`
       });
     }
     return map;
-  }, [data]);
+  }, [data, sellingOnly]);
 
   const reportExportRequest = useMemo<ReportExportRequest | null>(() => {
     if (!data) return null;
 
-    const locationSections: ReportExportSection[] = data.sections.flatMap(buildLocationExportSections);
+    const locationSections: ReportExportSection[] = data.sections.flatMap((section) => buildLocationExportSections(section, sellingOnly));
+    const retailByLocation = data.locationValueBreakdown.reduce((sum, entry) => sum + entry.retailValueCents, 0);
+    const retailByCategory = data.categoryValueBreakdown.reduce((sum, entry) => sum + entry.retailValueCents, 0);
 
     const rawSections: Array<ReportExportSection | false> = [
       {
@@ -178,8 +194,15 @@ export function InventoryReportRoute(): React.JSX.Element {
             value: String(data.overview.outOfStockProductCount),
             caption: "Distinct products at zero anywhere — store or storefront"
           },
-          { tone: "success", label: "Stock Value (Buying)", value: money(data.overview.totalStockValueCents), caption: "Every unit, at buying price" },
-          { tone: "teal", label: "Stock Value (Selling)", value: money(data.overview.totalRetailValueCents), caption: "The same units, at selling price" }
+          ...(sellingOnly
+            ? []
+            : [{ tone: "success" as const, label: "Stock Value (Buying)", value: money(data.overview.totalStockValueCents), caption: "Every unit, at buying price" }]),
+          {
+            tone: "teal",
+            label: "Stock Value (Selling)",
+            value: money(data.overview.totalRetailValueCents),
+            caption: sellingOnly ? "Every unit, at selling price" : "The same units, at selling price"
+          }
         ]
       },
       data.locationValueBreakdown.length > 0 && {
@@ -188,7 +211,7 @@ export function InventoryReportRoute(): React.JSX.Element {
         columns: [
           { key: "location", header: "Location" },
           { key: "units", header: "Units", align: "right" },
-          { key: "value", header: "Value (Buying)", align: "right" },
+          ...(sellingOnly ? [] : [{ key: "value", header: "Value (Buying)", align: "right" as const }]),
           { key: "retail", header: "Value (Selling)", align: "right" },
           { key: "percent", header: "% of Total", align: "right" }
         ],
@@ -197,7 +220,7 @@ export function InventoryReportRoute(): React.JSX.Element {
           units: String(entry.totalUnits),
           value: money(entry.valueCents),
           retail: money(entry.retailValueCents),
-          percent: `${entry.percentOfTotal.toFixed(1)}%`
+          percent: sellingOnly ? percentOf(entry.retailValueCents, retailByLocation) : `${entry.percentOfTotal.toFixed(1)}%`
         }))
       },
       data.categoryValueBreakdown.length > 0 && {
@@ -206,7 +229,7 @@ export function InventoryReportRoute(): React.JSX.Element {
         columns: [
           { key: "category", header: "Category" },
           { key: "units", header: "Units", align: "right" },
-          { key: "value", header: "Value (Buying)", align: "right" },
+          ...(sellingOnly ? [] : [{ key: "value", header: "Value (Buying)", align: "right" as const }]),
           { key: "retail", header: "Value (Selling)", align: "right" },
           { key: "percent", header: "% of Total", align: "right" }
         ],
@@ -215,7 +238,7 @@ export function InventoryReportRoute(): React.JSX.Element {
           units: String(entry.quantity),
           value: money(entry.valueCents),
           retail: money(entry.retailValueCents),
-          percent: `${entry.percentOfTotal.toFixed(1)}%`
+          percent: sellingOnly ? percentOf(entry.retailValueCents, retailByCategory) : `${entry.percentOfTotal.toFixed(1)}%`
         }))
       },
       ...locationSections
@@ -229,7 +252,7 @@ export function InventoryReportRoute(): React.JSX.Element {
       orientation: "portrait",
       fileBaseName: `InventoryReport_${new Date().toISOString().slice(0, 10)}`
     };
-  }, [data]);
+  }, [data, sellingOnly]);
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="mt-6 space-y-5 pb-10">
@@ -289,17 +312,23 @@ export function InventoryReportRoute(): React.JSX.Element {
           {data && (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <OverviewCard
-                  tone="success"
-                  label="Stock Value (Buying)"
-                  displayValue={money(data.overview.totalStockValueCents)}
-                  formula="Every unit, every location, at buying price"
-                />
+                {!sellingOnly && (
+                  <OverviewCard
+                    tone="success"
+                    label="Stock Value (Buying)"
+                    displayValue={money(data.overview.totalStockValueCents)}
+                    formula="Every unit, every location, at buying price"
+                  />
+                )}
                 <OverviewCard
                   tone="teal"
                   label="Stock Value (Selling)"
                   displayValue={money(data.overview.totalRetailValueCents)}
-                  formula={`The same units at selling price · ${money(data.overview.totalRetailValueCents - data.overview.totalStockValueCents)} potential margin`}
+                  formula={
+                    sellingOnly
+                      ? "Every unit, every location, at selling price"
+                      : `The same units at selling price · ${money(data.overview.totalRetailValueCents - data.overview.totalStockValueCents)} potential margin`
+                  }
                 />
                 <OverviewCard
                   tone="primary"

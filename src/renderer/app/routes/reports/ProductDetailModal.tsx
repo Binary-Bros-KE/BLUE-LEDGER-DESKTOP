@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Modal } from "@renderer/shared/components/Modal";
+import { useSellingValueOnly } from "@renderer/shared/hooks/use-selling-value-only";
 import { cn } from "@renderer/shared/lib/cn";
 import { formatCents } from "@renderer/shared/lib/money";
 import type { LocationInventorySection } from "@shared/types/inventory-report";
@@ -31,6 +32,8 @@ export function ProductDetailModal({
   sections: LocationInventorySection[];
   onClose: () => void;
 }): React.JSX.Element {
+  // Custom profile feature "sellingValueOnly": priced and valued at selling price, no cost.
+  const sellingOnly = useSellingValueOnly();
   const details = useMemo(() => {
     if (!productId) return null;
     const matches = sections
@@ -45,13 +48,14 @@ export function ProductDetailModal({
 
     const first = matches[0]!.row;
     const totalQuantity = matches.reduce((sum, entry) => sum + entry.row.quantity, 0);
-    const totalValueCents = matches.reduce((sum, entry) => sum + entry.row.quantity * entry.row.buyingPriceCents, 0);
+    const unitPrice = (row: (typeof sections)[number]["products"][number]): number => (sellingOnly ? row.sellingPriceCents : row.buyingPriceCents);
+    const totalValueCents = matches.reduce((sum, entry) => sum + entry.row.quantity * unitPrice(entry.row), 0);
 
     return {
       productName: first.productName,
       sku: first.sku,
       categoryName: first.categoryName,
-      buyingPriceCents: first.buyingPriceCents,
+      unitPriceCents: unitPrice(first),
       totalQuantity,
       totalValueCents,
       locations: matches.map((entry) => ({
@@ -60,10 +64,10 @@ export function ProductDetailModal({
         quantity: entry.row.quantity,
         isLow: entry.row.isLow,
         isOutOfStock: entry.row.isOutOfStock,
-        valueCents: entry.row.quantity * entry.row.buyingPriceCents,
+        valueCents: entry.row.quantity * unitPrice(entry.row),
       })),
     };
-  }, [productId, sections]);
+  }, [productId, sections, sellingOnly]);
 
   return (
     <Modal open={productId !== null && details !== null} onClose={onClose} title={details?.productName ?? "Product"} widthClassName="max-w-xl">
@@ -79,8 +83,8 @@ export function ProductDetailModal({
               <p className="mt-0.5 text-sm font-bold text-ink">{details.categoryName ?? "—"}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Unit Cost</p>
-              <p className="mt-0.5 text-sm font-bold text-ink">{money(details.buyingPriceCents)}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{sellingOnly ? "Unit Price" : "Unit Cost"}</p>
+              <p className="mt-0.5 text-sm font-bold text-ink">{money(details.unitPriceCents)}</p>
             </div>
           </div>
 
