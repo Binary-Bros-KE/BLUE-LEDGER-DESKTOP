@@ -108,12 +108,13 @@ export function GoodsReceivedRoute(): React.JSX.Element {
     (locations.length > 0 && !locations.some((location) => location.id === ownBranchId && isStorefrontType(location.locationType)));
   const [requests, setRequests] = useState<GoodsReceiptRequest[]>([]);
 
-  // Waiting ones first, then the latest few decided (a sender sees what became of theirs). Online only.
+  // Waiting ones first, then the latest few rejected (a sender sees why). An approved one is its Goods
+  // Received note in the list below, so it isn't shown twice. Online only.
   const loadRequests = useCallback(async () => {
     if (!approvals) return;
     try {
       const all = await window.blueLedger.stockReceipt.requests();
-      setRequests([...all.filter((r) => r.status === "pending"), ...all.filter((r) => r.status !== "pending").slice(0, 5)]);
+      setRequests([...all.filter((r) => r.status === "pending"), ...all.filter((r) => r.status === "rejected").slice(0, 5)]);
     } catch {
       setRequests([]);
     }
