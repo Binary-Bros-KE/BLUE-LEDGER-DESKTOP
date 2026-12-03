@@ -179,3 +179,19 @@ export type OrderReleaseInput = {
   physicalAddress: string;
   notes: string;
 };
+
+/** The phone dashboard's figures for a business with salesOnApproval (SERVER POST
+ * /order-requests/dashboard): every order counts the day it is approved, paid or not. */
+export type ApprovedSalesDashboard = {
+  overview: {
+    totalRevenueCents: number;
+    moneyInCents: number;
+    moneyInCount: number;
+    moneyMovementCount: number;
+    totalExpensesCents: number;
+    netProfitCents: number;
+    transactionCount: number;
+    topProducts: Array<{ productId: string; productName: string; quantitySold: number; revenueCents: number }>;
+  };
+  byEmployee: Array<{ employeeId: string; employeeName: string; revenueCents: number }>;
+};

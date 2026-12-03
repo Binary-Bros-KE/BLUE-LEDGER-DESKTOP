@@ -3,6 +3,7 @@ import type { AfterSalesCase, AfterSalesLookups } from "./after-sales";
 import type { PaymentDateRange } from "../lib/payment-date-filter";
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
 import type {
+  ApprovedSalesDashboard,
   OrderReleaseInput,
   OrderRequestContent,
   OrderRequestDetail,
@@ -155,6 +156,7 @@ export type IpcInvokeMap = {
   "order-request:proof-add": { args: [string, string]; result: OrderRequestDetail };
   "order-request:proof-remove": { args: [string, string]; result: OrderRequestDetail };
   "order-request:proof-image": { args: [string, string]; result: string };
+  "order-request:dashboard": { args: [string]; result: ApprovedSalesDashboard };
   "app:get-context": {
     args: [];
     result: AppContext;
@@ -2525,6 +2527,7 @@ export type BlueLedgerApi = {
     addProof: (id: string, image: string) => Promise<OrderRequestDetail>;
     removeProof: (id: string, proofId: string) => Promise<OrderRequestDetail>;
     proofImage: (id: string, proofId: string) => Promise<string>;
+    dashboard: (today: string) => Promise<ApprovedSalesDashboard>;
   };
   report: {
     salesFinancialOverview: (range: DateRangeInput) => Promise<SalesFinancialOverview>;

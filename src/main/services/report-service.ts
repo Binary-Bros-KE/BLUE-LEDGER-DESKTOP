@@ -3,6 +3,8 @@ import { mpesaStatusForCode, parseMpesaVerifications } from "@shared/lib/mpesa-v
 import * as locationRepository from "@main/database/repositories/location-repository";
 import * as purchaseRepository from "@main/database/repositories/purchase-repository";
 import * as reportRepository from "@main/database/repositories/report-repository";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import type { CompletedSaleRow, InvoicePaymentCandidateRow, PurchasePaymentCandidateRow, SaleItemProfitRow } from "@main/database/repositories/report-repository";
 import {
   getCurrentBranchScope,
@@ -672,7 +674,15 @@ export function getSalesTransactions(input: unknown): SalesTransactionRow[] {
   const { tenantId } = getCurrentTenant();
   const locationId = resolveReportLocationScope(explicitLocationId);
 
-  const rows = reportRepository.findCompletedSaleRows(tenantId, locationId, startOfDayIso(startDate), startOfDayIso(addDaysIso(endDate, 1)));
+  // salesOnApproval (custom profile): an order counts the day it is approved, paid or not.
+  const onApproval = hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "salesOnApproval");
+  const rows = reportRepository.findCompletedSaleRows(
+    tenantId,
+    locationId,
+    startOfDayIso(startDate),
+    startOfDayIso(addDaysIso(endDate, 1)),
+    onApproval
+  );
 
   return rows.map((row) => ({
     id: row.id,

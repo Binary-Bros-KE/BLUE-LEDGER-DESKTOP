@@ -12,6 +12,9 @@ import { PendingStockRequestsCard } from "@renderer/app/routes/dashboard/Pending
 import { SyncStatusCard } from "@renderer/app/routes/dashboard/SyncStatusCard";
 import { OverviewCard } from "@renderer/app/routes/reports/FinancialOverviewCards";
 import { todayIso } from "@renderer/app/routes/reports/salesReportDate";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import type { ApprovedSalesDashboard } from "@shared/types/order-request";
 import type { PendingSaleListItem } from "@shared/types/sale";
 import type { SalesByEmployeeRow, SalesByStorefrontFinancials, SalesFinancialOverview, SalesTransactionRow } from "@shared/types/report";
 
@@ -39,6 +42,8 @@ type BusinessData = {
   pendingApprovalsCount: number;
   dueRecurringBillsCount: number;
   dueRecurringBillsTotalCents: number;
+  /** salesOnApproval: the phone's figures from the cloud; null when offline (this PC's own then). */
+  approved: ApprovedSalesDashboard | null;
 };
 
 /** Shared by both the Super Admin and Manager dashboards — identical widgets,
@@ -51,6 +56,11 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
   const [data, setData] = useState<BusinessData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Custom profile features: orders count the day they are approved (the figures come from the
+  // cloud, as on the phone), and the simple dashboard shows Revenue, Money In and Expenses only.
+  const profiles = useAppStore((state) => state.context?.tenant?.customProfiles);
+  const onApproval = hasProfileFeature(profiles, "salesOnApproval");
+  const simpleDashboard = hasProfileFeature(profiles, "simpleDashboard");
 
   useEffect(() => {
     let cancelled = false;
@@ -71,6 +81,7 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
           voids,
           returns,
           recurringBills,
+          approved,
         ] = await Promise.all([
           window.blueLedger.report.salesFinancialOverview(range),
           window.blueLedger.report.salesTransactions(range),
@@ -81,6 +92,7 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
           window.blueLedger.saleVoid.list(),
           window.blueLedger.saleReturn.list(),
           window.blueLedger.recurringBill.list().catch(() => []),
+          onApproval ? window.blueLedger.orderRequest.dashboard(today).catch(() => null) : Promise.resolve(null),
         ]);
 
         if (cancelled) return;
@@ -108,6 +120,7 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
             voids.filter((v) => v.status === "pending_approval").length + returns.filter((r) => r.status === "pending_approval").length,
           dueRecurringBillsCount: dueRecurringBills.length,
           dueRecurringBillsTotalCents: dueRecurringBills.reduce((sum, bill) => sum + bill.amountCents, 0),
+          approved,
         });
       } catch (err) {
         if (!cancelled) {
@@ -122,12 +135,13 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
     return () => {
       cancelled = true;
     };
-  }, [isBusinessWide]);
+  }, [isBusinessWide, onApproval]);
 
   const heldSalesValueCents = useMemo(() => (data?.heldSales ?? []).reduce((sum, s) => sum + s.grandTotalCents, 0), [data]);
 
   const employeeBars = useMemo(
-    () => (data?.byEmployee ?? []).map((row) => ({ key: row.employeeId, label: row.employeeName, value: row.revenueCents })),
+    () =>
+      (data?.approved?.byEmployee ?? data?.byEmployee ?? []).map((row) => ({ key: row.employeeId, label: row.employeeName, value: row.revenueCents })),
     [data]
   );
 
@@ -143,21 +157,66 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
     );
   }
 
+  const topProducts = data.approved?.overview.topProducts ?? data.overview.topProducts;
+
   return (
     <DashboardShell
       main={
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <OverviewCard tone="primary" label="Total Revenue" valueCents={data.overview.totalRevenueCents} formula="Cash received today" footnote="So far today" />
-            <OverviewCard tone="teal" label="Transactions" displayValue={String(data.overview.transactionCount)} formula="Completed sales today" footnote="So far today" />
-            <OverviewCard
-              tone={data.overview.netProfitCents >= 0 ? "success" : "danger"}
-              label="Net Profit"
-              valueCents={data.overview.netProfitCents}
-              formula="Net Revenue − Total Expenses"
-              footnote="So far today"
-            />
-          </div>
+          {data.approved ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <OverviewCard
+                tone="primary"
+                label="Total Revenue"
+                valueCents={data.approved.overview.totalRevenueCents}
+                formula="Orders approved + cash sales, paid or not"
+                footnote="So far today"
+              />
+              <OverviewCard
+                tone="teal"
+                label="Money In"
+                valueCents={data.approved.overview.moneyInCents}
+                formula={`${data.approved.overview.moneyInCount} payments received, old balances included`}
+                footnote="So far today"
+              />
+              {simpleDashboard ? (
+                <OverviewCard
+                  tone="danger"
+                  label="Total Expenses"
+                  valueCents={data.approved.overview.totalExpensesCents}
+                  formula="Approved expenses today"
+                  footnote="So far today"
+                />
+              ) : (
+                <OverviewCard
+                  tone={data.approved.overview.netProfitCents >= 0 ? "success" : "danger"}
+                  label="Net Profit"
+                  valueCents={data.approved.overview.netProfitCents}
+                  formula="Net Revenue − Total Expenses"
+                  footnote="So far today"
+                />
+              )}
+            </div>
+          ) : (
+            <>
+              {onApproval && (
+                <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-xs font-bold text-warning">
+                  Offline: these figures count only money received on this PC. Approved orders show once it is back online.
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <OverviewCard tone="primary" label="Total Revenue" valueCents={data.overview.totalRevenueCents} formula="Cash received today" footnote="So far today" />
+                <OverviewCard tone="teal" label="Transactions" displayValue={String(data.overview.transactionCount)} formula="Completed sales today" footnote="So far today" />
+                <OverviewCard
+                  tone={data.overview.netProfitCents >= 0 ? "success" : "danger"}
+                  label="Net Profit"
+                  valueCents={data.overview.netProfitCents}
+                  formula="Net Revenue − Total Expenses"
+                  footnote="So far today"
+                />
+              </div>
+            </>
+          )}
 
           {isBusinessWide && (
             <div className="rounded-lg border border-line bg-white">
@@ -260,11 +319,11 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
 
           <div className="rounded-lg border border-line bg-white p-4">
             <h3 className="text-sm font-extrabold text-ink">Top 10 selling products today</h3>
-            {data.overview.topProducts.length === 0 ? (
+            {topProducts.length === 0 ? (
               <p className="mt-4 text-sm font-semibold text-muted">No products sold yet today.</p>
             ) : (
               <ol className="mt-3 space-y-2">
-                {data.overview.topProducts.map((product, index) => (
+                {topProducts.map((product, index) => (
                   <li key={product.productId} className="flex items-start justify-between gap-3 text-sm">
                     <div className="flex min-w-0 items-start gap-2">
                       <span className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-soft text-[10px] font-extrabold text-muted">

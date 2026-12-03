@@ -58,13 +58,15 @@ export type CompletedSaleRow = {
  * Every completed retail/wholesale/invoice sale whose completed_at falls in
  * [startIso, endIsoExclusive) — excluding sales with an approved void,
  * cancelled invoices, and invoices that haven't received any payment yet.
- * Pass null for locationId to include every branch.
+ * Pass null for locationId to include every branch. includeUnpaidInvoices keeps unpaid invoices
+ * (salesOnApproval: an order counts the day it is approved).
  */
 export function findCompletedSaleRows(
   tenantId: string,
   locationId: string | null,
   startIso: string,
-  endIsoExclusive: string
+  endIsoExclusive: string,
+  includeUnpaidInvoices = false
 ): CompletedSaleRow[] {
   return getDatabase()
     .prepare(
@@ -103,7 +105,7 @@ export function findCompletedSaleRows(
         AND s.transaction_type IN ('retail_sale', 'wholesale_sale', 'invoice')
         AND s.is_balance_forward = 0
         AND s.payment_status != 'cancelled'
-        AND ${EXCLUDE_UNPAID_INVOICES}
+        AND ${includeUnpaidInvoices ? "1 = 1" : EXCLUDE_UNPAID_INVOICES}
         AND s.completed_at >= ? AND s.completed_at < ?
         AND (? IS NULL OR s.location_id = ?)
         AND ${EXCLUDE_VOIDED}

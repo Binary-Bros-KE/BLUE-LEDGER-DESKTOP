@@ -5,6 +5,7 @@ import { getCurrentEmployeeId } from "@main/services/auth-service";
 import { API_BASE_URL } from "@main/services/license-service";
 import { getCloudIdentity, pullDeltas, resolveCloudRef, resolveLocalRef } from "@main/services/sync-engine";
 import type {
+  ApprovedSalesDashboard,
   OrderReleaseInput,
   OrderRequestContent,
   OrderRequestDetail,
@@ -154,6 +155,18 @@ export async function releaseOrderRequest(id: string, input: OrderReleaseInput):
   const detail = localDetail(await call<OrderRequestDetail>("/release", { id, input }));
   pullSoon();
   return detail;
+}
+
+/** Today's dashboard figures with salesOnApproval, the same as the phone's (SERVER
+ * mobile-sales-report-service.ts). Online only: the dashboard falls back to this PC's own figures. */
+export async function approvedSalesDashboard(today: string): Promise<ApprovedSalesDashboard> {
+  const result = await call<ApprovedSalesDashboard>("/dashboard", {
+    input: { mode: "daily", anchor: today, timezoneOffsetMinutes: new Date().getTimezoneOffset() }
+  });
+  return {
+    ...result,
+    byEmployee: result.byEmployee.map((row) => ({ ...row, employeeId: resolveLocalRef("employees", row.employeeId) as string }))
+  };
 }
 
 /** A customer's balance history (SERVER customer-balance-history-service.ts). Online only. */
