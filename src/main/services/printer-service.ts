@@ -1295,7 +1295,7 @@ function buildInvoiceHtml(
           ${business.invoiceHeader ? `<p class="muted">${escapeHtml(business.invoiceHeader)}</p>` : ""}
         </div>
         <div>
-          <p class="invoice-title">INVOICE</p>
+          <p class="invoice-title" data-no-relabel>INVOICE</p>
           <p class="muted" style="text-align:right;">${escapeHtml(sale.invoiceNumber ?? "-")}</p>
           <div style="text-align:right;"><span class="badge">${escapeHtml(paymentStatusLabel(sale.paymentStatus))}</span></div>
         </div>

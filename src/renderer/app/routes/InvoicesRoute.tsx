@@ -273,6 +273,8 @@ export function InvoicesRoute(): React.JSX.Element {
   // Custom profile feature "plainOrderDocuments": an order request never shows the tax breakdown or
   // the storefront's details, and its form doesn't offer either switch (SERVER enforces it too).
   const plainOrder = orderMode && hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
+  // Every invoice of such a business is plain: the switches are never shown.
+  const plainDocs = hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
   // Custom profile feature "formDeliveryNote": an order's delivery also takes the Logistic Details,
   // which the storekeeper finds prefilled when dispatching.
   const formNote = orderMode && hasProfileFeature(tenantContext?.customProfiles, "formDeliveryNote");
@@ -2247,6 +2249,9 @@ export function InvoicesRoute(): React.JSX.Element {
               </div>
             </div>
 
+            {/* Custom profile feature "plainOrderDocuments": always off, never offered. */}
+            {!plainDocs && (
+<>
             <div className="mt-4">
               <CheckboxField
                 label="Include tax information"
@@ -2264,6 +2269,8 @@ export function InvoicesRoute(): React.JSX.Element {
                 onChange={(checked) => void handleToggleBusinessInfo(checked)}
               />
             </div>
+</>
+)}
 
             <div className="mt-4">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Products</p>

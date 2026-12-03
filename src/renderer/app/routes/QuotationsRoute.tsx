@@ -181,6 +181,8 @@ export function QuotationsRoute(): React.JSX.Element {
   // Customer Order Requests: no quotation → sale, and quotation → invoice only for approvers (main's
   // order-approvals-guard.ts refuses both otherwise).
   const orderApprovals = hasProfileFeature(tenantContext?.customProfiles, "orderApprovals");
+  // Custom profile feature "plainOrderDocuments": no tax breakdown or storefront details, never offered.
+  const plainDocs = hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
   const canDirectInvoice = !orderApprovals || can("order_requests", "approve");
   const showStorefrontFilter = session?.branch == null;
   const canCreate = can("quotations", "create");
@@ -1217,8 +1219,8 @@ export function QuotationsRoute(): React.JSX.Element {
       // Blank = no expiry; the quotation never goes "expired" on its own.
       validUntil: createValidUntil.trim() ? createValidUntil : null,
       notes: createNotes,
-      includeTaxBreakdown: createIncludeTaxBreakdown,
-      includeBusinessInfo: createIncludeBusinessInfo,
+      includeTaxBreakdown: plainDocs ? false : createIncludeTaxBreakdown,
+      includeBusinessInfo: plainDocs ? false : createIncludeBusinessInfo,
       locationId: session && !session.branch ? createStorefrontId : undefined,
       items: createItems.map((line) => ({
         productId: line.productId,
@@ -1599,6 +1601,8 @@ export function QuotationsRoute(): React.JSX.Element {
               </div>
             </div>
 
+            {!plainDocs && (
+<>
             <div className="mt-4">
               <CheckboxField
                 label="Include tax information"
@@ -1616,6 +1620,8 @@ export function QuotationsRoute(): React.JSX.Element {
                 onChange={(checked) => void handleToggleBusinessInfo(checked)}
               />
             </div>
+</>
+)}
 
             <div className="mt-4">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Products</p>
@@ -2504,6 +2510,9 @@ export function QuotationsRoute(): React.JSX.Element {
             ))}
           </div>
 
+          {/* Custom profile feature "plainOrderDocuments": always off, never offered. */}
+          {!plainDocs && (
+<>
           <div className="mt-4">
             <CheckboxField
               label="Include tax information"
@@ -2521,6 +2530,8 @@ export function QuotationsRoute(): React.JSX.Element {
               onChange={setCreateIncludeBusinessInfo}
             />
           </div>
+</>
+)}
 
           <ExtraChargesSection
             serviceCharges={createServiceCharges}

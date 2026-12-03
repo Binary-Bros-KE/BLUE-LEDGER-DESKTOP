@@ -13,6 +13,7 @@ import { groupItemsBySections } from "@shared/lib/document-sections";
 import { computeAddedTaxCents, withTaxableServiceCharges } from "@shared/lib/tax-calculation";
 import type { Sale } from "@shared/types/sale";
 import type { TenantContext } from "@shared/types/tenant";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -37,6 +38,8 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
   // Toggleable even after the invoice already exists — see ReceiptPreview's own identical field.
   const [includeTaxBreakdown, setIncludeTaxBreakdown] = useState(sale.includeTaxBreakdown);
   const [togglingTax, setTogglingTax] = useState(false);
+  // Custom profile feature "plainOrderDocuments": no tax breakdown or storefront details, never offered.
+  const plainDocs = hasProfileFeature(tenant.customProfiles, "plainOrderDocuments");
   const [includeBusinessInfo, setIncludeBusinessInfo] = useState(sale.includeBusinessInfo);
   const [togglingBusinessInfo, setTogglingBusinessInfo] = useState(false);
 
@@ -221,6 +224,9 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
         </table>
       </div>
 
+      {/* Custom profile feature "plainOrderDocuments": always off, never offered. */}
+      {!plainDocs && (
+<>
       <div className={cn("mt-3 rounded-lg border border-line bg-soft/60 px-3 py-2.5", togglingTax && "pointer-events-none opacity-60")}>
         <CheckboxField
           label="Include tax information"
@@ -238,6 +244,8 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           onChange={(checked) => void handleToggleBusinessInfo(checked)}
         />
       </div>
+</>
+)}
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         <Button
