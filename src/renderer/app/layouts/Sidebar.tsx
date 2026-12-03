@@ -70,7 +70,7 @@ export function Sidebar(): React.JSX.Element {
           ...group,
           items: group.items.map((item) => orderApprovals && item.key === "invoices" ? { ...item, label: "Customer Order Request" } : item).filter(
             (item) =>
-              canViewNavItem(item, can) &&
+              canViewNavItem(item, can, orderApprovals) &&
               (!orderApprovals || !HIDDEN_WITH_ORDER_APPROVALS.has(item.key)) &&
               (!expenseApprovals || !HIDDEN_WITH_EXPENSE_APPROVALS.has(item.key)) &&
               (!DROPSHIP_KEYS.has(item.key) || hasDropship) &&

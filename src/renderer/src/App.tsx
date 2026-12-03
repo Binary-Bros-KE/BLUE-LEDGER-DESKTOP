@@ -150,7 +150,7 @@ export function App(): React.JSX.Element {
   const hiddenByOrderApprovals =
     (hasProfileFeature(context?.tenant.customProfiles, "orderApprovals") && HIDDEN_WITH_ORDER_APPROVALS.has(activeNavKey)) ||
     (hasProfileFeature(context?.tenant.customProfiles, "expenseApprovals") && HIDDEN_WITH_EXPENSE_APPROVALS.has(activeNavKey));
-  const hasAccess = !hiddenByOrderApprovals && (isDashboard || canViewNavItem(activeItem, can));
+  const hasAccess = !hiddenByOrderApprovals && (isDashboard || canViewNavItem(activeItem, can, hasProfileFeature(context?.tenant.customProfiles, "orderApprovals")));
 
   return (
     <AppShell>

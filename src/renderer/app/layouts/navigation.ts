@@ -70,10 +70,13 @@ export const HIDDEN_WITH_EXPENSE_APPROVALS = new Set(["local-purchases"]);
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
 export function canViewNavItem(
   item: NavItem,
-  can: (module: PermissionModuleKey, action: "view") => boolean
+  can: (module: PermissionModuleKey, action: "view") => boolean,
+  orderApprovals = false
 ): boolean {
   return (
     item.key === "after-sales" ||
+    // Customer Order Requests live on the Invoices screen: anyone who places or fulfils orders.
+    (orderApprovals && item.key === "invoices" && (can("order_requests", "view") || can("order_fulfilment", "view"))) ||
     can(item.permissionModule, "view") ||
     (item.alsoVisibleWith?.some((module) => can(module, "view")) ?? false)
   );

@@ -8,6 +8,7 @@ import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { formatCents } from "@renderer/shared/lib/money";
 import { showErrorToast } from "@renderer/shared/lib/toast";
 import { useUiStore } from "@renderer/shared/stores/ui-store";
+import { useSellingValueOnly } from "@renderer/shared/hooks/use-selling-value-only";
 import { DashboardActionCard } from "@renderer/app/routes/dashboard/DashboardActionCard";
 import { DashboardShell } from "@renderer/app/routes/dashboard/DashboardShell";
 import { OnlineOrdersCard } from "@renderer/app/routes/dashboard/OnlineOrdersCard";
@@ -17,7 +18,6 @@ import { OverviewCard } from "@renderer/app/routes/reports/FinancialOverviewCard
 import type { InventoryReportData } from "@shared/types/inventory-report";
 import type { MainStoreProductRow } from "@shared/types/main-store";
 import { STOCK_MOVEMENT_TYPE_OPTIONS, type StockMovementType } from "@shared/types/stock-movement";
-import type { OutstandingPurchasesSummary } from "@shared/types/supplier-report";
 
 function money(cents: number): string {
   return formatCents(cents);
@@ -46,7 +46,6 @@ function movementTypeLabel(type: StockMovementType): string {
 type StorekeeperData = {
   inventoryData: InventoryReportData;
   productsNeedingReallocation: MainStoreProductRow[];
-  outstandingPurchases: OutstandingPurchasesSummary;
 };
 
 function SectionHeading({ title, action }: { title: string; action?: { label: string; onClick: () => void } }): React.JSX.Element {
@@ -77,6 +76,7 @@ export function StorekeeperDashboard(): React.JSX.Element {
   const [data, setData] = useState<StorekeeperData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const sellingOnly = useSellingValueOnly();
 
   useEffect(() => {
     let cancelled = false;
@@ -84,10 +84,10 @@ export function StorekeeperDashboard(): React.JSX.Element {
       setLoading(true);
       setError(null);
       try {
-        const [inventoryData, mainStoreRows, outstandingPurchases] = await Promise.all([
+        // A storekeeper on a storefront may not see the Main Store: then there is nothing to reallocate.
+        const [inventoryData, mainStoreRows] = await Promise.all([
           window.blueLedger.report.inventoryData({ locationId: null }),
-          window.blueLedger.mainStore.listProductRows(),
-          window.blueLedger.report.outstandingPurchases({ locationId: null }),
+          window.blueLedger.mainStore.listProductRows().catch(() => []),
         ]);
 
         if (cancelled) return;
@@ -96,7 +96,7 @@ export function StorekeeperDashboard(): React.JSX.Element {
           .filter((row) => row.hasLowStock)
           .sort((a, b) => b.unallocatedQuantity - a.unallocatedQuantity);
 
-        setData({ inventoryData, productsNeedingReallocation, outstandingPurchases });
+        setData({ inventoryData, productsNeedingReallocation });
       } catch (err) {
         if (!cancelled) {
           const message = getErrorMessage(err, "Failed to load the dashboard");
@@ -114,7 +114,9 @@ export function StorekeeperDashboard(): React.JSX.Element {
 
   const mainStoreSection = data?.inventoryData.sections.find((section) => section.isMainStore) ?? null;
   const storefrontSections = data?.inventoryData.sections.filter((section) => !section.isMainStore) ?? [];
-  const seesAllStorefronts = storefrontSections.length > 0;
+  const seesAllStorefronts = Boolean(mainStoreSection) && storefrontSections.length > 0;
+  // The location this storekeeper looks after: the Main Store, else their own storefront.
+  const homeSection = mainStoreSection ?? data?.inventoryData.sections[0] ?? null;
 
   const allocationBars = useMemo(
     () =>
@@ -134,7 +136,7 @@ export function StorekeeperDashboard(): React.JSX.Element {
     return <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{error}</div>;
   }
 
-  if (loading || !data || !mainStoreSection) {
+  if (loading || !data) {
     return (
       <div className="flex min-h-[300px] items-center justify-center text-muted">
         <Loader2 className="size-6 animate-spin" aria-hidden="true" />
@@ -147,18 +149,22 @@ export function StorekeeperDashboard(): React.JSX.Element {
       main={
         <>
           <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            {seesAllStorefronts ? "All storefronts" : mainStoreSection.locationName}
+            {seesAllStorefronts ? "All storefronts" : (homeSection?.locationName ?? "")}
           </p>
 
           <div>
             <SectionHeading
-              title={seesAllStorefronts ? "Stock health, across the business" : "Main Store stock health"}
+              title={seesAllStorefronts ? "Stock health, across the business" : mainStoreSection ? "Main Store stock health" : "Stock health"}
               action={{ label: "Full Inventory Report", onClick: () => setActiveNavKey("reports-inventory") }}
             />
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <OverviewCard tone="primary" label="Distinct Products" displayValue={String(data.inventoryData.overview.distinctProductCount)} formula="Unique SKUs tracked" />
               <OverviewCard tone="teal" label="Total Units" displayValue={String(data.inventoryData.overview.totalUnits)} formula="Every unit on the shelf" />
-              <OverviewCard tone="success" label="Stock Value" valueCents={data.inventoryData.overview.totalStockValueCents} formula="At buying price" />
+              {sellingOnly ? (
+                <OverviewCard tone="success" label="Stock Value" valueCents={data.inventoryData.overview.totalRetailValueCents} formula="At selling price" />
+              ) : (
+                <OverviewCard tone="success" label="Stock Value" valueCents={data.inventoryData.overview.totalStockValueCents} formula="At buying price" />
+              )}
             </div>
           </div>
 
@@ -171,6 +177,8 @@ export function StorekeeperDashboard(): React.JSX.Element {
             </div>
           )}
 
+          {mainStoreSection && (
+          <>
           <div className="rounded-lg border border-line bg-white p-4">
             <SectionHeading title="Allocated to storefronts, awaiting distribution" action={{ label: "Main Store", onClick: () => setActiveNavKey("main-store") }} />
             <p className="mt-1 text-xs font-semibold text-muted">
@@ -235,9 +243,12 @@ export function StorekeeperDashboard(): React.JSX.Element {
             )}
           </div>
 
+          </>
+          )}
+
           <div className="rounded-lg border border-line bg-white">
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <h3 className="text-sm font-extrabold text-ink">Recent stock movements at Main Store</h3>
+              <h3 className="text-sm font-extrabold text-ink">Recent stock movements{mainStoreSection ? " at Main Store" : ""}</h3>
               <button
                 type="button"
                 onClick={() => setActiveNavKey("stock")}
@@ -247,7 +258,7 @@ export function StorekeeperDashboard(): React.JSX.Element {
                 <ArrowRight className="size-3" aria-hidden="true" />
               </button>
             </div>
-            {mainStoreSection.movements.length === 0 ? (
+            {(homeSection?.movements ?? []).length === 0 ? (
               <p className="px-4 pb-4 text-sm font-semibold text-muted">No stock movements recorded yet.</p>
             ) : (
               <div className="max-h-[360px] overflow-y-auto">
@@ -267,7 +278,7 @@ export function StorekeeperDashboard(): React.JSX.Element {
                     </tr>
                   </thead>
                   <tbody>
-                    {mainStoreSection.movements.slice(0, 12).map((movement) => {
+                    {(homeSection?.movements ?? []).slice(0, 12).map((movement) => {
                       const type = movement.movementType as StockMovementType;
                       return (
                         <tr key={movement.id} className="border-t border-line odd:bg-white even:bg-soft/50">

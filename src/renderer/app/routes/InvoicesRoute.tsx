@@ -281,6 +281,9 @@ export function InvoicesRoute(): React.JSX.Element {
   // (invoices/OrderRequests.tsx) and its form places order requests — one stock source per order,
   // Cash before delivery or pay later instead of a due date and an initial payment.
   const orderMode = hasProfileFeature(tenantContext?.customProfiles, "orderApprovals");
+  // Someone here only for orders (a storekeeper dispatching them, no Sales access) gets the orders
+  // panel alone: no invoices, statements or earlier documents.
+  const ordersOnly = orderMode && !can("sales", "view");
   // Custom profile feature "plainOrderDocuments": an order request never shows the tax breakdown or
   // the storefront's details, and its form doesn't offer either switch (SERVER enforces it too).
   const plainOrder = orderMode && hasProfileFeature(tenantContext?.customProfiles, "plainOrderDocuments");
@@ -473,6 +476,7 @@ export function InvoicesRoute(): React.JSX.Element {
   // this document is for, not a tenant-wide sum from whenever this page happened to mount.
   const loadAll = useCallback(async () => {
     setLoadError(null);
+    if (ordersOnly) return;
     try {
       const [summaryResult, invoiceList, customerList, methodList, supplierList, cancellationList] =
         await Promise.all([
@@ -492,7 +496,7 @@ export function InvoicesRoute(): React.JSX.Element {
     } catch (err) {
       setLoadError(getErrorMessage(err, "Failed to load invoices"));
     }
-  }, []);
+  }, [ordersOnly]);
 
   useEffect(() => {
     void loadAll();
@@ -1906,18 +1910,20 @@ export function InvoicesRoute(): React.JSX.Element {
             {!orderMode && <p className="mt-1 text-xs font-semibold text-muted">Wholesale invoices and credit sales.</p>}
           </div>
           <div className="flex items-center gap-2">
-            {canExport && exportRequest && <ExportMenu request={exportRequest} />}
-            <Button
-              type="button"
-              onClick={() => {
-                setStatementSearch("");
-                setStatementPickerOpen(true);
-              }}
-              className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
-            >
-              <FileBarChart className="mr-1.5 size-4" aria-hidden="true" />
-              Statement
-            </Button>
+            {canExport && exportRequest && !ordersOnly && <ExportMenu request={exportRequest} />}
+            {!ordersOnly && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setStatementSearch("");
+                  setStatementPickerOpen(true);
+                }}
+                className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
+              >
+                <FileBarChart className="mr-1.5 size-4" aria-hidden="true" />
+                Statement
+              </Button>
+            )}
             {canCreate && !orderMode && (
               <Button
                 type="button"
@@ -1981,6 +1987,8 @@ export function InvoicesRoute(): React.JSX.Element {
 
         {orderMode && <OrderRequestsPanel orders={orders} error={ordersError} currency={currency} onOpen={setOpenOrderId} />}
 
+        {!ordersOnly && (
+          <>
         {orderMode && <p className="mt-8 text-[11px] font-extrabold uppercase tracking-wider text-muted">Earlier documents</p>}
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-line pb-3">
@@ -2178,6 +2186,8 @@ export function InvoicesRoute(): React.JSX.Element {
             </div>
           )}
         </div>
+          </>
+        )}
       </section>
 
       <Modal
