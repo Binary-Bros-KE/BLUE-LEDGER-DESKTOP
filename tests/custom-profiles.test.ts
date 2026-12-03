@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { relabelHtml, softwareRelabeler } from "../src/shared/lib/custom-profiles.ts";
+import { relabeler, relabelHtml, softwareRelabeler } from "../src/shared/lib/custom-profiles.ts";
 import { SOFTWARE_PHRASES } from "../src/shared/lib/relabel-phrases.generated.ts";
 
 const skylight = softwareRelabeler(["skylight-factory-001"], SOFTWARE_PHRASES);
@@ -33,4 +33,14 @@ test("never touches data", () => {
 test("a business without the profile sees the standard wording", () => {
   assert.equal(softwareRelabeler([], SOFTWARE_PHRASES)("Invoices"), "Invoices");
   assert.equal(softwareRelabeler(["not-a-profile"], SOFTWARE_PHRASES)("Main Store"), "Main Store");
+});
+
+
+test("Skylight expenses use Expense Request wording only for software labels", () => {
+  for (const text of ["Expenses", "Daily Expenses"]) assert.equal(skylight(text), "Expense Request");
+  assert.equal(relabeler(["skylight-factory-001"])("EXPENSES"), "EXPENSE REQUEST");
+  assert.equal(skylight("Expenses"), skylight(skylight("Expenses")), "the label settles after one rewrite");
+  assert.equal(skylight("Expenses Supplies Ltd"), "Expenses Supplies Ltd");
+  assert.equal(softwareRelabeler([], SOFTWARE_PHRASES)("Expenses"), "Expenses");
+  assert.equal(softwareRelabeler([], SOFTWARE_PHRASES)("Daily Expenses"), "Daily Expenses");
 });

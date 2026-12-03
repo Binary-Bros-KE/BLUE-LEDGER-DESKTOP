@@ -91,6 +91,8 @@ export const CUSTOM_PROFILES: readonly CustomProfile[] = [
     terms: [
       ["Main Store", "Factory"],
       ["Invoice", "Customer Order Request"],
+      ["Daily Expenses", "Expense Request"],
+      ["Expenses", "Expense Request"],
     ],
     mainStoreInLocations: true,
     orderApprovals: true,
