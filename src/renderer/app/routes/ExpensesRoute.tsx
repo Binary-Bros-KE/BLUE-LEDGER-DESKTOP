@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Archive,
   CalendarDays,
+  Check,
   Eye,
   Loader2,
   Pencil,
@@ -14,9 +15,12 @@ import {
   Search,
   Settings2,
   Wallet,
-  WalletCards
+  WalletCards,
+  X
 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
+import { Modal } from "@renderer/shared/components/Modal";
+import { TextAreaField } from "@renderer/shared/components/form-fields";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { ExportMenu } from "@renderer/shared/components/ExportMenu";
 import { SelectField } from "@renderer/shared/components/form-fields";
@@ -265,6 +269,28 @@ export function ExpensesRoute(): React.JSX.Element {
 
   function handleCategoryCreated(category: ExpenseCategory): void {
     setCategories((prev) => [...prev, category]);
+  }
+
+  // Custom profile "expenseApprovals": Approve / Reject a waiting expense from its row too, the same
+  // decision as Approvals → Expenses awaiting approval (Approvals → Approve; main checks it again).
+  const canDecideExpenses = can("approvals", "approve");
+  const [rejectingExpense, setRejectingExpense] = useState<Expense | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [deciding, setDeciding] = useState(false);
+
+  async function decideExpense(expense: Expense, decision: "approved" | "rejected", note: string | null): Promise<void> {
+    setDeciding(true);
+    try {
+      await window.blueLedger.expense.decide(expense.id, decision, note);
+      showSuccessToast(`${expense.expenseNumber} ${decision === "approved" ? "approved" : "rejected"}`);
+      setRejectingExpense(null);
+      setRejectReason("");
+      await loadAll();
+    } catch (err) {
+      showErrorToast(getErrorMessage(err, "That didn't go through"));
+    } finally {
+      setDeciding(false);
+    }
   }
 
   async function handleArchive(expense: Expense): Promise<void> {
@@ -612,6 +638,37 @@ export function ExpensesRoute(): React.JSX.Element {
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex items-center justify-end gap-2">
+                          {canDecideExpenses && expense.status === "active" && expense.approvalStatus === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={deciding}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void decideExpense(expense, "approved", null);
+                                }}
+                                aria-label="Approve expense"
+                                title="Approve"
+                                className="grid size-8 place-items-center rounded-lg border border-success/40 text-success transition hover:bg-success hover:text-white cursor-pointer disabled:opacity-50"
+                              >
+                                <Check className="size-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deciding}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setRejectReason("");
+                                  setRejectingExpense(expense);
+                                }}
+                                aria-label="Reject expense"
+                                title="Reject"
+                                className="grid size-8 place-items-center rounded-lg border border-danger/40 text-danger transition hover:bg-danger-soft cursor-pointer disabled:opacity-50"
+                              >
+                                <X className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={(event) => {
@@ -664,6 +721,30 @@ export function ExpensesRoute(): React.JSX.Element {
         </div>
       </section>
 
+      <Modal
+        open={rejectingExpense !== null}
+        onClose={() => setRejectingExpense(null)}
+        title={`Reject ${rejectingExpense?.expenseNumber ?? "expense"}`}
+        description="The person who recorded it sees this reason."
+        widthClassName="max-w-md"
+      >
+        <div className="space-y-4">
+          <TextAreaField label="Reason for rejecting" value={rejectReason} onChange={setRejectReason} rows={2} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={() => setRejectingExpense(null)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={deciding || !rejectReason.trim()}
+              onClick={() => rejectingExpense && void decideExpense(rejectingExpense, "rejected", rejectReason.trim())}
+              className="h-9 bg-danger text-xs text-white hover:bg-danger/90"
+            >
+              Reject
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <ExpenseFormModal
         open={formOpen}
         onClose={() => setFormOpen(false)}
