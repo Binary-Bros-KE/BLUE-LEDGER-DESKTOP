@@ -3,7 +3,9 @@ import * as workingHoursRepository from "@main/database/repositories/working-hou
 import { getCurrentBranchScope, getCurrentIsSuperAdmin, requireSignedIn, requireSuperAdmin } from "@main/services/auth-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import { workingHoursInputSchema } from "@shared/schemas/working-hours";
-import { computeWorkingHoursLockStatus, type WorkingHoursLockStatus } from "@shared/lib/working-hours-lock";
+import { combinedStorefrontLockStatus, computeWorkingHoursLockStatus, type WorkingHoursLockStatus } from "@shared/lib/working-hours-lock";
+import * as tenantRepository from "@main/database/repositories/tenant-repository";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { isStorefrontType, type LocationType } from "@shared/types/location";
 import type { WorkingHours, WorkingHoursStorefrontEntry } from "@shared/types/working-hours";
 
@@ -88,5 +90,25 @@ export function getMyLockStatus(): WorkingHoursLockStatus {
 
   const { tenantId } = getCurrentTenant();
   const row = workingHoursRepository.findWorkingHoursRowByLocationId(tenantId, branchId);
+  // Custom profile feature "mainStoreSharesHours": the Main Store follows the storefronts' hours.
+  const branch = row ? undefined : locationRepository.findLocationRowById(branchId);
+  if (
+    branch &&
+    !isStorefrontType(branch.location_type as LocationType) &&
+    hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "mainStoreSharesHours")
+  ) {
+    const storefrontIds = new Set(
+      locationRepository
+        .findAllLocationRows(tenantId)
+        .filter((location) => isStorefrontType(location.location_type as LocationType))
+        .map((location) => location.id)
+    );
+    return combinedStorefrontLockStatus(
+      workingHoursRepository
+        .findAllWorkingHoursRows(tenantId)
+        .filter((config) => storefrontIds.has(config.location_id))
+        .map(workingHoursRepository.mapWorkingHoursRow)
+    );
+  }
   return computeWorkingHoursLockStatus(row ? workingHoursRepository.mapWorkingHoursRow(row) : null);
 }
