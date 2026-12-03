@@ -21,7 +21,7 @@ import { DeliveryProofs } from "./DeliveryProofs";
  * Customer Order Requests (custom profile "orderApprovals"; SERVER order-request-service.ts) on the
  * Invoices screen, which they replace for such a business — the same flow as the phone's Orders tab:
  *
- *   placed → awaiting approval → approved (invoice made, stock deducted) → dispatched with a delivery
+ *   placed → awaiting approval → approved (invoice made) → dispatched with a delivery (stock taken)
  *   note → delivered → completed;  or rejected with a reason.
  *
  * Every button is one SERVER said this employee may press right now (`actions`), and SERVER
@@ -475,7 +475,7 @@ export function OrderRequestModal({
               <Button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => void run("approve", () => window.blueLedger.orderRequest.approve(order.id), "Order approved: invoice created, stock deducted")}
+                onClick={() => void run("approve", () => window.blueLedger.orderRequest.approve(order.id), "Order approved: invoice created")}
                 className="h-9 bg-success text-xs hover:brightness-110 disabled:opacity-50"
               >
                 {busy === "approve" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-1.5 size-4" aria-hidden="true" />}

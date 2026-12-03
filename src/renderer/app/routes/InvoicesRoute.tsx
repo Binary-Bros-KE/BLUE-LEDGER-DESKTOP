@@ -1743,7 +1743,7 @@ export function InvoicesRoute(): React.JSX.Element {
       await loadOrders();
       setOpenOrderId(saved.id);
       showSuccessToast(
-        editingOrderId ? "Order request updated" : saved.status === "approved" ? "Order approved: invoice created, stock deducted" : "Order request placed: waiting for approval"
+        editingOrderId ? "Order request updated" : saved.status === "approved" ? "Order approved: invoice created" : "Order request placed: waiting for approval"
       );
     } catch (err) {
       const message = getErrorMessage(err, editingOrderId ? "Failed to update the order request" : "Failed to place the order request");
@@ -2973,7 +2973,7 @@ export function InvoicesRoute(): React.JSX.Element {
         }
         description={
           orderMode
-            ? "Nothing is deducted until it's approved. Approval creates the invoice and takes the stock."
+            ? "Approval creates the invoice. No stock is taken until the goods are dispatched."
             : editingInvoiceId
               ? "Only available while nothing has been paid yet — the storefront and items are re-priced from scratch on save."
               : "Goods are considered delivered now — payment can be collected in full or over time."
