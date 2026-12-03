@@ -7,7 +7,10 @@ export const PERMISSION_ACTIONS = [
   "edit",
   "delete",
   "approve",
-  "export"
+  "export",
+  // Customer Order Requests only: the last two steps of the orders someone placed.
+  "complete",
+  "deliver"
 ] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
@@ -18,7 +21,9 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
   edit: "Edit",
   delete: "Delete",
   approve: "Approve",
-  export: "Export"
+  export: "Export",
+  complete: "Complete",
+  deliver: "Deliver"
 };
 
 /** Every manageable area of the app, and which actions are meaningful for it. */
@@ -64,13 +69,13 @@ export const PERMISSION_MODULES = [
   {
     key: "order_requests",
     label: "Order Requests",
-    actions: ["view", "create", "edit", "approve"],
+    actions: ["view", "create", "edit", "approve", "complete"],
     profileFeature: "orderApprovals"
   },
   {
     key: "order_fulfilment",
     label: "Order Fulfilment",
-    actions: ["view", "edit"],
+    actions: ["view", "edit", "deliver"],
     profileFeature: "orderApprovals"
   },
   {
