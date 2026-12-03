@@ -127,9 +127,6 @@ export function ReceiptRequestsPanel({
                 {open.rejectReason ? ` · ${open.rejectReason}` : ""}
               </p>
             )}
-            {open.status === "pending" && !open.actions.approve && (
-              <p className="text-xs font-semibold text-muted">No stock has moved yet: a Super Admin approves it first.</p>
-            )}
             {rejecting && (
               <TextAreaField label="Reason for rejecting" value={reason} onChange={setReason} rows={2} />
             )}

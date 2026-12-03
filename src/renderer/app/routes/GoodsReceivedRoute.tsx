@@ -385,7 +385,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
       await loadReceipts();
       if ("pendingApproval" in result) {
         await loadRequests();
-        showSuccessToast(`${result.pendingApproval.requestNumber} sent for approval — no stock moves until a Super Admin approves it`);
+        showSuccessToast(`${result.pendingApproval.requestNumber} sent for approval`);
         return;
       }
       showSuccessToast(
@@ -1112,7 +1112,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
           onCreated={async () => {
             await loadReceipts();
             await loadRequests();
-            showSuccessToast(forApproval ? "Transfer sent for approval — no stock moves until a Super Admin approves it" : "Stock transferred between locations");
+            showSuccessToast(forApproval ? "Transfer sent for approval" : "Stock transferred between locations");
           }}
         />
       )}
