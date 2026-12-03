@@ -1589,7 +1589,7 @@ export function CheckoutRoute(): React.JSX.Element {
                                 <DashedPill
                                   tone={pricing.unitPriceCents === product.sellingPriceCents ? "neutral" : "accent"}
                                 >
-                                  {pricing.unitPriceCents === product.sellingPriceCents ? "Unit Rate" : "Bulk Rate"}
+                                  {line.priceOverride.trim() ? "Custom Price" : pricing.unitPriceCents === product.sellingPriceCents ? "Unit Rate" : "Bulk Rate"}
                                 </DashedPill>
                                 {(() => {
                                   const config = {
@@ -2385,7 +2385,7 @@ export function CheckoutRoute(): React.JSX.Element {
                                 <DashedPill
                                   tone={pricing.unitPriceCents === product.sellingPriceCents ? "neutral" : "accent"}
                                 >
-                                  {pricing.unitPriceCents === product.sellingPriceCents ? "Unit Rate" : "Bulk Rate"}
+                                  {line.priceOverride.trim() ? "Custom Price" : pricing.unitPriceCents === product.sellingPriceCents ? "Unit Rate" : "Bulk Rate"}
                                 </DashedPill>
                                 {(() => {
                                   const config = {

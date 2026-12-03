@@ -1,3 +1,4 @@
+import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { formatDocumentDateTime } from "@shared/lib/date";
 import { displayLine } from "@shared/lib/product-units";
 import { computeAddedTaxCents, computeTaxBreakdown, withTaxableServiceCharges, type TaxBreakdownEntry } from "@shared/lib/tax-calculation";
@@ -10,6 +11,7 @@ export function formatReceiptCents(cents: number | null): string {
 }
 
 export type ReceiptLineItem = {
+  discountAmountCents?: number;
   name: string;
   quantity: number;
   unitPriceCents: number;
@@ -79,6 +81,7 @@ export type ReceiptBusinessInfo = {
 const GENERIC_RECEIPT_HEADING = "CASH RECEIPT";
 
 export function buildReceiptViewModel(sale: Sale, business: ReceiptBusinessInfo): ReceiptViewModel {
+  sale = presentDocumentPrices(sale);
   const showBusinessInfo = sale.includeBusinessInfo;
   return {
     businessName: showBusinessInfo ? business.businessName : GENERIC_RECEIPT_HEADING,
@@ -96,6 +99,7 @@ export function buildReceiptViewModel(sale: Sale, business: ReceiptBusinessInfo)
       name: item.unitCode ? `${item.productName} (${item.unitCode})` : item.productName,
       quantity: displayLine(item).quantity,
       unitPriceCents: displayLine(item).unitPriceCents,
+      discountAmountCents: item.discountAmountCents,
       lineTotalCents: item.lineTotalCents
     })),
     extraLines: [

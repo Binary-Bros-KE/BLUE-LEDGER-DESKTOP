@@ -1,3 +1,4 @@
+import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { orderNeedsAttention } from "@shared/lib/order-request-attention";
 import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
 import { initialPaymentDateSelection, localDateKey, paymentDateRange, matchesPaymentDate } from "@shared/lib/payment-date-filter";
@@ -2269,7 +2270,7 @@ export function InvoicesRoute(): React.JSX.Element {
             <div className="mt-4">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Products</p>
               <div className="mt-2 space-y-3">
-                {groupItemsBySections(viewingSale.items).map((group) => (
+                {groupItemsBySections(presentDocumentPrices(viewingSale).items).map((group) => (
                   <div key={group.label ?? "__ungrouped"}>
                     {group.label && (
                       <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted">{group.label}</p>
@@ -2282,7 +2283,7 @@ export function InvoicesRoute(): React.JSX.Element {
                               {item.productName}
                             </p>
                             <p className="text-[11px] font-semibold text-muted">
-                              {displayLine(item).quantity}{item.unitCode ? ` ${item.unitCode}` : ""} x {currency} {formatCents(displayLine(item).unitPriceCents)}
+                              {displayLine(item).quantity}{item.unitCode ? ` ${item.unitCode}` : ""} x {currency} {formatCents(displayLine(item).unitPriceCents)}{item.discountAmountCents > 0 && ` - ${formatCents(item.discountAmountCents)} discount`}
                             </p>
                           </div>
                           <p className="mt-0.5 flex-none text-sm font-extrabold text-ink">{formatCents(item.lineTotalCents)}</p>
@@ -2398,11 +2399,11 @@ export function InvoicesRoute(): React.JSX.Element {
             <div className="mt-4 space-y-1 border-t border-line pt-3 text-sm">
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Subtotal</span>
-                <span className="font-bold tabular-nums">{formatCents(viewingSale.subtotalCents)}</span>
+                <span className="font-bold tabular-nums">{formatCents(viewingSale.includeTaxBreakdown ? viewingSale.subtotalCents : presentDocumentPrices(viewingSale).items.reduce((sum, item) => sum + item.lineTotalCents + item.discountAmountCents, 0))}</span>
               </div>
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Discount</span>
-                <span className="font-bold tabular-nums">-{formatCents(viewingSale.discountAmountCents)}</span>
+                <span className="font-bold tabular-nums">-{formatCents(presentDocumentPrices(viewingSale).discountAmountCents)}</span>
               </div>
               {viewingSale.serviceCharges.length > 0 && (
                 <div className="flex justify-between text-muted">

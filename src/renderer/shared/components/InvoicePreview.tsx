@@ -1,3 +1,4 @@
+import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { Fragment, useEffect, useState } from "react";
 import { displayLine } from "@shared/lib/product-units";
 import { Eye, Loader2, Printer, Share2 } from "lucide-react";
@@ -74,6 +75,7 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
     }
   }
 
+  const displayedSale = presentDocumentPrices({ ...sale, includeTaxBreakdown });
   const money = (cents: number | null): string => `${tenant.currency} ${formatCents(cents)}`;
 
   async function handlePrint(): Promise<void> {
@@ -150,7 +152,7 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
             </tr>
           </thead>
           <tbody>
-            {groupItemsBySections(sale.items).map((group) => (
+            {groupItemsBySections(displayedSale.items).map((group) => (
               <Fragment key={group.label ?? "__ungrouped"}>
                 {group.label && (
                   <tr>
@@ -161,7 +163,7 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
                 )}
                 {group.items.map((item) => (
                   <tr key={item.id}>
-                    <td className="border border-ink px-1.5 py-1 font-bold">{item.productName}</td>
+                    <td className="border border-ink px-1.5 py-1 font-bold">{item.productName}{item.discountAmountCents > 0 && <div className="text-muted">Discount: -{money(item.discountAmountCents)}</div>}</td>
                     <td className="border border-ink px-1.5 py-1 text-center">{displayLine(item).quantity}{item.unitCode ? ` ${item.unitCode}` : ""}</td>
                     <td className="border border-ink px-1.5 py-1 text-right">{money(displayLine(item).unitPriceCents)}</td>
                     <td className="border border-ink px-1.5 py-1 text-right font-bold">{money(item.lineTotalCents)}</td>
@@ -184,12 +186,12 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           <tbody>
             <tr>
               <td className="border border-ink bg-soft px-1.5 py-1 font-bold">Subtotal</td>
-              <td className="border border-ink px-1.5 py-1 text-right">{money(sale.subtotalCents)}</td>
+              <td className="border border-ink px-1.5 py-1 text-right">{money(displayedSale.subtotalCents)}</td>
             </tr>
             {sale.discountAmountCents > 0 && (
               <tr>
                 <td className="border border-ink bg-soft px-1.5 py-1 font-bold">Discount</td>
-                <td className="border border-ink px-1.5 py-1 text-right">-{money(sale.discountAmountCents)}</td>
+                <td className="border border-ink px-1.5 py-1 text-right">-{money(displayedSale.discountAmountCents)}</td>
               </tr>
             )}
             {includeTaxBreakdown && computeAddedTaxCents(withTaxableServiceCharges(sale.items, sale.serviceCharges)) > 0 && (

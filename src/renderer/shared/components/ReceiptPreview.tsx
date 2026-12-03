@@ -182,7 +182,7 @@ export function ReceiptPreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           <tbody>
             {[...vm.items, ...vm.extraLines].map((item, index) => (
               <tr key={index}>
-                <td className="border border-ink px-1.5 py-1 font-bold">{item.name}</td>
+                <td className="border border-ink px-1.5 py-1 font-bold">{item.name}{Boolean(item.discountAmountCents) && <div className="text-muted">Discount: -{money(item.discountAmountCents!)}</div>}</td>
                 <td className="border border-ink px-1.5 py-1 text-center">{item.quantity}</td>
                 <td className="border border-ink px-1.5 py-1 text-right">{money(item.unitPriceCents)}</td>
                 <td className="border border-ink px-1.5 py-1 text-right font-bold">{money(item.lineTotalCents)}</td>

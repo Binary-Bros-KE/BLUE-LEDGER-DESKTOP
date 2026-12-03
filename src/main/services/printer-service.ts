@@ -1,3 +1,5 @@
+import { presentDocumentPrices } from "@shared/lib/document-prices";
+import { displayLine } from "@shared/lib/product-units";
 import { hidesDocumentStorefront, redactDocumentStorefront } from "@shared/lib/document-privacy";
 import { getCreditNote } from "@main/services/sale-return-service";
 import type { CreditNoteDocument } from "@shared/types/sale-return";
@@ -170,7 +172,7 @@ function loadReceiptData(saleId: string): { sale: Sale; business: DocumentBusine
   }
 
   return {
-    sale: { ...sale, includeBusinessInfo: sale.includeBusinessInfo && !hidesDocumentStorefront(tenantRepository.customProfileCodes(tenantRow)) },
+    sale: presentDocumentPrices({ ...sale, includeBusinessInfo: sale.includeBusinessInfo && !hidesDocumentStorefront(tenantRepository.customProfileCodes(tenantRow)) }),
     business: resolveDocumentBusiness(saleRow.location_id, tenantRow)
   };
 }
@@ -198,6 +200,7 @@ function writeReceiptToPrinter(printerInstance: ThermalPrinter, vm: ReceiptViewM
   for (const item of [...vm.items, ...vm.extraLines]) {
     printerInstance.println(item.name);
     printerInstance.leftRight(`${item.quantity} x ${money(item.unitPriceCents)}`, money(item.lineTotalCents));
+    if (item.discountAmountCents) printerInstance.println(`Discount: -${money(item.discountAmountCents)}`);
   }
   printerInstance.drawLine();
 
@@ -423,7 +426,7 @@ function buildReceiptHtml(vm: ReceiptViewModel): string {
     .map(
       (item) => `
       <tr>
-        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.name)}${item.discountAmountCents ? `<div class="muted">Discount: -${money(item.discountAmountCents)}</div>` : ""}</td>
         <td class="center">${item.quantity}</td>
         <td class="right">${money(item.unitPriceCents)}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
@@ -656,7 +659,7 @@ function buildReceiptLetterheadHtml(vm: ReceiptViewModel, logo: DocumentLogo): s
       (item, index) => `
       <tr>
         <td>${index + 1}</td>
-        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.name)}${item.discountAmountCents ? `<div class="muted">Discount: -${money(item.discountAmountCents)}</div>` : ""}</td>
         <td class="center">${item.quantity}</td>
         <td class="right">${money(item.unitPriceCents)}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
@@ -1252,11 +1255,11 @@ function buildInvoiceHtml(
         <td>
           <div class="item-cell">
             ${imageUrl ? `<img src="${imageUrl}" class="item-thumb" alt="" />` : ""}
-            <div>${escapeHtml(item.productName)}<div class="muted">${escapeHtml(item.sku)}</div></div>
+            <div>${escapeHtml(item.productName)}${item.unitCode ? ` (${escapeHtml(item.unitCode)})` : ""}<div class="muted">${escapeHtml(item.sku)}</div></div>
           </div>
         </td>
-        <td class="center">${item.quantity}</td>
-        <td class="right">${money(item.unitPriceCents)}</td>
+        <td class="center">${displayLine(item).quantity}</td>
+        <td class="right">${money(displayLine(item).unitPriceCents)}</td>
         <td class="right">${item.discountAmountCents > 0 ? `-${money(item.discountAmountCents)}` : "-"}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
       </tr>`;
@@ -1562,9 +1565,9 @@ function buildInvoiceThermalHtml(sale: Sale, business: DocumentBusinessInfo): st
     4,
     (item) => `
       <tr>
-        <td>${escapeHtml(item.productName)}</td>
-        <td class="center">${item.quantity}</td>
-        <td class="right">${money(item.unitPriceCents)}</td>
+        <td>${escapeHtml(item.productName)}${item.unitCode ? ` (${escapeHtml(item.unitCode)})` : ""}${item.discountAmountCents ? `<div class="muted">Discount: -${money(item.discountAmountCents)}</div>` : ""}</td>
+        <td class="center">${displayLine(item).quantity}</td>
+        <td class="right">${money(displayLine(item).unitPriceCents)}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
       </tr>`,
     money
@@ -1723,7 +1726,7 @@ function loadQuotationData(
   }
 
   return {
-    quotation: { ...quotation, includeBusinessInfo: quotation.includeBusinessInfo && !hidesDocumentStorefront(tenantRepository.customProfileCodes(tenantRow)) },
+    quotation: presentDocumentPrices({ ...quotation, includeBusinessInfo: quotation.includeBusinessInfo && !hidesDocumentStorefront(tenantRepository.customProfileCodes(tenantRow)) }),
     business: resolveDocumentBusiness(row.location_id, tenantRow)
   };
 }
@@ -1754,11 +1757,11 @@ function buildQuotationHtml(
         <td>
           <div class="item-cell">
             ${imageUrl ? `<img src="${imageUrl}" class="item-thumb" alt="" />` : ""}
-            <div>${escapeHtml(item.productName)}<div class="muted">${escapeHtml(item.sku)}</div></div>
+            <div>${escapeHtml(item.productName)}${item.unitCode ? ` (${escapeHtml(item.unitCode)})` : ""}<div class="muted">${escapeHtml(item.sku)}</div></div>
           </div>
         </td>
-        <td class="center">${item.quantity}</td>
-        <td class="right">${money(item.unitPriceCents)}</td>
+        <td class="center">${displayLine(item).quantity}</td>
+        <td class="right">${money(displayLine(item).unitPriceCents)}</td>
         <td class="right">${item.discountAmountCents > 0 ? `-${money(item.discountAmountCents)}` : "-"}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
       </tr>`;
@@ -1947,9 +1950,9 @@ function buildQuotationThermalHtml(quotation: Quotation, business: DocumentBusin
     4,
     (item) => `
       <tr>
-        <td>${escapeHtml(item.productName)}</td>
-        <td class="center">${item.quantity}</td>
-        <td class="right">${money(item.unitPriceCents)}</td>
+        <td>${escapeHtml(item.productName)}${item.unitCode ? ` (${escapeHtml(item.unitCode)})` : ""}${item.discountAmountCents ? `<div class="muted">Discount: -${money(item.discountAmountCents)}</div>` : ""}</td>
+        <td class="center">${displayLine(item).quantity}</td>
+        <td class="right">${money(displayLine(item).unitPriceCents)}</td>
         <td class="right">${money(item.lineTotalCents)}</td>
       </tr>`,
     money

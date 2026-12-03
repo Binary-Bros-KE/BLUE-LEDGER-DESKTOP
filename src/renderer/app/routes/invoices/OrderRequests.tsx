@@ -1,3 +1,5 @@
+import { presentLinePrice } from "@shared/lib/document-prices";
+import { displayLine } from "@shared/lib/product-units";
 import { localDateKey } from "@shared/lib/payment-date-filter";
 import { paymentDeadline } from "@shared/lib/payment-deadline";
 import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
@@ -383,8 +385,8 @@ export function OrderRequestModal({
                     </p>
                   )}
                   <p className="text-xs font-semibold text-muted">
-                    {line.quantity} × {money(line.unitPriceCents)}
-                    {line.discountAmountCents > 0 && ` · −${money(line.discountAmountCents)}`}
+                    {displayLine(presentLinePrice(line)).quantity}{line.unitCode ? ` ${line.unitCode}` : ""} × {money(displayLine(presentLinePrice(line)).unitPriceCents)}
+                    {line.discountAmountCents > 0 && ` · −${money(presentLinePrice(line).discountAmountCents)}`}
                   </p>
                 </div>
                 <p className="flex-none text-sm font-extrabold text-ink">{money(line.lineTotalCents)}</p>
