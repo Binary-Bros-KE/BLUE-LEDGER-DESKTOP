@@ -1,3 +1,4 @@
+import { CustomerStatementButton } from "@renderer/shared/components/CustomerStatementButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Eye, Loader2, Pencil, Plus, Power, PowerOff, Search, Users } from "lucide-react";
@@ -242,6 +243,7 @@ export function CustomersRoute(): React.JSX.Element {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {can("sales", "view") && customers && <CustomerStatementButton customers={customers} onPaid={() => void loadCustomers()} />}
             {canExport && exportRequest && <ExportMenu request={exportRequest} />}
             {canCreate && (
               <Button type="button" onClick={openCreateModal} className="h-9 text-xs">

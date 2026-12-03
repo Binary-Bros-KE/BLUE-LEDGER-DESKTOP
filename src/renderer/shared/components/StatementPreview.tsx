@@ -388,7 +388,7 @@ export function StatementPreview({
                         <td className="px-2.5 py-2 text-right font-semibold text-ink">{money(invoice.grandTotalCents)}</td>
                         <td className="px-2.5 py-2 text-right font-extrabold text-ink">{money(invoice.balanceDueCents)}</td>
                         <td className="px-2.5 py-2">
-                          {deadline ? <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-extrabold text-white ${deadline.overdue ? "bg-red-900" : "bg-blue-600"}`}>{deadline.label}</span> : <DashedPill tone={statusTone(invoice.paymentStatus)}>{statusLabel(invoice.paymentStatus)}</DashedPill>}
+                          {deadline ? <span className={`inline-flex rounded-full border border-dashed bg-transparent px-2 py-1 text-[10px] font-extrabold ${deadline.overdue ? "border-danger text-danger" : "border-accent text-accent"}`}>{deadline.label}</span> : <DashedPill tone={statusTone(invoice.paymentStatus)}>{statusLabel(invoice.paymentStatus)}</DashedPill>}
                         </td>
                         <td className="px-2.5 py-2">
                           {invoice.payments.length === 0 ? (

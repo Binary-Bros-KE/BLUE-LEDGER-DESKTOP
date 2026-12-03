@@ -1019,7 +1019,7 @@ export async function previewReceiptPdf(saleId: string): Promise<void> {
 
 function paymentStatusBadge(profiles: string[] | undefined, status: Sale["paymentStatus"], dueDate: string | null, balance: number): string {
   const deadline = skylightPaymentDeadline(profiles, status, dueDate, balance);
-  const style = deadline ? ` style="background:${deadline.overdue ? "#7f1d1d" : "#2d5be3"};color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact;"` : "";
+  const style = deadline ? ` style="background:transparent;border:1px dashed ${deadline.overdue ? "#7f1d1d" : "#2d5be3"};color:${deadline.overdue ? "#7f1d1d" : "#2d5be3"};print-color-adjust:exact;-webkit-print-color-adjust:exact;"` : "";
   return `<span class="badge"${style}>${escapeHtml(deadline?.label ?? paymentStatusLabel(status))}</span>`;
 }
 

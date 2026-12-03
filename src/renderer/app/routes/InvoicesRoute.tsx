@@ -210,7 +210,7 @@ function invoiceCountdown(invoice: {paymentStatus: PaymentStatus; dueDate: strin
 }
 function invoiceCountdownClass(invoice: {paymentStatus: PaymentStatus; dueDate: string | null}): string {
   const countdown = invoiceCountdown(invoice);
-  return countdown ? countdown.overdue ? "border-solid border-danger bg-danger text-white" : "border-solid border-accent bg-accent text-white" : "";
+  return countdown ? countdown.overdue ? "border-dashed border-danger bg-transparent text-danger" : "border-dashed border-accent bg-transparent text-accent" : "";
 }
 /** Unsettled invoices count down to their deadline, then count overdue calendar days. */
 function invoiceStatusLabel(invoice: { paymentStatus: PaymentStatus; dueDate: string | null }): string {
