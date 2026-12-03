@@ -1,5 +1,5 @@
 import * as tenantRepository from "@main/database/repositories/tenant-repository";
-import { hasPermission } from "@main/services/auth-service";
+import { getCurrentIsSuperAdmin, hasPermission } from "@main/services/auth-service";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 
 // Customer Order Requests (custom profile "orderApprovals"; order-request-service.ts) — the local
@@ -18,6 +18,17 @@ export function assertMayInvoiceDirectly(): void {
   if (orderApprovalsOn() && !hasPermission("order_requests", "approve")) {
     throw new Error("Orders at this business need approval: place a Customer Order Request instead.");
   }
+}
+
+/** Custom profile feature "superAdminPayments": only a Super Admin records a payment on an existing
+ * invoice. Money taken when an order is placed (cash before delivery) is the order's own initial
+ * payment, made on SERVER. Mirrors SERVER's assertMayRecordPayment. */
+export function mayRecordInvoicePayments(): boolean {
+  return getCurrentIsSuperAdmin() || !hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "superAdminPayments");
+}
+
+export function assertMayRecordPayment(): void {
+  if (!mayRecordInvoicePayments()) throw new Error("Only a Super Admin records payments on invoices at this business");
 }
 
 /** With Customer Order Requests on, every sale is an order request: no checkout (cash) sales and no

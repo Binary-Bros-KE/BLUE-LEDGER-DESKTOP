@@ -49,7 +49,7 @@ import {
 } from "@shared/schemas/invoice";
 import type { InvoiceListItem, InvoiceSummary } from "@shared/types/invoice";
 import type { InvoiceStockSource, Sale, SalePayment, TransactionType } from "@shared/types/sale";
-import { assertMayInvoiceDirectly } from "@main/services/order-approvals-guard";
+import { assertMayInvoiceDirectly, assertMayRecordPayment } from "@main/services/order-approvals-guard";
 
 const markPaidSchema = z.object({
   paymentMethodId: z.string().trim().min(1, "Select a payment method"),
@@ -557,6 +557,7 @@ export function updateInvoice(id: string, input: unknown): Sale {
 /** Appends a payment to the invoice's history and recalculates the outstanding balance and status. */
 export function recordInvoicePayment(saleId: string, input: unknown): Sale {
   requirePermission("sales", "edit");
+  assertMayRecordPayment();
   const parsed = recordPaymentSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   assertStrictVerification(requireInvoiceRow(saleId, tenantId).location_id, input);
@@ -566,6 +567,7 @@ export function recordInvoicePayment(saleId: string, input: unknown): Sale {
 /** Records a final payment for the exact remaining balance, keeping the payment ledger complete. */
 export function markInvoicePaid(saleId: string, input: unknown): Sale {
   requirePermission("sales", "edit");
+  assertMayRecordPayment();
   const parsed = markPaidSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const row = requireInvoiceRow(saleId, tenantId);

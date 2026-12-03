@@ -82,6 +82,7 @@ import {
   yearFilterOptions
 } from "@renderer/shared/lib/year-filter";
 import { useAppStore } from "@renderer/shared/stores/app-store";
+import { useRecordsPayments } from "@renderer/shared/hooks/use-records-payments";
 import { formatDocumentDate, formatDocumentDateTime } from "@shared/lib/date";
 import type { Customer } from "@shared/types/customer";
 import type { SupplierPickerOption } from "@shared/types/supplier";
@@ -291,6 +292,7 @@ export function InvoicesRoute(): React.JSX.Element {
   const multipleRiders = orderMode && hasProfileFeature(tenantContext?.customProfiles, "multipleRiders");
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
+  const recordsPayments = useRecordsPayments();
   const [paymentDateSelection, setPaymentDateSelection] = useState(initialPaymentDateSelection);
   const paymentToday = localDateKey();
   const paymentRange = useMemo(() => paymentDateRange(paymentDateSelection, new Date(paymentToday + "T12:00:00")), [paymentDateSelection, paymentToday]);
@@ -2479,7 +2481,7 @@ export function InvoicesRoute(): React.JSX.Element {
               )}
             </div>
 
-            {canEdit && viewingSale.paymentStatus !== "cancelled" && viewingSale.paymentStatus !== "paid" && (
+            {canEdit && recordsPayments && viewingSale.paymentStatus !== "cancelled" && viewingSale.paymentStatus !== "paid" && (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Button type="button" onClick={openRecordPayment} className="h-9 text-xs">
                   <Wallet className="mr-1.5 size-3.5" aria-hidden="true" />

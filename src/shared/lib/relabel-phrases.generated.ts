@@ -122,6 +122,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "No overdue invoices right now.",
     "Not enough stock at Main Store (earmarked for this storefront + unallocated) to cover this quantity",
     "Oldest invoices first",
+    "Only a Super Admin records payments on invoices at this business",
     "Only cash actually paid out counts — an unpaid supplier bill isn&rsquo;t an expense yet (see Creditors below). Service-charge cost is the internal, never-printed cost side of a custom charge added on a sale — this is what tells you whether that service is actually profitable. Delivery cost shows up below instead, under Expenses by category (\"Delivery Costs\") — it's booked as a real expense the moment a sale or invoice with a delivery is created. Supplier payments (capital) aren&rsquo;t counted here — see Total Capital Invested above: item-level cost of goods sold already accounts for what actually sold, so counting the full purchase cost again the moment it's paid would double it up.",
     "Only cash actually received counts, net of anything refunded — an invoice&rsquo;s unpaid balance isn&rsquo;t revenue yet, and voided or cancelled sales are never counted.",
     "Open invoice",

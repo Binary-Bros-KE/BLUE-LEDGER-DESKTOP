@@ -6,6 +6,7 @@ import { Field, SelectField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { ShareModal } from "@renderer/shared/components/ShareModal";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
+import { useRecordsPayments } from "@renderer/shared/hooks/use-records-payments";
 import { fromCents, toCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { formatDocumentDate } from "@shared/lib/date";
@@ -63,6 +64,7 @@ export function StatementPreview({
    * statement itself so the just-paid invoice(s) drop off (or update) immediately. */
   onPaid: (customerId: string) => void;
 }): React.JSX.Element {
+  const recordsPayments = useRecordsPayments();
   const [printing, setPrinting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -403,7 +405,7 @@ export function StatementPreview({
                           )}
                         </td>
                         <td className="px-2.5 py-2 text-right">
-                          {invoice.balanceDueCents > 0 ? (
+                          {invoice.balanceDueCents > 0 && recordsPayments ? (
                             <button
                               type="button"
                               onClick={() => openPayInvoice(invoice)}
@@ -470,7 +472,7 @@ export function StatementPreview({
         </div>
       </div>
 
-      {outstandingInvoices.length > 0 && (
+      {outstandingInvoices.length > 0 && recordsPayments && (
         <Button type="button" onClick={openBulkPayment} className="mt-4 h-10 w-full bg-success text-xs hover:brightness-110">
           <Wallet className="mr-1.5 size-4" aria-hidden="true" />
           Record Payment
