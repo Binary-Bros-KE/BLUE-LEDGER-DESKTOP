@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Clock, X } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { TextAreaField } from "@renderer/shared/components/form-fields";
@@ -9,7 +9,7 @@ import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import type { GoodsReceiptRequest } from "@shared/types/goods-receipt-request";
 
 const STATUS_LABEL: Record<GoodsReceiptRequest["status"], string> = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected" };
-const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" } as const;
+const STATUS_TONE = { pending: "danger", approved: "success", rejected: "danger" } as const;
 
 function dateText(iso: string): string {
   return new Date(iso).toLocaleString([], { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -88,7 +88,10 @@ export function ReceiptRequestsPanel({
                   {request.requestedByName} · {dateText(request.requestedAt)}
                 </td>
                 <td className="px-4 py-2.5 text-right">
-                  <DashedPill tone={STATUS_TONE[request.status]}>{STATUS_LABEL[request.status]}</DashedPill>
+                  <DashedPill tone={STATUS_TONE[request.status]} className={request.status === "pending" ? "bg-danger-soft" : ""}>
+                    {request.status === "pending" && <Clock className="size-3" aria-hidden="true" />}
+                    {STATUS_LABEL[request.status]}
+                  </DashedPill>
                 </td>
               </tr>
             ))}
