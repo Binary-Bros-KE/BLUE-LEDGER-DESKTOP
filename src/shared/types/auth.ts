@@ -17,6 +17,8 @@ export type AuthRoleSummary = {
   /** See Role.isSuperAdmin's own doc comment — server-authoritative, drives the Working Hours
    * lockout bypass. */
   isSuperAdmin: boolean;
+  /** A built-in role (Super Admin, Manager, Cashier, Storekeeper); false for one the business made. */
+  isSystemRole: boolean;
 } | null;
 
 export type AuthBranchSummary = {

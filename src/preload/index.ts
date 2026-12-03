@@ -513,7 +513,8 @@ const api: BlueLedgerApi = {
     addProof: (id, image) => invoke("order-request:proof-add", id, image),
     removeProof: (id, proofId) => invoke("order-request:proof-remove", id, proofId),
     proofImage: (id, proofId) => invoke("order-request:proof-image", id, proofId),
-    dashboard: (today) => invoke("order-request:dashboard", today)
+    dashboard: (today) => invoke("order-request:dashboard", today),
+    teamDashboard: () => invoke("order-request:team-dashboard")
   },
   report: {
     salesFinancialOverview: (range) => invoke("report:sales-financial-overview", range),

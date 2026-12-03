@@ -3,6 +3,7 @@ import { getDashboardVariant } from "@renderer/shared/lib/dashboard-role";
 import { CashierDashboard } from "@renderer/app/routes/dashboard/CashierDashboard";
 import { ManagerDashboard } from "@renderer/app/routes/dashboard/ManagerDashboard";
 import { StorekeeperDashboard } from "@renderer/app/routes/dashboard/StorekeeperDashboard";
+import { TeamDashboard } from "@renderer/app/routes/dashboard/TeamDashboard";
 import { SuperAdminDashboard } from "@renderer/app/routes/dashboard/SuperAdminDashboard";
 
 function greeting(): string {
@@ -35,6 +36,8 @@ export function DashboardRoute(): React.JSX.Element {
         <SuperAdminDashboard />
       ) : variant === "manager" ? (
         <ManagerDashboard />
+      ) : variant === "team" ? (
+        <TeamDashboard />
       ) : variant === "cashier" ? (
         <CashierDashboard />
       ) : (

@@ -1,6 +1,6 @@
 import type { AuthSession } from "@shared/types/auth";
 
-export type DashboardVariant = "superAdmin" | "manager" | "cashier" | "storekeeper";
+export type DashboardVariant = "superAdmin" | "manager" | "cashier" | "storekeeper" | "team";
 
 /**
  * Roles are freeform, tenant-editable records (see role-service.ts's 4
@@ -19,6 +19,9 @@ export type DashboardVariant = "superAdmin" | "manager" | "cashier" | "storekeep
  */
 export function getDashboardVariant(session: AuthSession | null): DashboardVariant {
   if (!session) return "superAdmin";
+  // A role the business made itself (not one of the four built-in ones): nobody can predict what it
+  // covers, so it gets the dashboard built from its own permissions, never the business figures.
+  if (session.role && !session.role.isSystemRole && !session.role.isSuperAdmin) return "team";
   const roleName = session.role?.roleName.trim().toLowerCase();
   if (roleName === "cashier") return "cashier";
   if (roleName === "storekeeper") return "storekeeper";

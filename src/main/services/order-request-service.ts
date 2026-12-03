@@ -1,4 +1,5 @@
 import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
+import type { TeamDashboard } from "@shared/types/team-dashboard";
 import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
 import { randomUUID } from "node:crypto";
 import { getCurrentEmployeeId } from "@main/services/auth-service";
@@ -167,6 +168,11 @@ export async function approvedSalesDashboard(today: string): Promise<ApprovedSal
     ...result,
     byEmployee: result.byEmployee.map((row) => ({ ...row, employeeId: resolveLocalRef("employees", row.employeeId) as string }))
   };
+}
+
+/** The dashboard for a custom role (SERVER team-dashboard-service.ts). Online only. */
+export async function teamDashboard(): Promise<TeamDashboard> {
+  return call<TeamDashboard>("/team-dashboard");
 }
 
 /** A customer's balance history (SERVER customer-balance-history-service.ts). Online only. */

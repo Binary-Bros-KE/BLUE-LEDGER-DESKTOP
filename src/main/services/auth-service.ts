@@ -42,7 +42,8 @@ function buildSession(row: EmployeeRow, tenantId: string): AuthSession {
       ? {
           id: role.id,
           roleName: role.roleName,
-          isSuperAdmin: role.isSuperAdmin
+          isSuperAdmin: role.isSuperAdmin,
+          isSystemRole: role.isSystemRole
         }
       : null,
     branch: branchRow

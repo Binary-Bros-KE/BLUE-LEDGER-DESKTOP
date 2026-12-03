@@ -20,6 +20,7 @@ import {
   createBalanceForward,
   customerBalanceHistory,
   approvedSalesDashboard,
+  teamDashboard,
   listOrderRequests,
   rejectOrderRequest,
   releaseOrderRequest,
@@ -1292,4 +1293,5 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestProofRemove, (_event, id: string, proofId: string) => removeOrderDeliveryProof(id, proofId));
   ipcMain.handle(ipcChannels.orderRequestProofImage, (_event, id: string, proofId: string) => orderDeliveryProofImage(id, proofId));
   ipcMain.handle(ipcChannels.orderRequestDashboard, (_event, today: string) => approvedSalesDashboard(today));
+  ipcMain.handle(ipcChannels.orderRequestTeamDashboard, () => teamDashboard());
 }
