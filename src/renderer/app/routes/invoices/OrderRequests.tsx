@@ -48,7 +48,7 @@ const STATUS_STYLE: Record<OrderRequestStatus, { color: string; icon: LucideIcon
   delivered: { color: "#9333ea", icon: PackageCheck },
   completed: { color: "#64748b", icon: CheckCircle2 },
   rejected: { color: "#dc2626", icon: XCircle },
-  cancelled: { color: "#334155", icon: XCircle }
+  cancelled: { color: "#7f1d1d", icon: XCircle }
 };
 
 type Filter = "all" | "mine" | "today" | OrderRequestStatus;
@@ -202,7 +202,7 @@ export function OrderRequestsPanel({
                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <StatusPill status={order.status} />
                   {order.invoiceNumber && <span className="text-[11px] font-bold text-muted">{order.invoiceNumber}</span>}
-                  {order.invoiceCancelled && <span className="text-[11px] font-bold text-danger">Invoice cancelled</span>}
+                  {order.invoiceCancelled && order.status !== "cancelled" && <span className="text-[11px] font-bold text-danger">Invoice cancelled</span>}
                 </span>
               </span>
             </button>
@@ -298,7 +298,7 @@ export function OrderRequestModal({
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill status={order.status} />
             {order.edited && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-extrabold text-accent">Changed before approval</span>}
-            {order.invoiceCancelled && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-extrabold text-danger">Invoice cancelled</span>}
+            {order.invoiceCancelled && order.status !== "cancelled" && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-extrabold text-danger">Invoice cancelled</span>}
           </div>
 
           {order.status === "pending" && order.stockProblem && (
