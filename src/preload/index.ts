@@ -320,8 +320,7 @@ const api: BlueLedgerApi = {
     update: (id, input) => invoke("invoice:update", id, input),
     recordPayment: (id, input) => invoke("invoice:record-payment", id, input),
     cancel: (id, input) => invoke("invoice:cancel", id, input),
-    markPaid: (id, input) => invoke("invoice:mark-paid", id, input),
-    duplicate: (id) => invoke("invoice:duplicate", id)
+    markPaid: (id, input) => invoke("invoice:mark-paid", id, input)
   },
   invoiceCancellation: {
     list: () => invoke("invoice-cancellation:list"),

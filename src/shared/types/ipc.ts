@@ -725,7 +725,7 @@ export type IpcInvokeMap = {
     result: Customer;
   };
   "customer:balance-forward": {
-    args: [string, { amountCents: number; asOfDate: string; notes: string }];
+    args: [string, { id?: string; amountCents: number; asOfDate: string; notes: string }];
     result: { id: string; invoiceNumber: string };
   };
   "customer:balance-history": {
@@ -1103,10 +1103,6 @@ export type IpcInvokeMap = {
   };
   "invoice:mark-paid": {
     args: [string, Record<string, unknown>];
-    result: Sale;
-  };
-  "invoice:duplicate": {
-    args: [string];
     result: Sale;
   };
   "invoice-cancellation:list": {
@@ -2023,7 +2019,7 @@ export type BlueLedgerApi = {
     ) => Promise<IpcInvokeMap["customer:update"]["result"]>;
     balanceForward: (
       id: string,
-      input: { amountCents: number; asOfDate: string; notes: string }
+      input: { id?: string; amountCents: number; asOfDate: string; notes: string }
     ) => Promise<IpcInvokeMap["customer:balance-forward"]["result"]>;
     balanceHistory: (id: string) => Promise<IpcInvokeMap["customer:balance-history"]["result"]>;
     setStatus: (
@@ -2222,7 +2218,6 @@ export type BlueLedgerApi = {
       id: string,
       input: Record<string, unknown>
     ) => Promise<IpcInvokeMap["invoice:mark-paid"]["result"]>;
-    duplicate: (id: string) => Promise<IpcInvokeMap["invoice:duplicate"]["result"]>;
   };
   invoiceCancellation: {
     list: () => Promise<IpcInvokeMap["invoice-cancellation:list"]["result"]>;

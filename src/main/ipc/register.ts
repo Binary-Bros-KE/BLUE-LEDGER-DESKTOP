@@ -64,7 +64,6 @@ import {
 } from "@main/services/image-service";
 import {
   createInvoice,
-  duplicateInvoice,
   getInvoiceMainStoreAvailability,
   getInvoiceSummary,
   listInvoices,
@@ -866,7 +865,7 @@ export function registerIpcHandlers(): void {
   );
   ipcMain.handle(
     ipcChannels.customerBalanceForward,
-    (_event, id: string, input: { amountCents: number; asOfDate: string; notes: string }) => createBalanceForward(id, input)
+    (_event, id: string, input: { id?: string; amountCents: number; asOfDate: string; notes: string }) => createBalanceForward(id, input)
   );
   ipcMain.handle(ipcChannels.customerBalanceHistory, (_event, id: string) => customerBalanceHistory(id));
   ipcMain.handle(ipcChannels.customerSetStatus, (_event, id: string, status: CustomerStatus) =>
@@ -1014,7 +1013,6 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.invoiceMarkPaid, (_event, id: string, input: unknown) =>
     markInvoicePaid(id, input)
   );
-  ipcMain.handle(ipcChannels.invoiceDuplicate, (_event, id: string) => duplicateInvoice(id));
   ipcMain.handle(ipcChannels.invoiceCancellationList, () => listInvoiceCancellations());
   ipcMain.handle(ipcChannels.invoiceCancellationGet, (_event, id: string) => getInvoiceCancellation(id));
   ipcMain.handle(ipcChannels.invoiceCancellationRequest, (_event, input: unknown) => requestInvoiceCancel(input));

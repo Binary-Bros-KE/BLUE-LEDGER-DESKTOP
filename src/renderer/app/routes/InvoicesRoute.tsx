@@ -267,7 +267,7 @@ export function InvoicesRoute(): React.JSX.Element {
   const showStorefrontFilter = session?.branch == null;
   const canCreate = can("sales", "create");
   const canEdit = can("sales", "edit");
-  // Customer Order Requests: only someone who can approve them edits or duplicates an invoice directly
+  // Customer Order Requests: only someone who can approve them edits an invoice directly
   // (main's order-approvals-guard.ts refuses it anyway).
   const canEditInvoice =
     canEdit &&
@@ -291,7 +291,6 @@ export function InvoicesRoute(): React.JSX.Element {
   const multipleRiders = orderMode && hasProfileFeature(tenantContext?.customProfiles, "multipleRiders");
   const lineStockChoice = canChooseStockSource && !orderMode;
   const canApproveOrders = can("order_requests", "approve");
-  const canDuplicate = canCreate && (!orderMode || canApproveOrders);
   const [paymentDateSelection, setPaymentDateSelection] = useState(initialPaymentDateSelection);
   const paymentToday = localDateKey();
   const paymentRange = useMemo(() => paymentDateRange(paymentDateSelection, new Date(paymentToday + "T12:00:00")), [paymentDateSelection, paymentToday]);
@@ -882,21 +881,6 @@ export function InvoicesRoute(): React.JSX.Element {
     }
   }
 
-  async function handleDuplicateInvoice(): Promise<void> {
-    if (!viewingSale) return;
-    setActionError(null);
-    try {
-      const duplicate = await window.blueLedger.invoice.duplicate(viewingSale.id);
-      await loadAll();
-      setViewingSale(duplicate);
-      showSuccessToast(`Invoice duplicated — ${duplicate.invoiceNumber ?? ""}`);
-    } catch (err) {
-      const message = getErrorMessage(err, "Failed to duplicate invoice");
-      setActionError(message);
-      showErrorToast(message);
-    }
-  }
-
   async function handlePrint(): Promise<void> {
     if (!viewingSale) return;
     setActionError(null);
@@ -1233,8 +1217,7 @@ export function InvoicesRoute(): React.JSX.Element {
         unitCode: item.unitCode,
         discount: fromCents(item.discountAmountCents),
         // Pre-filled with the item's own current price so re-submitting without touching this line
-        // keeps its price exactly as it was — same "don't silently re-price from the product's
-        // CURRENT price" reasoning as duplicateInvoice's own cart-building (see invoice-service.ts).
+        // keeps its price exactly as it was, never re-priced from the product's CURRENT price.
         priceOverride: fromCents(Math.round(item.unitPriceCents * (item.unitFactor ?? 1))),
         stockSource: item.stockSource,
         isLocallySourced: item.isLocallySourced,
@@ -2571,30 +2554,18 @@ export function InvoicesRoute(): React.JSX.Element {
               hasDeliveryNote={viewingSale.delivery !== null}
             />
 
-            {(canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled") || canDuplicate ? (
-              <div className={cn("mt-2 grid gap-2", canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && canDuplicate ? "grid-cols-2" : "grid-cols-1")}>
-                {canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && (
-                  <Button
-                    type="button"
-                    onClick={() => openEditInvoice(viewingSale)}
-                    className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
-                  >
-                    <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
-                    Edit Invoice
-                  </Button>
-                )}
-                {canDuplicate && (
-                  <Button
-                    type="button"
-                    onClick={() => void handleDuplicateInvoice()}
-                    className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
-                  >
-                    <Copy className="mr-1.5 size-3.5" aria-hidden="true" />
-                    Duplicate Invoice
-                  </Button>
-                )}
+            {canEditInvoice && viewingSale.amountPaidCents === 0 && viewingSale.paymentStatus !== "cancelled" && (
+              <div className="mt-2 grid grid-cols-1 gap-2">
+                <Button
+                  type="button"
+                  onClick={() => openEditInvoice(viewingSale)}
+                  className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft"
+                >
+                  <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
+                  Edit Invoice
+                </Button>
               </div>
-            ) : null}
+            )}
 
             {(canApproveDirectly || canEdit) && viewingSale.paymentStatus !== "cancelled" && (
               <div className={cn("mt-2 grid gap-2", canApproveDirectly && canEdit ? "grid-cols-2" : "grid-cols-1")}>

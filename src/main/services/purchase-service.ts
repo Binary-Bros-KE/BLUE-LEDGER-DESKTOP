@@ -21,6 +21,7 @@ import { applyValidatedStockMovement } from "@main/services/inventory-service";
 import { recordSupplierBalanceEntry } from "@main/services/supplier-balance-service";
 import { getCurrentTenant } from "@main/services/tenant-service";
 import { computePurchasePayableCents, computePurchasePaymentStatus, computePurchaseReceivingStatus } from "@shared/lib/purchase";
+import { isRepeatPayment } from "@shared/lib/repeat-payment";
 import {
   markPurchasePaidSchema,
   purchaseCreateSchema,
@@ -804,6 +805,11 @@ function applyPayment(
   }
   if (row.status === "cancelled") {
     throw new Error("This purchase has been cancelled");
+  }
+  // A second tap of the same payment (same amount, method and reference within a minute) is the
+  // first one again, not new money: nothing is added.
+  if (isRepeatPayment(JSON.parse(row.payments) as PurchasePayment[], payment)) {
+    return getPurchaseDetail(purchaseId);
   }
   // A still-draft purchase was never even placed with the supplier, so nothing on it could ever
   // have been received yet either.

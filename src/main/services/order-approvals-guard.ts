@@ -11,7 +11,7 @@ export function orderApprovalsOn(): boolean {
   return hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "orderApprovals");
 }
 
-/** Every other way of creating or changing an invoice (new, edit, duplicate, quotation → invoice):
+/** Every other way of creating or changing an invoice (new, edit, quotation → invoice):
  * with Customer Order Requests on, only someone who can approve them does it directly. Mirrors
  * SERVER's assertMayInvoiceDirectly, checked here because this PC writes invoices locally first. */
 export function assertMayInvoiceDirectly(): void {

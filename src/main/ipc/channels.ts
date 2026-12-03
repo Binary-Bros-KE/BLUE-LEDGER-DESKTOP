@@ -242,7 +242,6 @@ export const ipcChannels = {
   invoiceRecordPayment: "invoice:record-payment",
   invoiceCancel: "invoice:cancel",
   invoiceMarkPaid: "invoice:mark-paid",
-  invoiceDuplicate: "invoice:duplicate",
   invoiceCancellationList: "invoice-cancellation:list",
   invoiceCancellationGet: "invoice-cancellation:get",
   invoiceCancellationRequest: "invoice-cancellation:request",

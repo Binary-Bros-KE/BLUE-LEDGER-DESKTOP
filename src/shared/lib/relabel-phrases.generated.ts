@@ -30,7 +30,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "A note on accuracy: partially-paid invoices",
     "A sale only counts once money has actually changed hands: retail and wholesale sales are paid in full at checkout, so they always count; an invoice only counts once it has received at least one payment. An invoice nobody has paid anything toward yet is an open order, not a transaction — it won't appear in the Transactions list or any total on this page.",
     "A storefront's own on-hand stock below this level is flagged \"Low\" throughout Main Store. Tax Mode only matters for Standard (VAT) products — Exempted and Zero-Rated have no tax either way.",
-    "Adds a &ldquo;Balance brought forward&rdquo; invoice to this customer: it counts in what they owe and is paid like any invoice, but is never counted as a sale.",
     "Adjust quantities to the available amount (0 leaves a line off), or mark it sourced from another shop, before completing the invoice.",
     "All invoices",
     "Allocated at Main Store",
@@ -55,7 +54,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Creates an unpaid invoice using this quotation's quoted prices.",
     "Distinct products, across Main Store and every storefront",
     "Draft not found — it may already have been turned into an invoice or deleted",
-    "Duplicate Invoice",
     "Each product line can take its stock from this storefront or straight from the Main Store (this storefront's earmarked stock first, then unallocated) — use the line's Stock select. No transfer needed.",
     "Edit Invoice",
     "Every product's Main Store holding.",
@@ -67,7 +65,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Failed to create Main Store allocation record",
     "Failed to create invoice",
     "Failed to create invoice record",
-    "Failed to duplicate invoice",
     "Failed to load invoice",
     "Failed to load invoices",
     "Failed to mark invoice as paid",
@@ -128,11 +125,13 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Only cash actually paid out counts — an unpaid supplier bill isn&rsquo;t an expense yet (see Creditors below). Service-charge cost is the internal, never-printed cost side of a custom charge added on a sale — this is what tells you whether that service is actually profitable. Delivery cost shows up below instead, under Expenses by category (\"Delivery Costs\") — it's booked as a real expense the moment a sale or invoice with a delivery is created. Supplier payments (capital) aren&rsquo;t counted here — see Total Capital Invested above: item-level cost of goods sold already accounts for what actually sold, so counting the full purchase cost again the moment it's paid would double it up.",
     "Only cash actually received counts, net of anything refunded — an invoice&rsquo;s unpaid balance isn&rsquo;t revenue yet, and voided or cancelled sales are never counted.",
     "Open invoice",
+    "Opens WhatsApp with a formatted message containing a link to view/download the document — WhatsApp can't attach files automatically.",
     "Order approved: invoice created",
     "Outstanding Customer Invoices",
     "Outstanding Invoices, Oldest First",
     "Outstanding invoices, oldest first",
     "Overdue Invoices",
+    "Paid — click to view payslip",
     "Pre-fills the 'Include storefront information' checkbox on a new receipt/invoice/quotation at this storefront — cashiers can still change it per document",
     "Products at zero at Main Store",
     "Products low at Main Store",
@@ -162,8 +161,10 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Show Product Images on Invoices",
     "Shows the Tax Breakdown section on this invoice's print, download, and share",
     "Shows the Tax Breakdown section on this invoice's print, download, and share — can still be changed later from the invoice's own detail view",
+    "Shows the Tax Breakdown section on this quotation's print, download, and share — can still be changed later from the quotation's own detail view",
     "Shows the shop name, logo, address, contacts and header/footer text on this invoice — can still be changed later from the invoice's own detail view",
     "Shows the shop name, logo, address, contacts and header/footer text on this invoice. Turn off for a fully anonymous invoice.",
+    "Shows the shop name, logo, address, contacts and header/footer text on this quotation — can still be changed later from the quotation's own detail view",
     "Stock on hand, low and out-of-stock alerts, stock value, and movement history — Main Store first, then each storefront, however your stock is organized.",
     "Stock transferred from Main Store",
     "Store Stock (At Main Store)",
@@ -181,8 +182,8 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "The cost of goods sold is fully incurred the moment a sale happens — but on an invoice, the matching cash can arrive over several payments, weeks or months apart, sometimes in a different reporting period than the sale itself. There is no way to split \"how much of the cost applies to what's been collected so far\" with certainty. This report recognizes profit in proportion to how much of each invoice has actually been paid, which avoids the worst distortions (Net Revenue can never show more profit than has realistically come in), but it&rsquo;s still an approximation, not exact accrual accounting.",
     "The initial payment can't exceed the invoice total",
     "The list below shows sales and invoices completed within the selected period. A payment received today for an invoice created last month adds to today's Total Revenue, but that invoice itself appears in last month's Transactions list, dated by when it was created — not today's.",
-    "The original invoice has no customer to bill",
     "These intentionally use different bases. Total Revenue counts cash actually collected (a fully-paid retail sale counts in full; an invoice counts only as its payments arrive). Average Sale, Average Daily Revenue, and Gross Sales describe the full recorded value of what was sold, regardless of what's been paid so far — so Average Sale × Transactions reconciles to Gross Sales, not to Total Revenue.",
+    "This ADDS to what the customer owes, it doesn&rsquo;t replace it. It is a &ldquo;Balance brought forward&rdquo; invoice: paid like any invoice, never counted as a sale. To correct a price on an order, edit that invoice instead.",
     "This business has no Main Store set up",
     "This invoice already has a cancellation request awaiting approval",
     "This invoice has a credit note and can no longer be edited — issue another credit note instead.",
@@ -205,12 +206,38 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Unallocated (sitting at Main Store)",
     "Use \"Save as Draft\" on the New Invoice form to hold one here.",
     "Value and % below combine this shop&rsquo;s own stock with Main Store&rsquo;s stock of the same product — the Stock Value tile above is this shop&rsquo;s own stock only.",
+    "View",
+    "View Delivery Note",
     "View Invoice",
+    "View Receipt",
+    "View all",
+    "View all categories",
+    "View approvals",
+    "View attached document",
+    "View borrow record",
+    "View collection",
+    "View creditors",
+    "View daily expense",
+    "View debtors",
+    "View delivery note",
+    "View details",
+    "View expense",
+    "View full details",
+    "View history",
     "View invoice",
+    "View photo",
+    "View purchase",
+    "View quotation",
+    "View receipt",
+    "View requisition",
+    "View service",
     "What the Main Store can supply this storefront — its earmarked stock plus unallocated stock",
     "Where this line's stock is taken from — Main Store uses this storefront's earmarked stock first, then unallocated",
     "Wholesale invoices and credit sales.",
     "You can only set opening stock for your own storefront or Main Store",
+    "You don't have permission to view this payslip",
+    "Your own payslips — you can view and download these, but not anyone else's.",
+    "Your role doesn't have permission to view",
     "and the invoice was cancelled",
     "at Main Store",
     "e.g. Not enough stock at Main Store right now",
@@ -220,7 +247,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "invoice payments received)",
     "invoice:cancel",
     "invoice:create",
-    "invoice:duplicate",
     "invoice:list",
     "invoice:main-store-availability",
     "invoice:mark-paid",
@@ -231,7 +257,11 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "main store stock",
     "overdue invoice",
     "this invoice",
-    "· Will be left off the invoice"
+    "view",
+    "· Will be left off the invoice",
+    "“View all” button text",
+    "“View all” goes to",
+    "“View all” text"
   ],
   "templates": [
     [
@@ -296,10 +326,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
       ""
     ],
     [
-      "Invoice duplicated — ",
-      ""
-    ],
-    [
       "Main Store Allocation — ",
       " (",
       ")"
@@ -340,6 +366,31 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     [
       "Supplier invoice number \"",
       "\" is already recorded for this supplier"
+    ],
+    [
+      "View ",
+      " ",
+      ""
+    ],
+    [
+      "View ",
+      ""
+    ],
+    [
+      "View delivery note for ",
+      ""
+    ],
+    [
+      "View details for ",
+      ""
+    ],
+    [
+      "View inventory for ",
+      ""
+    ],
+    [
+      "View receipt ",
+      ""
     ],
     [
       "\"",

@@ -165,11 +165,12 @@ export async function customerBalanceHistory(customerId: string): Promise<Custom
  * unpaid invoice that counts in what they owe, never as a sale. Online only, like order requests. */
 export async function createBalanceForward(
   customerId: string,
-  input: { amountCents: number; asOfDate: string; notes: string }
+  input: { id?: string; amountCents: number; asOfDate: string; notes: string }
 ): Promise<{ id: string; invoiceNumber: string }> {
   const result = await call<{ id: string; invoiceNumber: string }>("/balance-forward", {
     id: resolveCloudRef("customers", customerId),
-    input: { ...input, id: randomUUID() }
+    // The form's own id makes a repeated click the same adjustment.
+    input: { ...input, id: input.id ?? randomUUID() }
   });
   pullSoon();
   return result;

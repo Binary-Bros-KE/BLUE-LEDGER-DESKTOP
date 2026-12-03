@@ -38,6 +38,7 @@ import * as tenantRepository from "@main/database/repositories/tenant-repository
 import { getCurrentTenant } from "@main/services/tenant-service";
 import type { NotesSection } from "@shared/lib/document-sections";
 import { computePaymentStatus } from "@shared/lib/invoice";
+import { isRepeatPayment } from "@shared/lib/repeat-payment";
 import { optionalText } from "@shared/schemas/common";
 import {
   createInvoiceSchema,
@@ -117,6 +118,11 @@ function applyPayment(
   const row = requireInvoiceRow(saleId, tenantId);
   if (row.payment_status === "cancelled") {
     throw new Error("This invoice has been cancelled");
+  }
+  // A second tap of the same payment (same amount, method and reference within a minute) is the
+  // first one again, not new money: nothing is added.
+  if (isRepeatPayment(JSON.parse(row.payments) as SalePayment[], payment)) {
+    return getSaleDetail(saleId);
   }
   if (row.balance_due_cents <= 0) {
     throw new Error("This invoice is already fully paid");
@@ -580,77 +586,3 @@ export function markInvoicePaid(saleId: string, input: unknown): Sale {
 // cancelInvoiceDirect — moved out of this file specifically to avoid a circular import (that service
 // needs requireInvoiceRow from here; this file calling back into it would create a cycle).
 
-/** Creates a fresh unpaid invoice with the same customer, items, and terms — for recurring billing.
- * No storefront prompt needed even for a no-branch (Super Admin) session — the duplicate belongs at
- * the SAME storefront as the original, same as how converting a quotation auto-uses its own
- * storefront (see requireAcceptedQuotationAtActiveBranch). */
-export function duplicateInvoice(saleId: string): Sale {
-  assertMayInvoiceDirectly();
-  requirePermission("sales", "create");
-  const original = getSaleDetail(saleId);
-  const { tenantId, employeeId, locationId } = requireActiveSession(original.locationId);
-  if (!original.invoiceNumber) {
-    throw new Error("This sale is not an invoice");
-  }
-  if (!original.customerId) {
-    throw new Error("The original invoice has no customer to bill");
-  }
-
-  const termDays =
-    original.invoiceDate && original.dueDate ? diffDays(original.dueDate, original.invoiceDate) : 30;
-  const newInvoiceDate = new Date().toISOString();
-  const newDueDate = addDaysIso(newInvoiceDate, termDays > 0 ? termDays : 30);
-
-  const cart = prepareCart(
-    tenantId,
-    original.items.map((item) => ({
-      productId: item.productId,
-      quantity: item.quantity,
-      discountAmountCents: item.discountAmountCents,
-      // Carried over from the original invoice, not re-decided — the duplicate is billing the same
-      // goods from the same source at the same price, same as it keeps the same products/quantities.
-      // Without this, prepareCart would silently re-price every line from the product's CURRENT
-      // price, the exact bug fixed in invoiceCartItemSchema (see that field's own comment).
-      unitPriceCents: item.unitPriceCents,
-      unitCode: item.unitCode,
-      isLocallySourced: item.isLocallySourced,
-      localCostCents: item.localCostCents ?? undefined,
-      localSupplierId: item.localSupplierId,
-      // Same reasoning as unitPriceCents above — without this, prepareCart would silently re-derive
-      // this line's VAT mode from the product's CURRENT default instead of keeping whatever mode the
-      // original invoice actually used. Derived the same way computeTaxBreakdown does
-      // (tax-calculation.ts): compare the frozen gross against the frozen taxable amount.
-      taxInclusiveOverride:
-        item.taxType === "vat" ? item.lineTotalCents <= Math.round(item.unitPriceCents * item.quantity) - item.discountAmountCents : null,
-      // Carried over, not re-decided — same "duplicate is a faithful copy" reasoning as
-      // taxInclusiveOverride above.
-      sectionLabel: item.sectionLabel,
-      variantKey: item.variantKey
-    })),
-    { serviceCharges: original.serviceCharges, delivery: original.delivery }
-  );
-
-  const saleId2 = insertInvoiceFromCart({
-    tenantId,
-    employeeId,
-    locationId,
-    customerId: original.customerId,
-    transactionType: original.transactionType,
-    dueDate: newDueDate,
-    invoiceNotes: original.invoiceNotes,
-    notesSections: original.notesSections,
-    cart,
-    initialPayment: null,
-    // Carried over, not re-decided — same "duplicate is a faithful copy" reasoning as unitPriceCents
-    // above, not the schema's own default.
-    includeTaxBreakdown: original.includeTaxBreakdown,
-    includeBusinessInfo: original.includeBusinessInfo,
-    // Carried over too — unless the admin has since switched the Main Store toggle off, in which case
-    // the duplicate falls back to the storefront instead of failing outright.
-    lineStockSources: original.items.map((item) =>
-      tenantRepository.findTenantRow()?.invoice_stock_from_main_store ? item.stockSource : "storefront"
-    )
-  });
-
-  return getSaleDetail(saleId2);
-}

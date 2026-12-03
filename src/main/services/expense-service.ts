@@ -222,8 +222,8 @@ function buildDeliveryExpenseDescription(params: {
 /** Falls back to the tenant's own "Cash" payment method — matching how a delivery cost (paid to a
  * rider or courier, out of pocket) is almost always actually settled in practice — then to whatever
  * active payment method exists at all, for the cases createDeliveryCostExpenseIfNeeded now has no
- * document payment to go on (an invoice with no payment yet, a quotation-to-invoice conversion,
- * duplicateInvoice). Every tenant has "Cash" seeded by ensureDefaultPaymentMethods at bootstrap, so
+ * document payment to go on (an invoice with no payment yet, a quotation-to-invoice conversion).
+ * Every tenant has "Cash" seeded by ensureDefaultPaymentMethods at bootstrap, so
  * the final `null` (genuinely no payment method exists at all) should never actually happen in
  * practice — it's there only so this can never throw. */
 function resolveDeliveryExpensePaymentMethodId(tenantId: string, paymentMethodId: string | null): string | null {
@@ -250,8 +250,7 @@ function resolveDeliveryExpensePaymentMethodId(tenantId: string, paymentMethodId
  * rider, a courier, fuel) the moment it's recorded, whether or not the CUSTOMER has paid the invoice
  * yet. (The delivery FEE charged to the customer is a separate figure that's already folded into the
  * document's own total — nothing to do here.) When the document itself has no payment method to
- * point to (an invoice with no initial payment, a quotation converting straight to invoice, a
- * duplicated invoice), falls back via resolveDeliveryExpensePaymentMethodId instead of skipping.
+ * point to (an invoice with no initial payment, a quotation converting straight to invoice), falls back via resolveDeliveryExpensePaymentMethodId instead of skipping.
  *
  * Only genuinely skipped when there's no cost at all. Never called for a delivery still attached to
  * a QUOTATION (as opposed to a sale/invoice) — nothing has actually shipped yet at that stage; the
