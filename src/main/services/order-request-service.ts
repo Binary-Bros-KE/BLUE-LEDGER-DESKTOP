@@ -1,5 +1,8 @@
 import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
 import type { TeamDashboard } from "@shared/types/team-dashboard";
+import type { Colleague, ExcelExportRequest, OrderComment } from "@shared/types/order-comment";
+import { writeFile } from "node:fs/promises";
+import electron from "electron";
 import type { GoodsReceiptRequest } from "@shared/types/goods-receipt-request";
 import { stockReceiptCreateSchema } from "@shared/schemas/stock-receipt";
 import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
@@ -202,6 +205,39 @@ export async function approveReceiptRequest(id: string): Promise<GoodsReceiptReq
 
 export async function rejectReceiptRequest(id: string, reason: string): Promise<GoodsReceiptRequest> {
   return call<GoodsReceiptRequest>("/receipt-requests/reject", { id, input: { reason } });
+}
+
+/** Comments on an order (SERVER order-request-comment-service.ts). Online only. */
+export async function listOrderComments(orderId: string): Promise<OrderComment[]> {
+  return call<OrderComment[]>("/comments/list", { id: orderId });
+}
+
+export async function addOrderComment(orderId: string, body: string, mentionedIds: string[]): Promise<OrderComment[]> {
+  return call<OrderComment[]>("/comments/add", { id: orderId, input: { id: randomUUID(), body, mentionedIds } });
+}
+
+/** Every active colleague, for tagging in a comment. */
+export async function listColleagues(): Promise<Colleague[]> {
+  return call<Colleague[]>("/colleagues");
+}
+
+/** An Excel file with full details, built by SERVER (customer-export-service.ts) so it matches the
+ * phone's exactly, saved where the user chooses. Returns the saved path, or null when cancelled. */
+export async function exportExcel(request: ExcelExportRequest): Promise<string | null> {
+  const file =
+    request.kind === "invoices"
+      ? await call<{ fileName: string; base64: string }>("/exports/invoices", { input: { ...(request.from ? { from: request.from } : {}), ...(request.to ? { to: request.to } : {}) } })
+      : request.kind === "debtors"
+        ? await call<{ fileName: string; base64: string }>("/exports/debtors", { input: request.date ? { date: request.date } : {} })
+        : await call<{ fileName: string; base64: string }>("/exports/statement", { id: resolveCloudRef("customers", request.customerId) as string });
+  const result = await electron.dialog.showSaveDialog({
+    title: "Export to Excel",
+    defaultPath: file.fileName,
+    filters: [{ name: "Excel Workbook", extensions: ["xlsx"] }]
+  });
+  if (result.canceled || !result.filePath) return null;
+  await writeFile(result.filePath, Buffer.from(file.base64, "base64"));
+  return result.filePath;
 }
 
 /** The dashboard for a custom role (SERVER team-dashboard-service.ts). Online only. */

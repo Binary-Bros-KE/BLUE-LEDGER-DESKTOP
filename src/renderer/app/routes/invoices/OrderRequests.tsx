@@ -1,3 +1,4 @@
+import { OrderComments } from "@renderer/app/routes/invoices/OrderComments";
 import { presentLinePrice } from "@shared/lib/document-prices";
 import { displayLine } from "@shared/lib/product-units";
 import { localDateKey } from "@shared/lib/payment-date-filter";
@@ -436,6 +437,8 @@ export function OrderRequestModal({
                 ))}
               </ol>
           </details>
+
+          <OrderComments orderId={order.id} />
 
           <DeliveryProofs
             order={order}

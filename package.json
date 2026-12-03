@@ -1,6 +1,6 @@
 {
   "name": "blue-ledger-desktop",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Offline-first multi-tenant POS desktop client for Blue Ledger.",
   "main": "./out/main/index.js",
   "scripts": {

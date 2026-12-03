@@ -1,3 +1,4 @@
+import { ExcelExportButton } from "@renderer/shared/components/ExcelExportModal";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { orderNeedsAttention } from "@shared/lib/order-request-attention";
 import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
@@ -1911,6 +1912,7 @@ export function InvoicesRoute(): React.JSX.Element {
           </div>
           <div className="flex items-center gap-2">
             {canExport && exportRequest && !ordersOnly && <ExportMenu request={exportRequest} />}
+            {!ordersOnly && <ExcelExportButton />}
             {!ordersOnly && (
               <Button
                 type="button"

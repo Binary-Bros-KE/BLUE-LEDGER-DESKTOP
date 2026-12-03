@@ -517,7 +517,11 @@ const api: BlueLedgerApi = {
     removeProof: (id, proofId) => invoke("order-request:proof-remove", id, proofId),
     proofImage: (id, proofId) => invoke("order-request:proof-image", id, proofId),
     dashboard: (today) => invoke("order-request:dashboard", today),
-    teamDashboard: () => invoke("order-request:team-dashboard")
+    teamDashboard: () => invoke("order-request:team-dashboard"),
+    comments: (id) => invoke("order-request:comments", id),
+    addComment: (id, body, mentionedIds) => invoke("order-request:add-comment", id, body, mentionedIds),
+    colleagues: () => invoke("order-request:colleagues"),
+    exportExcel: (request) => invoke("order-request:export-excel", request)
   },
   report: {
     salesFinancialOverview: (range) => invoke("report:sales-financial-overview", range),

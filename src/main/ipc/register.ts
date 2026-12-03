@@ -25,12 +25,17 @@ import {
   approveReceiptRequest,
   rejectReceiptRequest,
   teamDashboard,
+  listOrderComments,
+  addOrderComment,
+  listColleagues,
+  exportExcel,
   listOrderRequests,
   rejectOrderRequest,
   releaseOrderRequest,
   updateOrderRequest
 } from "@main/services/order-request-service";
 import type { OrderReleaseInput, OrderRequestContent, OrderRequestStatus } from "@shared/types/order-request";
+import type { ExcelExportRequest } from "@shared/types/order-comment";
 import {
   createCategory,
   deleteCategory,
@@ -1305,4 +1310,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestProofImage, (_event, id: string, proofId: string) => orderDeliveryProofImage(id, proofId));
   ipcMain.handle(ipcChannels.orderRequestDashboard, (_event, today: string) => approvedSalesDashboard(today));
   ipcMain.handle(ipcChannels.orderRequestTeamDashboard, () => teamDashboard());
+  ipcMain.handle(ipcChannels.orderRequestComments, (_event, id: string) => listOrderComments(id));
+  ipcMain.handle(ipcChannels.orderRequestAddComment, (_event, id: string, body: string, mentionedIds: string[]) => addOrderComment(id, body, mentionedIds));
+  ipcMain.handle(ipcChannels.orderRequestColleagues, () => listColleagues());
+  ipcMain.handle(ipcChannels.orderRequestExportExcel, (_event, request: ExcelExportRequest) => exportExcel(request));
 }

@@ -1,7 +1,8 @@
+import { saveExcel } from "@renderer/shared/components/ExcelExportModal";
 import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
 import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
 import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Eye, Loader2, Printer, Share2, Wallet } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, FileSpreadsheet, Loader2, Printer, Share2, Wallet } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { Field, SelectField } from "@renderer/shared/components/form-fields";
@@ -249,6 +250,9 @@ export function StatementPreview({
       setPrinting(false);
     }
   }
+
+  // The full account (every line, running balance, region / location / salesperson) as Excel.
+  const [exporting, setExporting] = useState(false);
 
   async function handlePreview(): Promise<void> {
     setPreviewing(true);
@@ -509,6 +513,18 @@ export function StatementPreview({
             <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
           )}
           Preview
+        </Button>
+        <Button
+          type="button"
+          onClick={() => {
+            setExporting(true);
+            void saveExcel({ kind: "statement", customerId: vm.customerId }).finally(() => setExporting(false));
+          }}
+          disabled={exporting}
+          className="h-9 border border-success/40 bg-white text-[11px] text-success shadow-none hover:bg-success/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {exporting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="mr-1.5 size-3.5" aria-hidden="true" />}
+          Excel
         </Button>
         <Button
           type="button"
