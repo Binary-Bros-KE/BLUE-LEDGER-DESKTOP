@@ -1,3 +1,4 @@
+import { localDateKey } from "@shared/lib/payment-date-filter";
 import { paymentDeadline } from "@shared/lib/payment-deadline";
 import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
 import { orderNeedsAttention as needsMe } from "@shared/lib/order-request-attention";
@@ -50,10 +51,11 @@ const STATUS_STYLE: Record<OrderRequestStatus, { color: string; icon: LucideIcon
   cancelled: { color: "#334155", icon: XCircle }
 };
 
-type Filter = "all" | "mine" | OrderRequestStatus;
+type Filter = "all" | "mine" | "today" | OrderRequestStatus;
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All" },
+  { key: "today", label: "Today" },
   { key: "mine", label: "Needs me" },
   { key: "pending", label: "Pending" },
   { key: "approved", label: "To dispatch" },
@@ -127,12 +129,14 @@ export function OrderRequestsPanel({
   currency: string;
   onOpen: (id: string) => void;
 }): React.JSX.Element {
+  usePaymentDay();
+  const today = localDateKey();
   const [filter, setFilter] = useState<Filter>("all");
   const visible = useMemo(() => {
     if (!orders) return null;
-    const list = filter === "all" ? orders : filter === "mine" ? orders.filter(needsMe) : orders.filter((order) => order.status === filter);
+    const list = filter === "all" ? orders : filter === "today" ? orders.filter((order) => localDateKey(new Date(order.requestedAt)) === today) : filter === "mine" ? orders.filter(needsMe) : orders.filter((order) => order.status === filter);
     return [...list].sort((a, b) => STAGE_ORDER[a.status] - STAGE_ORDER[b.status] || b.requestNumber.localeCompare(a.requestNumber, undefined, { numeric: true }));
-  }, [orders, filter]);
+  }, [orders, filter, today]);
   const mineCount = orders?.filter(needsMe).length ?? 0;
 
   return (
@@ -156,7 +160,7 @@ export function OrderRequestsPanel({
       {error && <div className="mt-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">{error}</div>}
       {!orders && !error && <p className="py-6 text-center text-sm font-semibold text-muted">Loading orders…</p>}
       {visible && visible.length === 0 && (
-        <p className="py-6 text-center text-sm font-semibold text-muted">{filter === "mine" ? "Nothing is waiting for you." : "No orders here."}</p>
+        <p className="py-6 text-center text-sm font-semibold text-muted">{filter === "mine" ? "Nothing is waiting for you." : filter === "today" ? "No orders placed today." : "No orders here."}</p>
       )}
 
       <div className="mt-3 grid gap-2.5 lg:grid-cols-2">
