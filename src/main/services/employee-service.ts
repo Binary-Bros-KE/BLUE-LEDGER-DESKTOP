@@ -144,7 +144,8 @@ export function ensureDefaultSystemEmployee(tenantId: string): void {
 export function listEmployees(): EmployeeListItem[] {
   requirePermission("employees", "view");
   const { tenantId } = getCurrentTenant();
-  const locationId = getCurrentBranchScope();
+  // A Super Admin sees every employee, whatever branch they are on themselves.
+  const locationId = getCurrentIsSuperAdmin() ? null : getCurrentBranchScope();
   return employeeRepository
     .findAllEmployeeRows(tenantId, locationId)
     .map(employeeRepository.mapEmployeeListRow);
@@ -176,7 +177,7 @@ export function createEmployee(input: unknown): Employee {
   const parsed = employeeCreateSchema.parse(input);
   if (parsed.afterSalesCrud && !getCurrentIsSuperAdmin())
     throw new Error("Only a Super Admin can grant After Sales CRUD");
-  assertBranchAssignmentAllowed(parsed.branchId, getCurrentBranchScope());
+  assertBranchAssignmentAllowed(parsed.branchId, getCurrentIsSuperAdmin() ? null : getCurrentBranchScope());
   const { tenantId } = getCurrentTenant();
   return createEmployeeInternal(parsed, tenantId, getCurrentEmployeeId());
 }
@@ -198,7 +199,7 @@ export function updateEmployee(id: string, input: unknown): Employee {
   const { tenantId } = getCurrentTenant();
   assertRoleBelongsToTenant(parsed.roleId, tenantId);
   assertBranchBelongsToTenant(parsed.branchId, tenantId);
-  assertBranchAssignmentAllowed(parsed.branchId, getCurrentBranchScope());
+  assertBranchAssignmentAllowed(parsed.branchId, getCurrentIsSuperAdmin() ? null : getCurrentBranchScope());
   assertUniqueFields(tenantId, parsed, id);
 
   const pinHash = parsed.pin ? hashSecret(parsed.pin) : existing.pin_hash;
