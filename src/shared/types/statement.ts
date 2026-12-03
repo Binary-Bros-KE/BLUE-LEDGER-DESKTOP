@@ -43,6 +43,7 @@ export type StatementInvoiceLine = {
  * storefront (a customer's invoices can span several), so business info is the tenant-wide default,
  * not any one Location's override. */
 export type CustomerStatementViewModel = {
+  customProfiles?: string[];
   businessName: string;
   physicalAddress: string | null;
   primaryPhone: string | null;

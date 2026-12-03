@@ -1,3 +1,5 @@
+import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
+import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, Loader2, Printer, Share2, Wallet } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -210,6 +212,7 @@ export function StatementPreview({
   // SERVER's buildSharedStatement) — it has no way to carry a "Paid"/"All"/date-range choice yet.
   // Rather than let Share silently send something different from what's on screen, it's only
   // enabled for the exact filter state Share itself supports.
+  usePaymentDay();
   const isShareableFilter = vm.filters.status === "pending" && !vm.filters.dateFrom && !vm.filters.dateTo;
 
   // Client request: a statement used to show only the running totals, not the payments that
@@ -374,6 +377,7 @@ export function StatementPreview({
               ) : (
                 vm.invoices.map((invoice) => {
                   const expanded = expandedInvoiceIds.has(invoice.id);
+                  const deadline = skylightPaymentDeadline(vm.customProfiles, invoice.paymentStatus, invoice.dueDate, invoice.balanceDueCents);
                   return (
                     <Fragment key={invoice.id}>
                       <tr className="border-b border-line last:border-0">
@@ -384,7 +388,7 @@ export function StatementPreview({
                         <td className="px-2.5 py-2 text-right font-semibold text-ink">{money(invoice.grandTotalCents)}</td>
                         <td className="px-2.5 py-2 text-right font-extrabold text-ink">{money(invoice.balanceDueCents)}</td>
                         <td className="px-2.5 py-2">
-                          <DashedPill tone={statusTone(invoice.paymentStatus)}>{statusLabel(invoice.paymentStatus)}</DashedPill>
+                          {deadline ? <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-extrabold text-white ${deadline.overdue ? "bg-red-900" : "bg-blue-600"}`}>{deadline.label}</span> : <DashedPill tone={statusTone(invoice.paymentStatus)}>{statusLabel(invoice.paymentStatus)}</DashedPill>}
                         </td>
                         <td className="px-2.5 py-2">
                           {invoice.payments.length === 0 ? (

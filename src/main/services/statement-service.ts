@@ -80,6 +80,7 @@ export function getCustomerStatement(customerId: string, filtersInput: unknown =
   const totalOutstandingCents = outstandingInvoices.reduce((sum, invoice) => sum + invoice.balanceDueCents, 0);
 
   return redactDocumentStorefront({
+    customProfiles: tenant.customProfiles,
     businessName: tenant.businessName,
     physicalAddress: tenant.physicalAddress,
     primaryPhone: tenant.primaryPhone,

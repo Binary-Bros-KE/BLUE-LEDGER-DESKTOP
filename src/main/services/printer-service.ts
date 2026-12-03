@@ -1,3 +1,4 @@
+import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { displayLine } from "@shared/lib/product-units";
 import { hidesDocumentStorefront, redactDocumentStorefront } from "@shared/lib/document-privacy";
@@ -1016,6 +1017,12 @@ export async function previewReceiptPdf(saleId: string): Promise<void> {
   await openPdfPreviewWindow(buffer, filename, `Receipt ${viewModel.receiptNumber ?? saleId}`);
 }
 
+function paymentStatusBadge(profiles: string[] | undefined, status: Sale["paymentStatus"], dueDate: string | null, balance: number): string {
+  const deadline = skylightPaymentDeadline(profiles, status, dueDate, balance);
+  const style = deadline ? ` style="background:${deadline.overdue ? "#7f1d1d" : "#2d5be3"};color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact;"` : "";
+  return `<span class="badge"${style}>${escapeHtml(deadline?.label ?? paymentStatusLabel(status))}</span>`;
+}
+
 function paymentStatusLabel(status: Sale["paymentStatus"]): string {
   return PAYMENT_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status;
 }
@@ -1041,6 +1048,7 @@ function daysBetween(startIso: string | null, endIso: string | null): number | n
 type DocumentLogo = { logoDataUrl: string | null; logoRatio: LogoRatio | null };
 
 type DocumentBusinessInfo = {
+  customProfiles?: string[];
   businessName: string;
   physicalAddress: string | null;
   primaryPhone: string | null;
@@ -1072,6 +1080,7 @@ type DocumentBusinessInfo = {
 function resolveDocumentBusiness(locationId: string | null, tenantRow: tenantRepository.TenantRow): DocumentBusinessInfo {
   const locationRow = locationId ? locationRepository.findLocationRowById(locationId) : undefined;
   return redactDocumentStorefront({
+    customProfiles: tenantRepository.customProfileCodes(tenantRow),
     businessName: locationRow?.location_name ?? tenantRow.business_name,
     physicalAddress: locationRow?.physical_address ?? tenantRow.physical_address,
     primaryPhone: locationRow?.phone ?? tenantRow.primary_phone,
@@ -1300,7 +1309,7 @@ function buildInvoiceHtml(
         <div>
           <p class="invoice-title" data-no-relabel>INVOICE</p>
           <p class="muted" style="text-align:right;">${escapeHtml(sale.invoiceNumber ?? "-")}</p>
-          <div style="text-align:right;"><span class="badge">${escapeHtml(paymentStatusLabel(sale.paymentStatus))}</span></div>
+          <div style="text-align:right;">${paymentStatusBadge(business.customProfiles, sale.paymentStatus, sale.dueDate, sale.balanceDueCents)}</div>
         </div>
       </div>
       ${business.kraPin ? `<p class="doc-vat">Our VAT No. ${escapeHtml(business.kraPin)}</p>` : ""}
@@ -1630,7 +1639,7 @@ function buildInvoiceThermalHtml(sale: Sale, business: DocumentBusinessInfo): st
     ${business.physicalAddress ? `<p class="center muted">${escapeHtml(business.physicalAddress)}</p>` : ""}
     ${business.primaryPhone ? `<p class="center muted">${escapeHtml(business.primaryPhone)}</p>` : ""}
     <p class="center doc-title">Invoice</p>
-    <p class="center muted">${escapeHtml(sale.invoiceNumber ?? "-")} &middot; ${escapeHtml(paymentStatusLabel(sale.paymentStatus))}</p>
+    <p class="center muted">${escapeHtml(sale.invoiceNumber ?? "-")} &middot; ${skylightPaymentDeadline(business.customProfiles, sale.paymentStatus, sale.dueDate, sale.balanceDueCents) ? paymentStatusBadge(business.customProfiles, sale.paymentStatus, sale.dueDate, sale.balanceDueCents) : escapeHtml(paymentStatusLabel(sale.paymentStatus))}</p>
     <hr/>
     <p class="muted">
       Bill To: ${escapeHtml(sale.customerName ?? "Walk-in Customer")}<br/>
@@ -3291,7 +3300,7 @@ function buildStatementHtml(vm: CustomerStatementViewModel): string {
         <td class="right">${money(invoice.grandTotalCents)}</td>
         <td class="right">${money(invoice.amountPaidCents)}</td>
         <td class="right">${money(invoice.balanceDueCents)}</td>
-        <td><span class="badge">${escapeHtml(paymentStatusLabel(invoice.paymentStatus))}</span>${formatPaymentHistoryLine(invoice.payments, money)}</td>
+        <td>${paymentStatusBadge(vm.customProfiles, invoice.paymentStatus, invoice.dueDate, invoice.balanceDueCents)}${formatPaymentHistoryLine(invoice.payments, money)}</td>
       </tr>`
       )
       .join("") ||
