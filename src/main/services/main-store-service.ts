@@ -1,3 +1,4 @@
+import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as inventoryRepository from "@main/database/repositories/inventory-repository";
@@ -317,6 +318,7 @@ export function computeStockRequestAvailability(tenantId: string, target: string
 /** Records new physical stock arriving at Main Store as unallocated stock. */
 export function receiveMainStoreStock(input: unknown): MainStoreProductDetail {
   requirePermission("main_store", "edit");
+  assertMayChangeStockByHand();
   const parsed: MainStoreReceiveInput = mainStoreReceiveSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
@@ -445,6 +447,7 @@ export function distributeMainStoreStockCore(params: {
  */
 export function distributeFromMainStore(input: unknown): MainStoreProductDetail {
   requirePermission("stock_transfers", "create");
+  assertMayChangeStockByHand();
   const parsed: MainStoreTransferInput = mainStoreTransferSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
@@ -470,6 +473,7 @@ export function distributeFromMainStore(input: unknown): MainStoreProductDetail 
  * own allocation, since it's still logically earmarked for them, just physically back at Main Store. */
 export function returnToMainStore(input: unknown): MainStoreProductDetail {
   requirePermission("stock_transfers", "create");
+  assertMayChangeStockByHand();
   const parsed: MainStoreTransferInput = mainStoreTransferSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
@@ -516,6 +520,7 @@ export function returnToMainStore(input: unknown): MainStoreProductDetail {
  * never silently absorbed from another's. */
 export function recordMainStoreDamage(input: unknown): MainStoreProductDetail {
   requirePermission("main_store", "edit");
+  assertMayChangeStockByHand();
   const parsed: MainStoreDamageInput = mainStoreDamageSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
@@ -549,6 +554,7 @@ export function recordMainStoreDamage(input: unknown): MainStoreProductDetail {
  * stock is a no-op, not an error — nothing to record. */
 export function recordMainStoreAdjustment(input: unknown): MainStoreProductDetail {
   requirePermission("main_store", "edit");
+  assertMayChangeStockByHand();
   const parsed: MainStoreAdjustInput = mainStoreAdjustSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();

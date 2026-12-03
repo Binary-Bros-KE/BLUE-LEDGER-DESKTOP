@@ -6,6 +6,10 @@ import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { LocationTransferModal } from "@renderer/app/routes/goods-received/LocationTransferModal";
+import { ReceiptRequestsPanel } from "@renderer/app/routes/goods-received/ReceiptRequestsPanel";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import type { GoodsReceiptRequest } from "@shared/types/goods-receipt-request";
 import { QuickCreateProductModal } from "@renderer/shared/components/QuickCreateProductModal";
 import { StatTile } from "@renderer/shared/components/StatTile";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
@@ -75,24 +79,49 @@ function QtyTh({ label, location }: { label: string; location: string }): React.
 
 export function GoodsReceivedRoute(): React.JSX.Element {
   const { can, session } = usePermissions();
-  const canCreate = can("inventory", "edit");
+  // Custom profile "receiptApprovals": a note from anyone but a Super Admin goes to SERVER for a
+  // Super Admin's approval (main's IPC routes it), so recording one needs only Goods Received access
+  // and the destination grants are the approver's.
+  const approvals = hasProfileFeature(useAppStore((state) => state.context?.tenant?.customProfiles), "receiptApprovals");
+  const forApproval = approvals && !(session?.role?.isSuperAdmin ?? false);
+  const canCreate = forApproval ? can("inventory", "view") : can("inventory", "edit");
   // Same deliberate split as MainStoreStockModal: a Manager keeps "inventory" (their own
   // storefront's stock) but never gets "main_store" — see role-service.ts's own comment. Receiving
   // straight to a storefront doesn't need it; receiving into Main Store does.
-  const canReceiveIntoMainStore = can("main_store", "edit");
+  const canReceiveIntoMainStore = forApproval || can("main_store", "edit");
   // Same permission MainStoreStockModal's own Transfer tab (distributeFromMainStore) checks — this
   // is the bulk counterpart of that single-product flow, not a separate capability. Also gates the
   // separate "Transfer Between Locations" button below (LocationTransferModal) — same underlying
   // operation (a plain transfer_out/transfer_in pair), just between two ordinary storefronts instead
   // of from Main Store.
-  const canTransferFromMainStore = can("stock_transfers", "create");
+  const canTransferFromMainStore = forApproval || can("stock_transfers", "create");
 
-  const needsStorefrontPicker = session?.branch == null;
   const ownBranchId = session?.branch?.id ?? null;
 
   const [receipts, setReceipts] = useState<StockReceiptListItem[] | null>(null);
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
+  // Only a storefront branch fixes where stock is received: no branch, or the Main Store as one (a
+  // Factory storekeeper), picks the storefront.
+  const needsStorefrontPicker =
+    session?.branch == null ||
+    (locations.length > 0 && !locations.some((location) => location.id === ownBranchId && isStorefrontType(location.locationType)));
+  const [requests, setRequests] = useState<GoodsReceiptRequest[]>([]);
+
+  // Waiting ones first, then the latest few decided (a sender sees what became of theirs). Online only.
+  const loadRequests = useCallback(async () => {
+    if (!approvals) return;
+    try {
+      const all = await window.blueLedger.stockReceipt.requests();
+      setRequests([...all.filter((r) => r.status === "pending"), ...all.filter((r) => r.status !== "pending").slice(0, 5)]);
+    } catch {
+      setRequests([]);
+    }
+  }, [approvals]);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -342,7 +371,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
 
     setCreateSaving(true);
     try {
-      await window.blueLedger.stockReceipt.create({
+      const result = await window.blueLedger.stockReceipt.create({
         destination,
         locationId: destination !== "main_store" && needsStorefrontPicker ? createLocationId : null,
         allocationStorefrontId: null,
@@ -354,6 +383,11 @@ export function GoodsReceivedRoute(): React.JSX.Element {
       });
       setCreateOpen(false);
       await loadReceipts();
+      if ("pendingApproval" in result) {
+        await loadRequests();
+        showSuccessToast(`${result.pendingApproval.requestNumber} sent for approval — no stock moves until a Super Admin approves it`);
+        return;
+      }
       showSuccessToast(
         destination === "main_store_transfer"
           ? "Stock transferred from Main Store"
@@ -464,7 +498,7 @@ export function GoodsReceivedRoute(): React.JSX.Element {
             {canCreate && (
               <Button type="button" onClick={openCreateModal} className="h-9 text-xs">
                 <Plus className="mr-1.5 size-4" aria-hidden="true" />
-                New Receipt
+                {forApproval ? "New Receipt for approval" : "New Receipt"}
               </Button>
             )}
           </div>
@@ -475,6 +509,14 @@ export function GoodsReceivedRoute(): React.JSX.Element {
             {loadError ?? actionError}
           </div>
         )}
+
+        <ReceiptRequestsPanel
+          requests={requests}
+          onChanged={async () => {
+            await loadRequests();
+            await loadReceipts();
+          }}
+        />
 
         {receipts !== null && receipts.length > 0 && (
           <>
@@ -1069,7 +1111,8 @@ export function GoodsReceivedRoute(): React.JSX.Element {
           locations={locations}
           onCreated={async () => {
             await loadReceipts();
-            showSuccessToast("Stock transferred between locations");
+            await loadRequests();
+            showSuccessToast(forApproval ? "Transfer sent for approval — no stock moves until a Super Admin approves it" : "Stock transferred between locations");
           }}
         />
       )}

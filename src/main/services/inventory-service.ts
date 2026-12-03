@@ -1,3 +1,4 @@
+import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as dropshipRepository from "@main/database/repositories/dropship-repository";
@@ -236,6 +237,7 @@ export function applyValidatedStockMovement(
 /** Validates and applies a single manual stock movement in its own transaction — the IPC entry point. */
 export function recordStockMovement(input: unknown): StockMovement {
   requirePermission("inventory", "edit");
+  assertMayChangeStockByHand();
   const parsed = stockMovementInputSchema.parse(input);
 
   if (STANDALONE_BLOCKED_TYPES.has(parsed.movementType)) {

@@ -20,6 +20,10 @@ import {
   createBalanceForward,
   customerBalanceHistory,
   approvedSalesDashboard,
+  sendReceiptForApproval,
+  listReceiptRequests,
+  approveReceiptRequest,
+  rejectReceiptRequest,
   teamDashboard,
   listOrderRequests,
   rejectOrderRequest,
@@ -181,6 +185,7 @@ import { getSupplierStatement } from "@main/services/supplier-statement-service"
 import { exportListToCsv, exportListToExcel, exportListToPdf } from "@main/services/export-service";
 import { exportReportToExcel, exportReportToPdf } from "@main/services/report-export-service";
 import { createStockReceipt, getStockReceipt, listStockReceipts } from "@main/services/stock-receipt-service";
+import { receiptsNeedApproval } from "@main/services/order-approvals-guard";
 import {
   approveStockRequest,
   createStockRequest,
@@ -1192,7 +1197,13 @@ export function registerIpcHandlers(): void {
   );
   ipcMain.handle(ipcChannels.stockReceiptList, () => listStockReceipts());
   ipcMain.handle(ipcChannels.stockReceiptGet, (_event, id: string) => getStockReceipt(id));
-  ipcMain.handle(ipcChannels.stockReceiptCreate, (_event, input: unknown) => createStockReceipt(input));
+  // Custom profile "receiptApprovals": a note from anyone but a Super Admin goes to SERVER for approval.
+  ipcMain.handle(ipcChannels.stockReceiptCreate, async (_event, input: unknown) =>
+    receiptsNeedApproval() ? { pendingApproval: await sendReceiptForApproval(input) } : createStockReceipt(input)
+  );
+  ipcMain.handle(ipcChannels.stockReceiptRequests, () => listReceiptRequests());
+  ipcMain.handle(ipcChannels.stockReceiptApprove, (_event, id: string) => approveReceiptRequest(id));
+  ipcMain.handle(ipcChannels.stockReceiptReject, (_event, id: string, reason: string) => rejectReceiptRequest(id, reason));
   ipcMain.handle(ipcChannels.recurringBillList, () => listRecurringBills());
   ipcMain.handle(ipcChannels.recurringBillGet, (_event, id: string) => getRecurringBill(id));
   ipcMain.handle(ipcChannels.recurringBillCreate, (_event, input: unknown) => createRecurringBill(input));

@@ -20,6 +20,26 @@ export function assertMayInvoiceDirectly(): void {
   }
 }
 
+/** Custom profile feature "receiptApprovals": Goods Received notes from anyone but a Super Admin go to
+ * SERVER for approval (order-request-service.ts sendReceiptForApproval), and no stock is ever moved
+ * by hand on this PC by them. */
+export function receiptApprovalsOn(): boolean {
+  return hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "receiptApprovals");
+}
+
+/** Whether this person's Goods Received notes wait for a Super Admin's approval. */
+export function receiptsNeedApproval(): boolean {
+  return receiptApprovalsOn() && !getCurrentIsSuperAdmin();
+}
+
+/** Every way of changing stock by hand (adjust, opening stock, Main Store receive / distribute /
+ * damage, a Goods Received note recorded here). Mirrors SERVER's assertMayChangeStockByHand. */
+export function assertMayChangeStockByHand(): void {
+  if (receiptsNeedApproval()) {
+    throw new Error("Only a Super Admin changes stock by hand here. Record it in Goods Received for approval.");
+  }
+}
+
 /** Custom profile feature "superAdminPayments": only a Super Admin records a payment on an existing
  * invoice. Money taken when an order is placed (cash before delivery) is the order's own initial
  * payment, made on SERVER. Mirrors SERVER's assertMayRecordPayment. */

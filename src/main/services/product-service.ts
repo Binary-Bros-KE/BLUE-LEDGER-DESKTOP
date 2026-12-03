@@ -1,3 +1,4 @@
+import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as categoryRepository from "@main/database/repositories/category-repository";
@@ -243,6 +244,7 @@ export function createProduct(input: unknown): Product {
   assertStorefrontBelongsToTenant(parsed.storefrontId, tenantId);
   assertUniqueFields(tenantId, parsed);
   assertOpeningStockLocationsAllowed(parsed.openingStock, tenantId, branchScope);
+  if (parsed.openingStock.some((entry) => entry.quantity > 0)) assertMayChangeStockByHand();
 
   const productId = `product_${randomUUID()}`;
   // Client request: rename the picked image (still under its random pickAndStore filename — the

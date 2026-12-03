@@ -1,5 +1,6 @@
 import type { CustomerBalanceHistory } from "./customer-balance-history";
 import type { TeamDashboard } from "./team-dashboard";
+import type { GoodsReceiptRequest } from "./goods-receipt-request";
 import type { AfterSalesCase, AfterSalesLookups } from "./after-sales";
 import type { PaymentDateRange } from "../lib/payment-date-filter";
 import type { AppContext, TenantContext, TenantRecord } from "./tenant";
@@ -1467,8 +1468,12 @@ export type IpcInvokeMap = {
   };
   "stock-receipt:create": {
     args: [Record<string, unknown>];
-    result: StockReceipt;
+    /** pendingApproval: custom profile "receiptApprovals", sent to SERVER for a Super Admin's approval. */
+    result: StockReceipt | { pendingApproval: GoodsReceiptRequest };
   };
+  "stock-receipt:requests": { args: []; result: GoodsReceiptRequest[] };
+  "stock-receipt:approve": { args: [string]; result: GoodsReceiptRequest };
+  "stock-receipt:reject": { args: [string, string]; result: GoodsReceiptRequest };
   "recurring-bill:list": {
     args: [];
     result: RecurringBill[];
@@ -2438,6 +2443,9 @@ export type BlueLedgerApi = {
     list: () => Promise<IpcInvokeMap["stock-receipt:list"]["result"]>;
     get: (id: string) => Promise<IpcInvokeMap["stock-receipt:get"]["result"]>;
     create: (input: Record<string, unknown>) => Promise<IpcInvokeMap["stock-receipt:create"]["result"]>;
+    requests: () => Promise<GoodsReceiptRequest[]>;
+    approve: (id: string) => Promise<GoodsReceiptRequest>;
+    reject: (id: string, reason: string) => Promise<GoodsReceiptRequest>;
   };
   recurringBill: {
     list: () => Promise<IpcInvokeMap["recurring-bill:list"]["result"]>;

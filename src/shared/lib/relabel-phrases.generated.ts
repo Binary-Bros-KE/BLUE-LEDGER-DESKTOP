@@ -173,7 +173,6 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Products low at Main Store",
     "Qty in Main Store",
     "Receipt, invoice, and quotation headers/footers now live on each storefront — open",
-    "Recent stock movements at Main Store",
     "Records damaged or lost stock, reducing a specific bucket at Main Store.",
     "Records new stock arriving at Main Store.",
     "Records new stock straight onto that storefront's own shelf — skips Main Store entirely. Handy if you only run one storefront.",

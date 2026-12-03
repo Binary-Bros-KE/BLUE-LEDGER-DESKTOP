@@ -440,7 +440,10 @@ const api: BlueLedgerApi = {
   stockReceipt: {
     list: () => invoke("stock-receipt:list"),
     get: (id) => invoke("stock-receipt:get", id),
-    create: (input) => invoke("stock-receipt:create", input)
+    create: (input) => invoke("stock-receipt:create", input),
+    requests: () => invoke("stock-receipt:requests"),
+    approve: (id) => invoke("stock-receipt:approve", id),
+    reject: (id, reason) => invoke("stock-receipt:reject", id, reason)
   },
   recurringBill: {
     list: () => invoke("recurring-bill:list"),

@@ -1,3 +1,4 @@
+import { useMayChangeStockByHand } from "@renderer/shared/hooks/use-may-change-stock";
 import { BrandField } from "@renderer/shared/components/BrandField";
 import { ProductUnitsSection, useProductUnits } from "./ProductUnitsSection";
 import { useEffect, useMemo, useState } from "react";
@@ -128,6 +129,8 @@ export function ProductCreateModal({
 
   const [form, setForm] = useState<FormState>(() => emptyForm());
   const [openingStock, setOpeningStock] = useState<Record<string, string>>({});
+  // Custom profile "receiptApprovals": new products start without stock unless a Super Admin adds it.
+  const mayChangeStock = useMayChangeStockByHand();
   const units = useProductUnits(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
@@ -564,7 +567,7 @@ export function ProductCreateModal({
           </div>
         </div>
 
-        {(mainStore || openingStockStorefronts.length > 0) && (
+        {mayChangeStock && (mainStore || openingStockStorefronts.length > 0) && (
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Opening Stock (optional)</p>
             <p className="mt-1 text-[11px] font-semibold text-muted">

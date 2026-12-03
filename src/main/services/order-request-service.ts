@@ -1,5 +1,7 @@
 import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
 import type { TeamDashboard } from "@shared/types/team-dashboard";
+import type { GoodsReceiptRequest } from "@shared/types/goods-receipt-request";
+import { stockReceiptCreateSchema } from "@shared/schemas/stock-receipt";
 import type { PaymentDateRange } from "@shared/lib/payment-date-filter";
 import { randomUUID } from "node:crypto";
 import { getCurrentEmployeeId } from "@main/services/auth-service";
@@ -168,6 +170,38 @@ export async function approvedSalesDashboard(today: string): Promise<ApprovedSal
     ...result,
     byEmployee: result.byEmployee.map((row) => ({ ...row, employeeId: resolveLocalRef("employees", row.employeeId) as string }))
   };
+}
+
+/** Custom profile "receiptApprovals": a Goods Received note sent to SERVER for a Super Admin's approval
+ * (goods-receipt-request-service.ts). No stock moves here; the approved note and its movements reach
+ * this PC through the normal pull. Same body as a local note, with this PC's ids translated. */
+export async function sendReceiptForApproval(input: unknown): Promise<GoodsReceiptRequest> {
+  const parsed = stockReceiptCreateSchema.parse(input);
+  const cloud = (id: string | null | undefined) => (id ? (resolveCloudRef("locations", id) as string) : null);
+  return call<GoodsReceiptRequest>("/receipt-requests/create", {
+    input: {
+      id: randomUUID(),
+      destination: parsed.destination,
+      locationId: cloud(parsed.locationId),
+      fromLocationId: cloud(parsed.fromLocationId),
+      notes: parsed.notes ?? null,
+      items: parsed.items.map((item) => ({ productId: resolveCloudRef("products", item.productId) as string, quantity: item.quantityReceived }))
+    }
+  });
+}
+
+export async function listReceiptRequests(): Promise<GoodsReceiptRequest[]> {
+  return call<GoodsReceiptRequest[]>("/receipt-requests/list", { input: {} });
+}
+
+export async function approveReceiptRequest(id: string): Promise<GoodsReceiptRequest> {
+  const result = await call<GoodsReceiptRequest>("/receipt-requests/approve", { id });
+  pullSoon();
+  return result;
+}
+
+export async function rejectReceiptRequest(id: string, reason: string): Promise<GoodsReceiptRequest> {
+  return call<GoodsReceiptRequest>("/receipt-requests/reject", { id, input: { reason } });
 }
 
 /** The dashboard for a custom role (SERVER team-dashboard-service.ts). Online only. */

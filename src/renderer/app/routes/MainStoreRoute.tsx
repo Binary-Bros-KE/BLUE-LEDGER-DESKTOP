@@ -1,3 +1,4 @@
+import { useMayChangeStockByHand } from "@renderer/shared/hooks/use-may-change-stock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -66,7 +67,8 @@ export function MainStoreRoute(): React.JSX.Element {
   const { can } = usePermissions();
   const canCreate = can("products", "create");
   const canEdit = can("products", "edit");
-  const canManageStock = can("main_store", "edit") || can("stock_transfers", "create");
+  const mayChangeStock = useMayChangeStockByHand();
+  const canManageStock = mayChangeStock && (can("main_store", "edit") || can("stock_transfers", "create"));
   const canExport = can("main_store", "export");
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
 

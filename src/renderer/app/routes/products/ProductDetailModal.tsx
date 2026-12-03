@@ -1,3 +1,4 @@
+import { useMayChangeStockByHand } from "@renderer/shared/hooks/use-may-change-stock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayPriceCents, priceUnitSuffix } from "@shared/lib/product-units";
 import { format } from "date-fns";
@@ -95,7 +96,8 @@ export function ProductDetailModal({
   onStockChanged?: () => void;
 }): React.JSX.Element {
   const { can } = usePermissions();
-  const canRecordMovement = can("inventory", "edit");
+  const mayChangeStock = useMayChangeStockByHand();
+  const canRecordMovement = mayChangeStock && can("inventory", "edit");
   // Custom profile feature: transfers only through Goods Received, which always records a receipt.
   const receiptOnlyTransfers = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "receiptOnlyTransfers"));
   const canRecordTransfer = can("stock_transfers", "create") && !receiptOnlyTransfers;

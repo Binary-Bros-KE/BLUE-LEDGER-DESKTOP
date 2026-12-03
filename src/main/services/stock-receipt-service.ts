@@ -9,6 +9,7 @@ import {
   requirePermission
 } from "@main/services/auth-service";
 import { generateDocumentNumber } from "@main/services/document-number-service";
+import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
 import { applyValidatedStockMovement } from "@main/services/inventory-service";
 import {
   deriveUnallocatedQuantity,
@@ -141,6 +142,8 @@ export function getStockReceipt(id: string): StockReceipt {
  * for a plain purchase, where there's no Main Store side to show. */
 export async function createStockReceipt(input: unknown): Promise<StockReceipt> {
   requirePermission("inventory", "edit");
+  // Custom profile "receiptApprovals": theirs go for approval (IPC routes them to SERVER instead).
+  assertMayChangeStockByHand();
   const parsed: StockReceiptCreateInput = stockReceiptCreateSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();
