@@ -3282,6 +3282,7 @@ export function InvoicesRoute(): React.JSX.Element {
             showLogistics={formNote}
             customerPhone={selectedCreateCustomer?.phone ?? null}
             showOtherRiders={multipleRiders}
+            deliveryOnForm={orderMode && hasProfileFeature(tenantContext?.customProfiles, "orderDeliveryRequired")}
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />
 

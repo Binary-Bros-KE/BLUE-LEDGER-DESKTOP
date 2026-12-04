@@ -100,15 +100,18 @@ export function emptyDeliveryDraft(recipientName: string): DeliveryDraft {
 export function ExtraChargesSection({
   serviceCharges,
   onServiceChargesChange,
-  delivery,
+  delivery: deliveryValue,
   onDeliveryChange,
   customerName,
   tenantTaxConfig,
   className,
   showLogistics = false,
   showOtherRiders = false,
-  customerPhone
+  customerPhone,
+  deliveryOnForm = false
 }: {
+  /** Delivery is part of every order (custom profile "orderDeliveryRequired"): no tick box, the details always show. */
+  deliveryOnForm?: boolean;
   /** Prefills the delivery note's customer contact (with showLogistics). */
   customerPhone?: string | null;
   /** Let more than one rider go out with it (custom profile feature "multipleRiders"). */
@@ -151,11 +154,34 @@ export function ExtraChargesSection({
     onServiceChargesChange(serviceCharges.filter((charge) => charge.key !== key));
   }
 
-  function toggleDelivery(enabled: boolean): void {
+  function startDraft(): DeliveryDraft {
     const phone = showLogistics ? realCustomerPhone(customerPhone) : "";
     const draft = emptyDeliveryDraft(customerName ?? "");
-    onDeliveryChange(enabled ? (phone ? { ...draft, logistics: { ...emptyLogistics, customerPhone: phone } } : draft) : null);
+    return phone ? { ...draft, logistics: { ...emptyLogistics, customerPhone: phone } } : draft;
   }
+
+  function toggleDelivery(enabled: boolean): void {
+    onDeliveryChange(enabled ? startDraft() : null);
+  }
+
+  // With deliveryOnForm the fields show before anything is typed; the first change creates the delivery.
+  const delivery = deliveryValue ?? (deliveryOnForm ? startDraft() : null);
+
+  // ...and picking the customer starts it, filling the recipient and contact still blank.
+  useEffect(() => {
+    if (!deliveryOnForm || !customerName) return;
+    const phone = showLogistics ? realCustomerPhone(customerPhone) : "";
+    if (!deliveryValue) {
+      onDeliveryChange(startDraft());
+    } else if (!deliveryValue.recipientName || (phone && !deliveryValue.logistics?.customerPhone)) {
+      onDeliveryChange({
+        ...deliveryValue,
+        recipientName: deliveryValue.recipientName || customerName,
+        ...(phone && !deliveryValue.logistics?.customerPhone ? { logistics: { ...emptyLogistics, ...deliveryValue.logistics, customerPhone: phone } } : {})
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the customer changes
+  }, [deliveryOnForm, customerName, customerPhone]);
 
   function updateDelivery(patch: Partial<DeliveryDraft>): void {
     if (!delivery) return;
@@ -261,12 +287,14 @@ export function ExtraChargesSection({
       </div>
 
       <div>
-        <CheckboxField
-          label="Add delivery for this sale"
-          description="Captures a recipient, address, and rider — prints on its own Delivery Note document."
-          checked={delivery !== null}
-          onChange={toggleDelivery}
-        />
+        {!deliveryOnForm && (
+          <CheckboxField
+            label="Add delivery for this sale"
+            description="Captures a recipient, address, and rider — prints on its own Delivery Note document."
+            checked={delivery !== null}
+            onChange={toggleDelivery}
+          />
+        )}
 
         {delivery && (
           <div className="mt-2 space-y-3 rounded-lg border border-dashed border-line bg-soft/40 p-3">
