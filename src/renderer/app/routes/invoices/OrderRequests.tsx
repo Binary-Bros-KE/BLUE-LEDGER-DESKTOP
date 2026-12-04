@@ -18,7 +18,7 @@ import type { Rider } from "@shared/types/rider";
 import type { OrderReleaseInput, OrderRequestDetail, OrderRequestListItem, OrderRequestStatus } from "@shared/types/order-request";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
-import { realCustomerPhone } from "@renderer/shared/components/ExtraChargesSection";
+import { DeliveryModeField, realCustomerPhone } from "@renderer/shared/components/ExtraChargesSection";
 import { DeliveryProofs } from "./DeliveryProofs";
 
 /**
@@ -723,7 +723,7 @@ function DispatchModal({
             <Field label="Customer contact" value={customerPhone} onChange={setCustomerPhone} placeholder="07…" />
             <Field label="Secondary contact" value={customerPhone2} onChange={setCustomerPhone2} placeholder="Optional" />
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted sm:col-span-2">Logistic details</p>
-            <Field label="Delivery mode" value={deliveryMode} onChange={setDeliveryMode} placeholder="e.g. Company lorry" />
+            <DeliveryModeField value={deliveryMode} onChange={setDeliveryMode} placeholder="e.g. Company lorry" />
             <Field label="Vehicle no." value={vehicleNo} onChange={(value) => setVehicleNo(value.toUpperCase())} placeholder="e.g. KDA 456X" />
             <Field label="Driver name" value={driverName} onChange={setDriverName} className="sm:col-span-2" />
             <Field label="Logistics contact" value={contactPhone} onChange={setContactPhone} placeholder="07…" />

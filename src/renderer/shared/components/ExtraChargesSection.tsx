@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Truck, Wrench, X } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
-import { CheckboxField, Field, TextAreaField } from "@renderer/shared/components/form-fields";
+import { CheckboxField, Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { profileDeliveryModes } from "@shared/lib/custom-profiles";
 import { Modal } from "@renderer/shared/components/Modal";
 import { computeServiceChargeAmount } from "@renderer/shared/lib/cart-pricing";
 import { cn } from "@renderer/shared/lib/cn";
@@ -76,6 +78,15 @@ export function logisticsInput(logistics: DeliveryLogisticsDraft | undefined): P
     .map(([key, value]) => [key, value.trim()] as const)
     .filter(([, value]) => value !== "");
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** Delivery mode: a dropdown of the business's profile modes (custom profile "deliveryModes"), else
+ * typed freely. A mode saved before the list existed stays selectable. */
+export function DeliveryModeField({ value, onChange, placeholder, className }: { value: string; onChange: (value: string) => void; placeholder: string; className?: string }): React.JSX.Element {
+  const modes = profileDeliveryModes(useAppStore((state) => state.context?.tenant?.customProfiles));
+  if (modes.length === 0) return <Field label="Delivery mode" value={value} onChange={onChange} placeholder={placeholder} {...(className ? { className } : {})} />;
+  const options = [{ value: "", label: "Select…" }, ...[...modes, ...(value && !modes.includes(value) ? [value] : [])].map((mode) => ({ value: mode, label: mode }))];
+  return <SelectField label="Delivery mode" value={value} onChange={onChange} options={options} {...(className ? { className } : {})} />;
 }
 
 export function emptyDeliveryDraft(recipientName: string): DeliveryDraft {
@@ -417,8 +428,7 @@ export function ExtraChargesSection({
                 </div>
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Logistic details</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Field
-                    label="Delivery mode"
+                  <DeliveryModeField
                     value={delivery.logistics?.mode ?? ""}
                     onChange={(value) => updateLogistics({ mode: value })}
                     placeholder="e.g. Company truck"
