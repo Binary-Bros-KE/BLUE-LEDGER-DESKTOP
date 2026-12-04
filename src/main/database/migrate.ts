@@ -3992,6 +3992,16 @@ END;
     ALTER TABLE customers ADD COLUMN handler_ids TEXT;
     DELETE FROM app_settings WHERE key = 'sync_cursor:customers';
   `
+  },
+  {
+    // After Sales: whoever brought the product in (SERVER individualName/individualPhone; the form
+    // shows them with custom profile feature "afterSalesIndividual").
+    version: 129,
+    name: "after_sales_individual",
+    sql: `
+    ALTER TABLE after_sales ADD COLUMN individual_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE after_sales ADD COLUMN individual_phone TEXT NOT NULL DEFAULT '';
+  `
   }
 ] as const;
 

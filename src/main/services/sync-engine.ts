@@ -420,7 +420,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
     const row = afterSalesRepository.findAfterSalesRow(id);
     if (!row) return null;
     const c = afterSalesRepository.mapAfterSalesRow(row);
-    return { serviceNumber: c.serviceNumber, customerName: c.customerName, customerPhone: c.customerPhone, productName: c.productName, productSku: c.productSku, dateReceived: c.dateReceived, purchaseReceiptDate: c.purchaseReceiptDate, warrantyStatus: c.warrantyStatus, productIssue: c.productIssue, howToRepair: c.howToRepair, costCoveredBy: c.costCoveredBy, dateRepaired: c.dateRepaired, returnToCustomerDate: c.returnToCustomerDate, remarks: c.remarks, status: c.status, history: c.history.map((event) => ({...event, by: resolveCloudRef("employees", event.by)})), id: c.id,
+    return { serviceNumber: c.serviceNumber, customerName: c.customerName, customerPhone: c.customerPhone, individualName: c.individualName ?? "", individualPhone: c.individualPhone ?? "", productName: c.productName, productSku: c.productSku, dateReceived: c.dateReceived, purchaseReceiptDate: c.purchaseReceiptDate, warrantyStatus: c.warrantyStatus, productIssue: c.productIssue, howToRepair: c.howToRepair, costCoveredBy: c.costCoveredBy, dateRepaired: c.dateRepaired, returnToCustomerDate: c.returnToCustomerDate, remarks: c.remarks, status: c.status, history: c.history.map((event) => ({...event, by: resolveCloudRef("employees", event.by)})), id: c.id,
       customerId: resolveCloudRef("customers",c.customerId), productId: resolveCloudRef("products",c.productId),
       localCreatedAt: c.createdAt, localUpdatedAt: c.updatedAt, baseUpdatedAt: row.synced_updated_at };
   },
@@ -1922,6 +1922,8 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
     { local: "customer_id", cloud: "customerId", refEntity: "customers", refNotNull: true },
     { local: "customer_name", cloud: "customerName" },
     { local: "customer_phone", cloud: "customerPhone" },
+    { local: "individual_name", cloud: "individualName", default: "" },
+    { local: "individual_phone", cloud: "individualPhone", default: "" },
     { local: "product_id", cloud: "productId", refEntity: "products", refNotNull: true },
     { local: "product_name", cloud: "productName" },
     { local: "product_sku", cloud: "productSku" },

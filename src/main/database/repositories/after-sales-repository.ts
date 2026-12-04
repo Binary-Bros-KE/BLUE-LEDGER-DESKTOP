@@ -11,6 +11,8 @@ export type AfterSalesRow = {
   customer_id: string;
   customer_name: string;
   customer_phone: string;
+  individual_name: string;
+  individual_phone: string;
   product_id: string;
   product_name: string;
   product_sku: string;
@@ -37,6 +39,8 @@ export function mapAfterSalesRow(row: AfterSalesRow): AfterSalesCase {
     customerId: row.customer_id,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
+    individualName: row.individual_name,
+    individualPhone: row.individual_phone,
     productId: row.product_id,
     productName: row.product_name,
     productSku: row.product_sku,
@@ -59,8 +63,8 @@ export function mapAfterSalesRow(row: AfterSalesRow): AfterSalesCase {
 export function saveAfterSalesRow(tenantId: string, c: AfterSalesCase): AfterSalesCase {
   getDatabase()
     .prepare(
-      `INSERT INTO after_sales(id,tenant_id,service_number,customer_id,customer_name,customer_phone,product_id,product_name,product_sku,date_received,purchase_receipt_date,warranty_status,product_issue,how_to_repair,cost_covered_by,date_repaired,return_to_customer_date,remarks,status,history,created_at,updated_at,sync_status)
- VALUES(?, ?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, ?, ?, 'pending') ON CONFLICT(id) DO UPDATE SET service_number=excluded.service_number,customer_id=excluded.customer_id,customer_name=excluded.customer_name,customer_phone=excluded.customer_phone,product_id=excluded.product_id,product_name=excluded.product_name,product_sku=excluded.product_sku,date_received=excluded.date_received,purchase_receipt_date=excluded.purchase_receipt_date,warranty_status=excluded.warranty_status,product_issue=excluded.product_issue,how_to_repair=excluded.how_to_repair,cost_covered_by=excluded.cost_covered_by,date_repaired=excluded.date_repaired,return_to_customer_date=excluded.return_to_customer_date,remarks=excluded.remarks,status=excluded.status,history=excluded.history,updated_at=excluded.updated_at,sync_status='pending'`
+      `INSERT INTO after_sales(id,tenant_id,service_number,customer_id,customer_name,customer_phone,individual_name,individual_phone,product_id,product_name,product_sku,date_received,purchase_receipt_date,warranty_status,product_issue,how_to_repair,cost_covered_by,date_repaired,return_to_customer_date,remarks,status,history,created_at,updated_at,sync_status)
+ VALUES(?, ?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, ?, ?, 'pending') ON CONFLICT(id) DO UPDATE SET service_number=excluded.service_number,customer_id=excluded.customer_id,customer_name=excluded.customer_name,customer_phone=excluded.customer_phone,individual_name=excluded.individual_name,individual_phone=excluded.individual_phone,product_id=excluded.product_id,product_name=excluded.product_name,product_sku=excluded.product_sku,date_received=excluded.date_received,purchase_receipt_date=excluded.purchase_receipt_date,warranty_status=excluded.warranty_status,product_issue=excluded.product_issue,how_to_repair=excluded.how_to_repair,cost_covered_by=excluded.cost_covered_by,date_repaired=excluded.date_repaired,return_to_customer_date=excluded.return_to_customer_date,remarks=excluded.remarks,status=excluded.status,history=excluded.history,updated_at=excluded.updated_at,sync_status='pending'`
     )
     .run(
       c.id,
@@ -69,6 +73,8 @@ export function saveAfterSalesRow(tenantId: string, c: AfterSalesCase): AfterSal
       c.customerId,
       c.customerName,
       c.customerPhone,
+      c.individualName ?? "",
+      c.individualPhone ?? "",
       c.productId,
       c.productName,
       c.productSku,

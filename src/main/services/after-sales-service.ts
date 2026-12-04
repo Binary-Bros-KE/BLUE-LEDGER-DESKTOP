@@ -92,6 +92,8 @@ export function saveAfterSales(input: unknown, create: boolean): AfterSalesCase 
     ).toISOString();
     const c: AfterSalesCase = {
       ...parsed.input,
+      individualName: parsed.input.individualName ?? old?.individualName ?? "",
+      individualPhone: parsed.input.individualPhone ?? old?.individualPhone ?? "",
       id,
       serviceNumber:
         old?.serviceNumber ??

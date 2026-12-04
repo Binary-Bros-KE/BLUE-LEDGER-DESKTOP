@@ -283,11 +283,13 @@ function Picker({
 function ServiceForm({
   record,
   api,
+  individualFields,
   onSaved,
   onClose
 }: {
   record: AfterSalesCase | null;
   api: AfterSalesApi;
+  individualFields: boolean;
   onSaved: (r: AfterSalesCase) => void;
   onClose: () => void;
 }) {
@@ -298,6 +300,8 @@ function ServiceForm({
       : {
           dateReceived: today(),
           customerId: "",
+          individualName: "",
+          individualPhone: "",
           purchaseReceiptDate: "",
           warrantyStatus: "valid",
           productId: "",
@@ -379,6 +383,27 @@ function ServiceForm({
                 }))}
                 onChange={(v) => change("customerId", v)}
               />
+              {individualFields && (
+                <>
+                  <Field label="Individual Name">
+                    <input
+                      className={inputClass}
+                      maxLength={200}
+                      value={data.individualName ?? ""}
+                      onChange={(e) => change("individualName", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Individual Phone No.">
+                    <input
+                      type="tel"
+                      className={inputClass}
+                      maxLength={40}
+                      value={data.individualPhone ?? ""}
+                      onChange={(e) => change("individualPhone", e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
               <Picker
                 label="Product"
                 value={data.productId}
@@ -619,11 +644,14 @@ function ServiceStageForm({
 export function AfterSalesPanel({
   api,
   canCreate,
-  canEdit
+  canEdit,
+  individualFields = false
 }: {
   api: AfterSalesApi;
   canCreate: boolean;
   canEdit: boolean;
+  /** Individual Name / Phone No. on the form (custom profile "afterSalesIndividual"). */
+  individualFields?: boolean;
 }) {
   const [records, setRecords] = useState<AfterSalesCase[] | null>(null);
   const [error, setError] = useState("");
@@ -702,6 +730,8 @@ export function AfterSalesPanel({
         r.serviceNumber,
         r.customerName,
         r.customerPhone,
+        r.individualName,
+        r.individualPhone,
         r.productName,
         r.productSku,
         r.productIssue
@@ -982,6 +1012,7 @@ export function AfterSalesPanel({
           key={editing?.id ?? "new"}
           record={editing}
           api={api}
+          individualFields={individualFields}
           onSaved={saved}
           onClose={closeForm}
         />
@@ -1029,6 +1060,12 @@ export function AfterSalesPanel({
             </ol>
             <dl className="divide-y divide-line rounded-lg bg-soft px-4">
               {[
+                ...(current.individualName || current.individualPhone
+                  ? [
+                      ["Individual Name", current.individualName || "-"],
+                      ["Individual Phone No.", current.individualPhone || "-"]
+                    ]
+                  : []),
                 ["Product", current.productName],
                 ["SKU", current.productSku],
                 ["Date received", dateText(current.dateReceived)],
