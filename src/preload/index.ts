@@ -518,6 +518,7 @@ const api: BlueLedgerApi = {
     proofImage: (id, proofId) => invoke("order-request:proof-image", id, proofId),
     dashboard: (today) => invoke("order-request:dashboard", today),
     teamDashboard: () => invoke("order-request:team-dashboard"),
+    recentDecisions: () => invoke("order-request:recent-decisions"),
     comments: (id) => invoke("order-request:comments", id),
     addComment: (id, body, mentionedIds) => invoke("order-request:add-comment", id, body, mentionedIds),
     colleagues: () => invoke("order-request:colleagues"),

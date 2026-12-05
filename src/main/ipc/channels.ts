@@ -414,6 +414,7 @@ export const ipcChannels = {
   orderRequestProofImage: "order-request:proof-image",
   orderRequestDashboard: "order-request:dashboard",
   orderRequestTeamDashboard: "order-request:team-dashboard",
+  orderRequestRecentDecisions: "order-request:recent-decisions",
   orderRequestComments: "order-request:comments",
   orderRequestAddComment: "order-request:add-comment",
   orderRequestColleagues: "order-request:colleagues",

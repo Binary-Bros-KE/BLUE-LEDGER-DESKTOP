@@ -1,5 +1,6 @@
 import type { CustomerBalanceHistory } from "./customer-balance-history";
 import type { TeamDashboard } from "./team-dashboard";
+import type { CloudApprovalDecision } from "./approval-history";
 import type { Colleague, ExcelExportRequest, OrderComment } from "./order-comment";
 import type { GoodsReceiptRequest } from "./goods-receipt-request";
 import type { AfterSalesCase, AfterSalesLookups } from "./after-sales";
@@ -161,6 +162,7 @@ export type IpcInvokeMap = {
   "order-request:proof-image": { args: [string, string]; result: string };
   "order-request:dashboard": { args: [string]; result: ApprovedSalesDashboard };
   "order-request:team-dashboard": { args: []; result: TeamDashboard };
+  "order-request:recent-decisions": { args: []; result: CloudApprovalDecision[] };
   "order-request:comments": { args: [string]; result: OrderComment[] };
   "order-request:add-comment": { args: [string, string, string[]]; result: OrderComment[] };
   "order-request:colleagues": { args: []; result: Colleague[] };
@@ -2544,6 +2546,7 @@ export type BlueLedgerApi = {
     proofImage: (id: string, proofId: string) => Promise<string>;
     dashboard: (today: string) => Promise<ApprovedSalesDashboard>;
     teamDashboard: () => Promise<TeamDashboard>;
+    recentDecisions: () => Promise<CloudApprovalDecision[]>;
     comments: (id: string) => Promise<OrderComment[]>;
     addComment: (id: string, body: string, mentionedIds: string[]) => Promise<OrderComment[]>;
     colleagues: () => Promise<Colleague[]>;

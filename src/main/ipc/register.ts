@@ -25,6 +25,7 @@ import {
   approveReceiptRequest,
   rejectReceiptRequest,
   teamDashboard,
+  recentApprovalDecisions,
   listOrderComments,
   addOrderComment,
   listColleagues,
@@ -1310,6 +1311,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestProofImage, (_event, id: string, proofId: string) => orderDeliveryProofImage(id, proofId));
   ipcMain.handle(ipcChannels.orderRequestDashboard, (_event, today: string) => approvedSalesDashboard(today));
   ipcMain.handle(ipcChannels.orderRequestTeamDashboard, () => teamDashboard());
+  ipcMain.handle(ipcChannels.orderRequestRecentDecisions, () => recentApprovalDecisions());
   ipcMain.handle(ipcChannels.orderRequestComments, (_event, id: string) => listOrderComments(id));
   ipcMain.handle(ipcChannels.orderRequestAddComment, (_event, id: string, body: string, mentionedIds: string[]) => addOrderComment(id, body, mentionedIds));
   ipcMain.handle(ipcChannels.orderRequestColleagues, () => listColleagues());

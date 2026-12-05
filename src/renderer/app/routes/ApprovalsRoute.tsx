@@ -1,7 +1,7 @@
 import { CreditNoteModal } from "@renderer/shared/components/CreditNoteModal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Ban, CheckCircle2, ClipboardCheck, Eye, FileX2, Loader2, Undo2, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, ClipboardCheck, Eye, FileX2, Loader2, Monitor, PackageCheck, Receipt, Undo2, XCircle } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
@@ -15,6 +15,7 @@ import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { isStorefrontType, type Location } from "@shared/types/location";
 import type { InvoiceCancellation } from "@shared/types/invoice-cancellation";
+import type { CloudApprovalDecision } from "@shared/types/approval-history";
 import type { Sale } from "@shared/types/sale";
 import type { SaleReturn } from "@shared/types/sale-return";
 import type { SaleVoid } from "@shared/types/sale-void";
@@ -26,6 +27,21 @@ type ApprovalEntry =
   | { kind: "invoice_cancellation"; id: string; data: InvoiceCancellation };
 
 type DecisionAction = "approve" | "reject";
+
+/** Each kind of decision has its own colour: the bar on the row's left and its type pill. */
+const KIND_STYLE: Record<CloudApprovalDecision["kind"], { label: string; color: string; background: string; Icon: typeof Ban }> = {
+  invoice_cancellation: { label: "Invoice Cancellation", color: "#b42318", background: "#fdecea", Icon: FileX2 },
+  void: { label: "Void", color: "#9f1d6b", background: "#fbe9f3", Icon: Ban },
+  return: { label: "Return", color: "#b45309", background: "#fdf2e2", Icon: Undo2 },
+  expense: { label: "Expense", color: "#6d3fc0", background: "#f1eafd", Icon: Receipt },
+  goods_received: { label: "Goods Received", color: "#0f766e", background: "#e3f5f2", Icon: PackageCheck }
+};
+
+/** Decision History: this desktop's voids, returns and cancellations (with their actions), plus the
+ * cloud's expenses and goods received notes; the cloud also names the device each was decided on. */
+type HistoryItem =
+  | { source: "local"; key: string; at: number; entry: ApprovalEntry; device: string | null }
+  | { source: "cloud"; key: string; at: number; decision: CloudApprovalDecision };
 
 function formatDate(value: string): string {
   try {
@@ -59,6 +75,7 @@ export function ApprovalsRoute(): React.JSX.Element {
   const [creditNoteReturnId, setCreditNoteReturnId] = useState<string | null>(null);
   const [voids, setVoids] = useState<SaleVoid[] | null>(null);
   const [invoiceCancellations, setInvoiceCancellations] = useState<InvoiceCancellation[] | null>(null);
+  const [cloudDecisions, setCloudDecisions] = useState<CloudApprovalDecision[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -89,6 +106,11 @@ export function ApprovalsRoute(): React.JSX.Element {
     } catch (err) {
       setLoadError(getErrorMessage(err, "Failed to load approvals"));
     }
+    // Online only: offline, the history shows this desktop's own decisions.
+    window.blueLedger.orderRequest
+      .recentDecisions()
+      .then(setCloudDecisions)
+      .catch(() => setCloudDecisions([]));
   }, []);
 
   useEffect(() => {
@@ -134,10 +156,27 @@ export function ApprovalsRoute(): React.JSX.Element {
         .map((item): ApprovalEntry => ({ kind: "invoice_cancellation", id: item.id, data: item }))
     ];
     const filtered = locationFilter ? entries.filter((entry) => entry.data.locationId === locationFilter) : entries;
-    return filtered
-      .sort((a, b) => new Date(b.data.approvedAt ?? 0).getTime() - new Date(a.data.approvedAt ?? 0).getTime())
-      .slice(0, 20);
+    return filtered.sort((a, b) => new Date(b.data.approvedAt ?? 0).getTime() - new Date(a.data.approvedAt ?? 0).getTime());
   }, [returns, voids, invoiceCancellations, locationFilter]);
+
+  const historyItems = useMemo<HistoryItem[]>(() => {
+    const cloudDevice = new Map(cloudDecisions.map((d) => [d.id, d.device]));
+    const items: HistoryItem[] = [
+      ...decidedEntries.map(
+        (entry): HistoryItem => ({
+          source: "local",
+          key: `${entry.kind}-${entry.id}`,
+          at: new Date(entry.data.approvedAt ?? 0).getTime(),
+          entry,
+          device: cloudDevice.get(entry.id) ?? null
+        })
+      ),
+      ...(locationFilter ? [] : cloudDecisions)
+        .filter((d) => d.kind === "expense" || d.kind === "goods_received")
+        .map((decision): HistoryItem => ({ source: "cloud", key: `${decision.kind}-${decision.id}`, at: new Date(decision.decidedAt ?? 0).getTime(), decision }))
+    ];
+    return items.sort((a, b) => b.at - a.at).slice(0, 40);
+  }, [decidedEntries, cloudDecisions, locationFilter]);
 
   function openDecision(entry: ApprovalEntry, action: DecisionAction): void {
     setDecisionEntry({ entry, action });
@@ -345,53 +384,86 @@ export function ApprovalsRoute(): React.JSX.Element {
         </div>
       </section>
 
-      {decidedEntries.length > 0 && (
+      {historyItems.length > 0 && (
         <section className="rounded-lg border border-line bg-white p-5 shadow-soft">
-          <h3 className="text-sm font-extrabold text-ink">Recent Decisions</h3>
+          <h3 className="text-sm font-extrabold text-ink">Decision History</h3>
           <div className="mt-3 space-y-2">
-            {decidedEntries.map((entry) => (
-              <div
-                key={`${entry.kind}-${entry.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3.5 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  {entry.kind === "void" ? (
-                    <Ban className="size-3.5 flex-none text-muted" aria-hidden="true" />
-                  ) : entry.kind === "return" ? (
-                    <Undo2 className="size-3.5 flex-none text-muted" aria-hidden="true" />
-                  ) : (
-                    <FileX2 className="size-3.5 flex-none text-muted" aria-hidden="true" />
-                  )}
-                  <p className="truncate text-xs font-bold text-ink">
-                    {entryDocumentNumber(entry) ?? "—"}
-                    {showStorefrontFilter && ` · ${entry.data.locationName}`} · {entry.data.reason}
-                  </p>
+            {historyItems.map((item) => {
+              const kind = item.source === "local" ? item.entry.kind : item.decision.kind;
+              const style = KIND_STYLE[kind];
+              const status = item.source === "local" ? item.entry.data.status : item.decision.status;
+              const decidedBy = item.source === "local" ? item.entry.data.approvedByName : item.decision.decidedByName;
+              const device = item.source === "local" ? item.device : item.decision.device;
+              const when = item.at ? new Date(item.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : null;
+              return (
+                <div
+                  key={item.key}
+                  className="relative flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-lg border border-line py-2.5 pr-3.5 pl-5"
+                >
+                  <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: style.color }} aria-hidden="true" />
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <style.Icon className="mt-0.5 size-3.5 flex-none" style={{ color: style.color }} aria-hidden="true" />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-extrabold tracking-wide uppercase"
+                          style={{ color: style.color, background: style.background }}
+                        >
+                          {style.label}
+                        </span>
+                        {item.source === "local" ? (
+                          <p className="truncate text-xs font-bold text-ink">
+                            {entryDocumentNumber(item.entry) ?? "—"}
+                            {showStorefrontFilter && ` · ${item.entry.data.locationName}`} · {item.entry.data.reason}
+                          </p>
+                        ) : (
+                          <p className="truncate text-xs font-bold text-ink">
+                            {item.decision.documentNumber ?? "—"}
+                            {item.decision.amountCents != null && ` · ${item.decision.currency} ${formatCents(item.decision.amountCents)}`}
+                          </p>
+                        )}
+                      </div>
+                      {item.source === "cloud" && item.decision.reason && (
+                        <p className="truncate text-[11px] text-muted">{item.decision.reason}</p>
+                      )}
+                      <p className="truncate text-[11px] text-muted">
+                        {item.source === "cloud" && item.decision.requestedByName ? `Requested by ${item.decision.requestedByName} · ` : ""}
+                        {status === "approved" ? "Approved" : "Rejected"} by {decidedBy ?? "—"}
+                        {when ? ` · ${when}` : ""}
+                      </p>
+                      {device && (
+                        <p className="flex items-center gap-1 truncate text-[11px] text-muted/80">
+                          <Monitor className="size-3 flex-none" aria-hidden="true" />
+                          {device}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-none items-center gap-2">
+                    <DashedPill tone={status === "approved" ? "success" : "danger"}>{status === "approved" ? "Approved" : "Rejected"}</DashedPill>
+                    {item.source === "local" && item.entry.kind === "return" && item.entry.data.status === "approved" && (
+                      <Button
+                        type="button"
+                        onClick={() => setCreditNoteReturnId(item.entry.id)}
+                        className="h-7 border border-line bg-white px-2 text-[11px] text-ink shadow-none hover:bg-soft"
+                      >
+                        {item.entry.data.creditNoteNumber ?? "Credit Note"}
+                      </Button>
+                    )}
+                    {item.source === "local" && (
+                      <button
+                        type="button"
+                        onClick={() => void openView(item.entry)}
+                        aria-label="View receipt"
+                        className="grid size-7 place-items-center rounded-md text-muted transition hover:bg-soft hover:text-ink cursor-pointer"
+                      >
+                        <Eye className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-none items-center gap-2">
-                  <DashedPill tone={entry.data.status === "approved" ? "success" : "neutral"}>
-                    {entry.data.status === "approved" ? "Approved" : "Rejected"}
-                  </DashedPill>
-                  <span className="text-[11px] font-semibold text-muted">{entry.data.approvedByName ?? "—"}</span>
-                  {entry.kind === "return" && entry.data.status === "approved" && (
-                    <Button
-                      type="button"
-                      onClick={() => setCreditNoteReturnId(entry.id)}
-                      className="h-7 border border-line bg-white px-2 text-[11px] text-ink shadow-none hover:bg-soft"
-                    >
-                      {entry.data.creditNoteNumber ?? "Credit Note"}
-                    </Button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void openView(entry)}
-                    aria-label="View receipt"
-                    className="grid size-7 place-items-center rounded-md text-muted transition hover:bg-soft hover:text-ink cursor-pointer"
-                  >
-                    <Eye className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

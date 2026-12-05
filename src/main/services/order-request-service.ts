@@ -1,5 +1,6 @@
 import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
 import type { TeamDashboard } from "@shared/types/team-dashboard";
+import type { CloudApprovalDecision } from "@shared/types/approval-history";
 import type { Colleague, ExcelExportRequest, OrderComment } from "@shared/types/order-comment";
 import { writeFile } from "node:fs/promises";
 import electron from "electron";
@@ -238,6 +239,12 @@ export async function exportExcel(request: ExcelExportRequest): Promise<string |
   if (result.canceled || !result.filePath) return null;
   await writeFile(result.filePath, Buffer.from(file.base64, "base64"));
   return result.filePath;
+}
+
+/** Approvals history from the cloud: expenses and goods received notes included, with the device
+ * each was decided on (SERVER /order-requests/approvals/recent). Online only. */
+export async function recentApprovalDecisions(): Promise<CloudApprovalDecision[]> {
+  return call<CloudApprovalDecision[]>("/approvals/recent");
 }
 
 /** The dashboard for a custom role (SERVER team-dashboard-service.ts). Online only. */
