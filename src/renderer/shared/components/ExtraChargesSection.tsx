@@ -120,12 +120,15 @@ export function ExtraChargesSection({
   showOtherRiders = false,
   customerPhone,
   deliveryOnForm = false,
-  hideRiders = false
+  hideRiders = false,
+  hideCost = false
 }: {
   /** Delivery is part of every order (custom profile "orderDeliveryRequired"): no tick box, the details always show. */
   deliveryOnForm?: boolean;
   /** No riders here: they are picked at dispatch (custom profile feature "ridersAtDispatch"). */
   hideRiders?: boolean;
+  /** No delivery cost here: it is entered at dispatch (custom profile feature "deliveryCostAtDispatch"). */
+  hideCost?: boolean;
   /** Prefills the delivery note's customer contact (with showLogistics). */
   customerPhone?: string | null;
   /** Let more than one rider go out with it (custom profile feature "multipleRiders"). */
@@ -481,7 +484,7 @@ export function ExtraChargesSection({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid gap-3 ${hideCost ? "grid-cols-1" : "grid-cols-2"}`}>
               <Field
                 label="Delivery Fee"
                 type="number"
@@ -489,17 +492,20 @@ export function ExtraChargesSection({
                 onChange={(value) => updateDelivery({ fee: value })}
                 placeholder="0.00"
               />
-              <Field
-                label="Delivery Cost"
-                type="number"
-                value={delivery.cost}
-                onChange={(value) => updateDelivery({ cost: value })}
-                placeholder="0.00"
-              />
+              {!hideCost && (
+                <Field
+                  label="Delivery Cost"
+                  type="number"
+                  value={delivery.cost}
+                  onChange={(value) => updateDelivery({ cost: value })}
+                  placeholder="0.00"
+                />
+              )}
             </div>
             <p className="text-[10px] font-semibold text-muted">
-              Cost is internal-only — never shown on the receipt/invoice/quotation, used to tell whether delivery is
-              actually profitable.
+              {hideCost
+                ? "The delivery cost (paid to the rider) is entered when the order is dispatched."
+                : "Cost is internal-only — never shown on the receipt/invoice/quotation, used to tell whether delivery is actually profitable."}
             </p>
           </div>
         )}

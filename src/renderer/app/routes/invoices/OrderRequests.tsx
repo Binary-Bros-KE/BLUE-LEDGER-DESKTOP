@@ -636,6 +636,9 @@ function DispatchModal({
   const multipleRiders = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "multipleRiders"));
   // Custom profile feature "ridersAtDispatch": the rider is picked here, and one is required.
   const riderRequired = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "ridersAtDispatch"));
+  // Custom profile feature "deliveryCostAtDispatch": what the rider is paid, entered here.
+  const costAtDispatch = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "deliveryCostAtDispatch"));
+  const [deliveryCost, setDeliveryCost] = useState("");
   const [riders, setRiders] = useState<Rider[]>([]);
   const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
   // Prefilled with the riders named when the order was placed.
@@ -735,6 +738,14 @@ function DispatchModal({
             <Field label="Time of delivery" type="time" value={deliveryTime} onChange={setDeliveryTime} />
           </div>
         )}
+        {costAtDispatch && (
+          <div className="sm:col-span-2">
+            <Field label="Delivery cost (paid to the rider)" type="number" value={deliveryCost} onChange={setDeliveryCost} placeholder="0.00" />
+            <p className="mt-1 text-[10px] font-semibold text-muted">
+              Recorded as a Delivery Costs expense, waiting for approval. Leave empty if nothing is paid.
+            </p>
+          </div>
+        )}
         <TextAreaField label="Notes" value={notes} onChange={setNotes} rows={2} className="sm:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -747,7 +758,10 @@ function DispatchModal({
           onClick={() => {
             if (!recipientName.trim() || !physicalAddress.trim()) return showErrorToast("Recipient and delivery address are required");
             if (riderRequired && !riderId) return showErrorToast("Pick the rider taking this order");
+            const costCents = deliveryCost.trim() ? Math.round(Number(deliveryCost) * 100) : 0;
+            if (!Number.isFinite(costCents) || costCents < 0) return showErrorToast("Enter a valid delivery cost");
             onDispatch({
+              ...(costAtDispatch && costCents > 0 ? { deliveryCostCents: costCents } : {}),
               ...(riderId ? { riderId } : {}),
               // Only riders still picked and never the main one (it may have changed since).
               ...(multipleRiders && riderId ? { otherRiderIds: otherRiderIds.filter((id) => id !== riderId) } : {}),

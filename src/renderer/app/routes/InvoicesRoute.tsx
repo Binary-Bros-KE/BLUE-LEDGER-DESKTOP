@@ -3284,6 +3284,7 @@ export function InvoicesRoute(): React.JSX.Element {
             showOtherRiders={multipleRiders}
             deliveryOnForm={orderMode && hasProfileFeature(tenantContext?.customProfiles, "orderDeliveryRequired")}
             hideRiders={orderMode && hasProfileFeature(tenantContext?.customProfiles, "ridersAtDispatch")}
+            hideCost={orderMode && hasProfileFeature(tenantContext?.customProfiles, "deliveryCostAtDispatch")}
             tenantTaxConfig={{ vatRatePercent: tenantContext?.vatRatePercent ?? 16, pricesTaxInclusive: tenantContext?.pricesTaxInclusive ?? true }}
           />
 

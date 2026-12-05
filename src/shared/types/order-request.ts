@@ -169,6 +169,8 @@ export type OrderRequestDetail = OrderRequestListItem & {
 /** The delivery note the stock location attaches on dispatch (its fee was fixed at approval). */
 export type OrderReleaseInput = {
   riderId?: string | undefined;
+  /** What the shop pays the rider/courier (custom profile feature "deliveryCostAtDispatch"); it waits for approval as an expense. */
+  deliveryCostCents?: number | undefined;
   /** Riders going out with the main one (custom profile feature "multipleRiders"). */
   otherRiderIds?: string[] | undefined;
   /** The delivery note's Logistic Details (custom profile feature "formDeliveryNote"). */
