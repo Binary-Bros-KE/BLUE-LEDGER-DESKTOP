@@ -119,10 +119,13 @@ export function ExtraChargesSection({
   showLogistics = false,
   showOtherRiders = false,
   customerPhone,
-  deliveryOnForm = false
+  deliveryOnForm = false,
+  hideRiders = false
 }: {
   /** Delivery is part of every order (custom profile "orderDeliveryRequired"): no tick box, the details always show. */
   deliveryOnForm?: boolean;
+  /** No riders here: they are picked at dispatch (custom profile feature "ridersAtDispatch"). */
+  hideRiders?: boolean;
   /** Prefills the delivery note's customer contact (with showLogistics). */
   customerPhone?: string | null;
   /** Let more than one rider go out with it (custom profile feature "multipleRiders"). */
@@ -321,6 +324,7 @@ export function ExtraChargesSection({
                 placeholder="Who is receiving this?"
                 required
               />
+              {!hideRiders && (
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Rider</span>
                 <div className="mt-1.5 flex gap-1.5">
@@ -345,9 +349,10 @@ export function ExtraChargesSection({
                   </Button>
                 </div>
               </div>
+              )}
             </div>
 
-            {showOtherRiders && delivery.riderId && (pickedOthers.length > 0 || otherChoices.length > 0) && (
+            {!hideRiders && showOtherRiders && delivery.riderId && (pickedOthers.length > 0 || otherChoices.length > 0) && (
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Other riders going with them</span>
                 {pickedOthers.length > 0 && (

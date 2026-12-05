@@ -634,6 +634,8 @@ function DispatchModal({
   onDispatch: (input: OrderReleaseInput) => void;
 }): React.JSX.Element {
   const multipleRiders = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "multipleRiders"));
+  // Custom profile feature "ridersAtDispatch": the rider is picked here, and one is required.
+  const riderRequired = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "ridersAtDispatch"));
   const [riders, setRiders] = useState<Rider[]>([]);
   const [riderId, setRiderId] = useState(order.delivery?.riderId ?? "");
   // Prefilled with the riders named when the order was placed.
@@ -681,7 +683,8 @@ function DispatchModal({
           label="Rider"
           value={riderId}
           onChange={setRiderId}
-          options={[{ value: "", label: "No rider" }, ...riders.map((rider) => ({ value: rider.id, label: rider.name }))]}
+          {...(riderRequired ? { required: true } : {})}
+          options={[{ value: "", label: riderRequired ? "Select a rider…" : "No rider" }, ...riders.map((rider) => ({ value: rider.id, label: rider.name }))]}
         />
         {multipleRiders && riderId && (pickedOthers.length > 0 || otherChoices.length > 0) && (
           <div className="sm:col-span-2">
@@ -743,6 +746,7 @@ function DispatchModal({
           disabled={busy}
           onClick={() => {
             if (!recipientName.trim() || !physicalAddress.trim()) return showErrorToast("Recipient and delivery address are required");
+            if (riderRequired && !riderId) return showErrorToast("Pick the rider taking this order");
             onDispatch({
               ...(riderId ? { riderId } : {}),
               // Only riders still picked and never the main one (it may have changed since).
