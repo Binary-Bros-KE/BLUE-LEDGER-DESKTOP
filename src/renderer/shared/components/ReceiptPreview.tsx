@@ -1,4 +1,3 @@
-import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { useEffect, useState } from "react";
 import { Eye, Loader2, Printer, Share2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -14,8 +13,6 @@ import type { Sale } from "@shared/types/sale";
 import type { TenantContext } from "@shared/types/tenant";
 
 export function ReceiptPreview({ sale, tenant }: { sale: Sale; tenant: TenantContext }): React.JSX.Element {
-  // Custom profile "superAdminExports": only a Super Admin shares a document.
-  const mayExport = useMayExport();
   const [printing, setPrinting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -336,7 +333,6 @@ export function ReceiptPreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           )}
           Preview
         </Button>
-        {mayExport && (
         <Button
           type="button"
           onClick={() => setSharing(true)}
@@ -345,7 +341,6 @@ export function ReceiptPreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
           Share
         </Button>
-        )}
       </div>
 
       <ShareModal

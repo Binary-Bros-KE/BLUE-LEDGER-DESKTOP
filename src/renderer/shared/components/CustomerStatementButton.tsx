@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { FileBarChart, Loader2, Search } from "lucide-react";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
@@ -8,11 +9,14 @@ import type { Customer } from "@shared/types/customer";
 import type { PaymentMethod } from "@shared/types/payment-method";
 import type { CustomerStatementViewModel, StatementStatusFilter } from "@shared/types/statement";
 
-export function CustomerStatementButton({ customers, onPaid }: { customers: Customer[]; onPaid: () => void }): React.JSX.Element {
+export function CustomerStatementButton({ customers, onPaid }: { customers: Customer[]; onPaid: () => void }): React.JSX.Element | null {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [customer, setCustomer] = useState<Customer | null>(null);
+  // Custom profile "superAdminExports": only a Super Admin generates or sees a statement.
+  const mayExport = useMayExport();
   const matches = customers.filter(row => `${row.name} ${row.phone} ${row.companyName ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  if (!mayExport) return null;
   return <>
     <Button type="button" className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft" onClick={() => { setSearch(""); setPickerOpen(true); }}>
       <FileBarChart className="mr-1.5 size-4" aria-hidden="true" />Statement

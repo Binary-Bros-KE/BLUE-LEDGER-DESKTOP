@@ -265,7 +265,7 @@ function Th({
 
 export function InvoicesRoute(): React.JSX.Element {
   usePaymentDay();
-  // Custom profile "superAdminExports": only a Super Admin shares a document.
+  // Custom profile "superAdminExports": only a Super Admin generates a statement.
   const mayExport = useMayExport();
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
   const tenantContext = useAppStore((state) => state.context?.tenant ?? null);
@@ -1916,7 +1916,7 @@ export function InvoicesRoute(): React.JSX.Element {
           <div className="flex items-center gap-2">
             {canExport && exportRequest && !ordersOnly && <ExportMenu request={exportRequest} />}
             {!ordersOnly && <ExcelExportButton />}
-            {!ordersOnly && (
+            {!ordersOnly && mayExport && (
               <Button
                 type="button"
                 onClick={() => {
@@ -2531,7 +2531,6 @@ export function InvoicesRoute(): React.JSX.Element {
                 <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
                 Preview
               </Button>
-              {mayExport && (
               <Button
                 type="button"
                 onClick={() => setSharing(true)}
@@ -2540,7 +2539,6 @@ export function InvoicesRoute(): React.JSX.Element {
                 <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
                 Share
               </Button>
-              )}
             </div>
 
             <Button

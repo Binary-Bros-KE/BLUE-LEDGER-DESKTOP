@@ -1,4 +1,3 @@
-import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LineQuantityField } from "@renderer/shared/components/LineQuantityField";
@@ -175,8 +174,6 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
 }
 
 export function QuotationsRoute(): React.JSX.Element {
-  // Custom profile "superAdminExports": only a Super Admin shares a document.
-  const mayExport = useMayExport();
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
   const tenantContext = useAppStore((state) => state.context?.tenant ?? null);
   // Admin "Invoice stock from Main Store" toggle — only then does Convert to Invoice offer a per-line Stock select.
@@ -1835,7 +1832,6 @@ export function QuotationsRoute(): React.JSX.Element {
                 <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
                 Preview
               </Button>
-              {mayExport && (
               <Button
                 type="button"
                 onClick={() => setSharing(true)}
@@ -1844,7 +1840,6 @@ export function QuotationsRoute(): React.JSX.Element {
                 <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
                 Share
               </Button>
-              )}
             </div>
 
             <Button

@@ -1151,8 +1151,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.printerDownloadPdfPreview, (_event, previewId: string) => downloadPdfPreview(previewId));
   ipcMain.handle(ipcChannels.priceTagsPrinters, () => listPriceTagPrinters());
   ipcMain.handle(ipcChannels.priceTagsPrint, (_event, input: unknown) => printPriceTags(input));
+  // Custom profile "superAdminExports": a customer statement is for a Super Admin only.
   ipcMain.handle(ipcChannels.statementGetForCustomer, (_event, customerId: string, filters?: unknown) =>
-    getCustomerStatement(customerId, filters)
+    (assertMayExport(), getCustomerStatement(customerId, filters))
   );
   ipcMain.handle(ipcChannels.supplierStatementGetForSupplier, (_event, supplierId: string, filters?: unknown) =>
     getSupplierStatement(supplierId, filters)
@@ -1253,8 +1254,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.importCommit, (_event, input: unknown) => commitImport(input));
   ipcMain.handle(
     ipcChannels.shareCreateLink,
-    (_event, entity: ShareDocumentEntity, entityId: string, includePreview: boolean) => (assertMayExport(),
-      createShareLink(entity, entityId, includePreview))
+    (_event, entity: ShareDocumentEntity, entityId: string, includePreview: boolean) => {
+      if (entity === "customer_statement") assertMayExport();
+      return createShareLink(entity, entityId, includePreview);
+    }
   );
   ipcMain.handle(
     ipcChannels.shareCreateDeliveryLink,

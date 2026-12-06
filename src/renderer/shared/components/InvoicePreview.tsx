@@ -1,4 +1,3 @@
-import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { Fragment, useEffect, useState } from "react";
 import { displayLine } from "@shared/lib/product-units";
@@ -33,8 +32,6 @@ function formatDate(value: string | null): string {
  * in InvoicesRoute's full editable detail modal (payments, cancel/void actions, etc.).
  */
 export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantContext }): React.JSX.Element {
-  // Custom profile "superAdminExports": only a Super Admin shares a document.
-  const mayExport = useMayExport();
   const [printing, setPrinting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -279,7 +276,6 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           )}
           Preview
         </Button>
-        {mayExport && (
         <Button
           type="button"
           onClick={() => setSharing(true)}
@@ -288,7 +284,6 @@ export function InvoicePreview({ sale, tenant }: { sale: Sale; tenant: TenantCon
           <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
           Share
         </Button>
-        )}
       </div>
 
       <ShareModal

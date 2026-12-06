@@ -1,4 +1,3 @@
-import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { useEffect, useState } from "react";
 import { Eye, Loader2, Share2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -19,8 +18,6 @@ function formatDate(iso: string): string {
  * the stock and money were settled when the return was approved.
  */
 export function CreditNoteModal({ returnId, onClose }: { returnId: string | null; onClose: () => void }): React.JSX.Element {
-  // Custom profile "superAdminExports": only a Super Admin shares a document.
-  const mayExport = useMayExport();
   const [doc, setDoc] = useState<CreditNoteDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -142,12 +139,10 @@ export function CreditNoteModal({ returnId, onClose }: { returnId: string | null
               {previewing ? <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" /> : <Eye className="mr-1.5 size-3.5" aria-hidden="true" />}
               PDF / Print
             </Button>
-            {mayExport && (
             <Button type="button" onClick={() => setSharing(true)} className="h-9 text-xs">
               <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
               Share
             </Button>
-            )}
           </div>
 
           <ShareModal
