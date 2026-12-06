@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
@@ -24,7 +25,9 @@ export function ReportExportMenu({
 }: {
   request: ReportExportRequest;
   disabled?: boolean;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  // Custom profile "superAdminExports": only a Super Admin exports files.
+  const mayExport = useMayExport();
   const [open, setOpen] = useState(false);
   const [exporting, setExporting] = useState<ReportExportFormat | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -61,6 +64,7 @@ export function ReportExportMenu({
 
   const isBusy = exporting !== null;
 
+  if (!mayExport) return null;
   return (
     <div ref={containerRef} className="relative">
       <button

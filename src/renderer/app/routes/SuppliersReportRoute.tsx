@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { Button } from "@renderer/shared/components/Button";
 import type { LocalSourcingReport } from "@shared/types/local-sourcing-report";
 import { LocalSourcingReportSection } from "./reports/LocalSourcingReportSection";
@@ -37,7 +38,9 @@ function percentBars<T>(rows: T[], getValue: (row: T) => number): number[] {
 
 export function SuppliersReportRoute(): React.JSX.Element {
   const { can } = usePermissions();
-  const canExport = can("reports", "export");
+  // Custom profile "superAdminExports": only a Super Admin exports.
+  const mayExport = useMayExport();
+  const canExport = can("reports", "export") && mayExport;
   const locationFilter = useReportLocationFilter();
 
   const [mode, setMode] = useState<SalesReportMode>("monthly");

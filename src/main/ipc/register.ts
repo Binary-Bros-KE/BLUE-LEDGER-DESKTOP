@@ -191,7 +191,7 @@ import { getSupplierStatement } from "@main/services/supplier-statement-service"
 import { exportListToCsv, exportListToExcel, exportListToPdf } from "@main/services/export-service";
 import { exportReportToExcel, exportReportToPdf } from "@main/services/report-export-service";
 import { createStockReceipt, getStockReceipt, listStockReceipts } from "@main/services/stock-receipt-service";
-import { receiptsNeedApproval } from "@main/services/order-approvals-guard";
+import { assertMayExport, receiptsNeedApproval } from "@main/services/order-approvals-guard";
 import {
   approveStockRequest,
   createStockRequest,
@@ -1171,12 +1171,13 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.deliveryNoteAttachToQuotation, (_event, quotationId: string, input: unknown) =>
     attachDeliveryToQuotation(quotationId, input)
   );
-  ipcMain.handle(ipcChannels.exportToPdf, (_event, request: ExportListRequest) => exportListToPdf(request));
-  ipcMain.handle(ipcChannels.exportToCsv, (_event, request: ExportListRequest) => exportListToCsv(request));
-  ipcMain.handle(ipcChannels.exportToExcel, (_event, request: ExportListRequest) => exportListToExcel(request));
-  ipcMain.handle(ipcChannels.reportExportToPdf, (_event, request: ReportExportRequest) => exportReportToPdf(request));
+  // Custom profile "superAdminExports": every list/report export checks first.
+  ipcMain.handle(ipcChannels.exportToPdf, (_event, request: ExportListRequest) => (assertMayExport(), exportListToPdf(request)));
+  ipcMain.handle(ipcChannels.exportToCsv, (_event, request: ExportListRequest) => (assertMayExport(), exportListToCsv(request)));
+  ipcMain.handle(ipcChannels.exportToExcel, (_event, request: ExportListRequest) => (assertMayExport(), exportListToExcel(request)));
+  ipcMain.handle(ipcChannels.reportExportToPdf, (_event, request: ReportExportRequest) => (assertMayExport(), exportReportToPdf(request)));
   ipcMain.handle(ipcChannels.reportExportToExcel, (_event, request: ReportExportRequest) =>
-    exportReportToExcel(request)
+    (assertMayExport(), exportReportToExcel(request))
   );
   ipcMain.handle(ipcChannels.stockRequestList, () => listStockRequests());
   ipcMain.handle(ipcChannels.stockRequestListPending, () => listPendingStockRequests());

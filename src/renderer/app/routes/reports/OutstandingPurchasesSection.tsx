@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { useState } from "react";
 import { Button } from "@renderer/shared/components/Button";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
@@ -97,6 +98,7 @@ export function OutstandingPurchasesSection({
   onPaid: () => void;
 }): React.JSX.Element {
   const { can } = usePermissions();
+  const mayExport = useMayExport();
   const [supplierId, setSupplierId] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [printing, setPrinting] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export function OutstandingPurchasesSection({
           <section key={type} className="space-y-4 rounded-lg border border-line bg-white p-4">
             <div className="flex items-center justify-between gap-3">
               <h4 className="text-sm font-extrabold text-ink">{title}</h4>
-              {can("reports", "export") && (
+              {can("reports", "export") && mayExport && (
                 <Button
                   type="button"
                   disabled={printing !== null}

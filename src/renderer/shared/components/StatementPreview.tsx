@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { saveExcel } from "@renderer/shared/components/ExcelExportModal";
 import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
 import { usePaymentDay } from "@renderer/shared/hooks/use-payment-day";
@@ -253,6 +254,7 @@ export function StatementPreview({
 
   // The full account (every line, running balance, region / location / salesperson) as Excel.
   const [exporting, setExporting] = useState(false);
+  const mayExport = useMayExport();
 
   async function handlePreview(): Promise<void> {
     setPreviewing(true);
@@ -514,6 +516,7 @@ export function StatementPreview({
           )}
           Preview
         </Button>
+        {mayExport && (
         <Button
           type="button"
           onClick={() => {
@@ -526,6 +529,7 @@ export function StatementPreview({
           {exporting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="mr-1.5 size-3.5" aria-hidden="true" />}
           Excel
         </Button>
+        )}
         <Button
           type="button"
           onClick={() => setSharing(true)}

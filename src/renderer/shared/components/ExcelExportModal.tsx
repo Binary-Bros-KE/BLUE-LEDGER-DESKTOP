@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { useState } from "react";
 import { FileSpreadsheet, Loader2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -28,7 +29,9 @@ export async function saveExcel(request: ExcelExportRequest): Promise<boolean> {
  * "Excel" on the Invoices screen (Customer Order Requests for a profile business): every invoice with
  * full customer details, or the client's daily debtors sheet for a date.
  */
-export function ExcelExportButton(): React.JSX.Element {
+export function ExcelExportButton(): React.JSX.Element | null {
+  // Custom profile "superAdminExports": only a Super Admin exports files.
+  const mayExport = useMayExport();
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -43,6 +46,7 @@ export function ExcelExportButton(): React.JSX.Element {
   }
 
   const input = "h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none focus:border-accent";
+  if (!mayExport) return null;
   return (
     <>
       <Button type="button" onClick={() => setOpen(true)} className="h-9 border border-success/40 bg-white text-xs text-success shadow-none hover:bg-success/10">

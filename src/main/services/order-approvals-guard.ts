@@ -47,6 +47,13 @@ export function mayRecordInvoicePayments(): boolean {
   return getCurrentIsSuperAdmin() || !hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "superAdminPayments");
 }
 
+/** Custom profile "superAdminExports": only a Super Admin exports files (lists, reports, Excel). */
+export function assertMayExport(): void {
+  if (!getCurrentIsSuperAdmin() && hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "superAdminExports")) {
+    throw new Error("Only a Super Admin can export files at this business");
+  }
+}
+
 export function assertMayRecordPayment(): void {
   if (!mayRecordInvoicePayments()) throw new Error("Only a Super Admin records payments on invoices at this business");
 }
