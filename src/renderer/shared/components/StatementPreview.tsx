@@ -530,6 +530,7 @@ export function StatementPreview({
           Excel
         </Button>
         )}
+        {mayExport && (
         <Button
           type="button"
           onClick={() => setSharing(true)}
@@ -544,6 +545,7 @@ export function StatementPreview({
           <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
           Share
         </Button>
+        )}
       </div>
 
       <ShareModal

@@ -1253,8 +1253,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.importCommit, (_event, input: unknown) => commitImport(input));
   ipcMain.handle(
     ipcChannels.shareCreateLink,
-    (_event, entity: ShareDocumentEntity, entityId: string, includePreview: boolean) =>
-      createShareLink(entity, entityId, includePreview)
+    (_event, entity: ShareDocumentEntity, entityId: string, includePreview: boolean) => (assertMayExport(),
+      createShareLink(entity, entityId, includePreview))
   );
   ipcMain.handle(
     ipcChannels.shareCreateDeliveryLink,

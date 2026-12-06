@@ -1,3 +1,4 @@
+import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { ExcelExportButton } from "@renderer/shared/components/ExcelExportModal";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { orderNeedsAttention } from "@shared/lib/order-request-attention";
@@ -264,6 +265,8 @@ function Th({
 
 export function InvoicesRoute(): React.JSX.Element {
   usePaymentDay();
+  // Custom profile "superAdminExports": only a Super Admin shares a document.
+  const mayExport = useMayExport();
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
   const tenantContext = useAppStore((state) => state.context?.tenant ?? null);
   const { can, session } = usePermissions();
@@ -2528,6 +2531,7 @@ export function InvoicesRoute(): React.JSX.Element {
                 <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
                 Preview
               </Button>
+              {mayExport && (
               <Button
                 type="button"
                 onClick={() => setSharing(true)}
@@ -2536,6 +2540,7 @@ export function InvoicesRoute(): React.JSX.Element {
                 <Share2 className="mr-1.5 size-3.5" aria-hidden="true" />
                 Share
               </Button>
+              )}
             </div>
 
             <Button
