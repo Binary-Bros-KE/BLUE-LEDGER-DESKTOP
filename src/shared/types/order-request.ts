@@ -192,6 +192,8 @@ export type ApprovedSalesDashboard = {
     moneyMovementCount: number;
     totalExpensesCents: number;
     netProfitCents: number;
+    /** Purchases paid to suppliers in the period ("Total Capital Invested"), never an expense. */
+    purchasesPaidCents: number;
     transactionCount: number;
     topProducts: Array<{ productId: string; productName: string; quantitySold: number; revenueCents: number }>;
   };

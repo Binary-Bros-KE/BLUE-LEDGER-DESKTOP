@@ -164,7 +164,7 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
       main={
         <>
           {data.approved ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-3 ${simpleDashboard ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
               <OverviewCard
                 tone="primary"
                 label="Total Revenue"
@@ -193,6 +193,15 @@ export function BusinessDashboard({ isBusinessWide }: { isBusinessWide: boolean 
                   label="Net Profit"
                   valueCents={data.approved.overview.netProfitCents}
                   formula="Net Revenue − Total Expenses"
+                  footnote="So far today"
+                />
+              )}
+              {simpleDashboard && data.approved.overview.purchasesPaidCents !== undefined && (
+                <OverviewCard
+                  tone="primary"
+                  label="Total Capital Invested"
+                  valueCents={data.approved.overview.purchasesPaidCents}
+                  formula="Purchases paid to suppliers today — not counted in Total Expenses"
                   footnote="So far today"
                 />
               )}
