@@ -407,6 +407,15 @@ export function OrderRequestModal({
                 <span className="font-extrabold text-ink">{money(order.delivery!.feeCents)}</span>
               </div>
             )}
+            {/* How much is going out: products ordered and pieces in all. */}
+            <div className="flex justify-between border-b border-t border-line px-3.5 py-2 text-sm">
+              <span className="font-semibold text-muted">Total products</span>
+              <span className="font-extrabold text-ink">{order.lines.length}</span>
+            </div>
+            <div className="flex justify-between border-b border-line px-3.5 py-2 text-sm">
+              <span className="font-semibold text-muted">Total pieces</span>
+              <span className="font-extrabold text-ink">{order.lines.reduce((sum, line) => sum + displayLine(presentLinePrice(line)).quantity, 0).toLocaleString()}</span>
+            </div>
             <div className="flex justify-between bg-soft px-3.5 py-2.5">
               <span className="text-sm font-extrabold text-muted">Total</span>
               <span className="text-lg font-extrabold text-ink">{money(order.totalCents)}</span>
