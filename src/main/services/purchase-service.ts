@@ -1,4 +1,4 @@
-import { rateForSupplier } from "@main/services/exchange-rate-service";
+import { rateForSupplier } from "@main/services/exchange-rate-cache";
 import { getStrictMarkPoint, priceFactorOf } from "@main/services/mark-point-service";
 import { sellingFromBuying } from "@shared/lib/mark-point";
 import type { SupplierType } from "@shared/types/supplier";

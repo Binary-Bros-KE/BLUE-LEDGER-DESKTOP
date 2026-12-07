@@ -1,4 +1,4 @@
-import { rateForSupplier } from "@main/services/exchange-rate-service";
+import { rateForSupplier } from "@main/services/exchange-rate-cache";
 import { assertSupplierVisible } from "@main/services/supplier-service";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
