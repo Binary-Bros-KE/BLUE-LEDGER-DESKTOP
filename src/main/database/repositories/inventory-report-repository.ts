@@ -35,7 +35,7 @@ export function findCurrentStockRows(tenantId: string, locationId: string | null
       JOIN products p ON p.id = i.product_id
       JOIN locations l ON l.id = i.location_id
       LEFT JOIN categories c ON c.id = p.category_id
-      WHERE i.tenant_id = ? AND p.track_stock = 1 AND p.status = 'active' AND l.status = 'active'
+      WHERE i.tenant_id = ? AND p.track_stock = 1 AND p.status = 'active' AND COALESCE(p.is_raw_material, 0) = 0 AND l.status = 'active'
         AND (? IS NULL OR i.location_id = ?)
       ORDER BY p.name, l.location_name
     `
@@ -96,7 +96,7 @@ export function findStockAsOfDateRows(
         WHERE tenant_id = ? AND created_at >= ?
         GROUP BY product_id, location_id
       ) later ON later.product_id = i.product_id AND later.location_id = i.location_id
-      WHERE i.tenant_id = ? AND p.track_stock = 1 AND p.status = 'active' AND l.status = 'active'
+      WHERE i.tenant_id = ? AND p.track_stock = 1 AND p.status = 'active' AND COALESCE(p.is_raw_material, 0) = 0 AND l.status = 'active'
         AND ${location.sql}
       ORDER BY p.name, l.location_name
     `
@@ -141,7 +141,8 @@ export function findMainStoreAllocationsByStorefront(tenantId: string): MainStor
       SELECT msa.storefront_id, l.location_name AS storefront_name, SUM(msa.quantity) AS allocated_quantity
       FROM main_store_allocations msa
       JOIN locations l ON l.id = msa.storefront_id
-      WHERE msa.tenant_id = ? AND msa.storefront_id IS NOT NULL
+      JOIN products p ON p.id = msa.product_id
+      WHERE msa.tenant_id = ? AND msa.storefront_id IS NOT NULL AND COALESCE(p.is_raw_material, 0) = 0
       GROUP BY msa.storefront_id, l.location_name
       HAVING SUM(msa.quantity) > 0
       ORDER BY allocated_quantity DESC
@@ -167,6 +168,7 @@ export function findMainStoreAllocationsByProduct(tenantId: string): MainStoreAl
       SELECT product_id, storefront_id, quantity
       FROM main_store_allocations
       WHERE tenant_id = ? AND storefront_id IS NOT NULL AND quantity > 0
+        AND product_id NOT IN (SELECT id FROM products WHERE is_raw_material = 1)
     `
     )
     .all(tenantId) as MainStoreAllocationByProductRow[];
@@ -192,7 +194,8 @@ export function findMainStoreUnallocatedQuantity(tenantId: string, mainStoreLoca
         WHERE tenant_id = ? AND storefront_id IS NOT NULL
         GROUP BY product_id
       ) alloc ON alloc.product_id = i.product_id
-      WHERE i.tenant_id = ? AND i.location_id = ?
+      JOIN products p ON p.id = i.product_id
+      WHERE i.tenant_id = ? AND i.location_id = ? AND COALESCE(p.is_raw_material, 0) = 0
     `
     )
     .get(tenantId, tenantId, mainStoreLocationId) as { total: number };
