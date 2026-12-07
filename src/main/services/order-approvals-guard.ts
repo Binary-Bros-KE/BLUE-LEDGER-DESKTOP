@@ -55,6 +55,12 @@ export function assertMayExport(): void {
   }
 }
 
+/** Custom profile "superAdminPurchaseLedger": purchase movements show in the Stock Ledger to a Super
+ * Admin only (SERVER leaves them out of the phone's ledger the same way). */
+export function hidesPurchaseMoves(): boolean {
+  return !getCurrentIsSuperAdmin() && hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "superAdminPurchaseLedger");
+}
+
 export function assertMayRecordPayment(): void {
   if (!mayRecordInvoicePayments()) throw new Error("Only a Super Admin records payments on invoices at this business");
 }

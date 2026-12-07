@@ -1,4 +1,4 @@
-import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
+import { assertMayChangeStockByHand, hidesPurchaseMoves } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as dropshipRepository from "@main/database/repositories/dropship-repository";
@@ -346,7 +346,8 @@ export function listStockMovements(
   const locationFilter = resolveMovementLocationFilter(tenantId, locationId);
   return stockMovementRepository
     .findStockMovementRowsForProduct(productId, limit, startIso, endIsoExclusive, locationFilter)
-    .map(stockMovementRepository.mapStockMovementProductRow);
+    .map(stockMovementRepository.mapStockMovementProductRow)
+    .filter((movement) => !hidesPurchaseMoves() || movement.movementType !== "purchase");
 }
 
 /** Every product's stock movements in one feed — the Stock Ledger. Branch-scoped like everything
@@ -400,7 +401,9 @@ export function listAllStockMovements(
 
   const movements = stockMovementRepository
     .findAllStockMovementRows(tenantId, locationFilter, limit, startIso, endIsoExclusive)
-    .map(stockMovementRepository.mapStockMovementFeedRow);
+    .map(stockMovementRepository.mapStockMovementFeedRow)
+    // Custom profile "superAdminPurchaseLedger": what came in from suppliers is the Super Admin's alone.
+    .filter((movement) => !hidesPurchaseMoves() || movement.movementType !== "purchase");
 
   const valueOfStockAsOf = (sinceIsoExclusive: string): number =>
     inventoryReportRepository

@@ -1,3 +1,4 @@
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -50,6 +51,10 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
 export function StockLedgerRoute(): React.JSX.Element {
   const currency = useAppStore((state) => state.context?.tenant.currency ?? "");
   const { can, session } = usePermissions();
+  // Custom profile "superAdminPurchaseLedger": no Purchase filter for anyone but a Super Admin.
+  const seesPurchaseMoves = useAppStore(
+    (state) => Boolean(session?.role?.isSuperAdmin) || !hasProfileFeature(state.context?.tenant?.customProfiles, "superAdminPurchaseLedger")
+  );
   const canExport = can("inventory", "export");
   const showStorefrontFilter = session?.branch == null;
 
@@ -299,7 +304,7 @@ export function StockLedgerRoute(): React.JSX.Element {
           >
             All
           </button>
-          {STOCK_MOVEMENT_TYPE_OPTIONS.map((option) => (
+          {STOCK_MOVEMENT_TYPE_OPTIONS.filter((option) => seesPurchaseMoves || option.value !== "purchase").map((option) => (
             <button
               key={option.value}
               type="button"
