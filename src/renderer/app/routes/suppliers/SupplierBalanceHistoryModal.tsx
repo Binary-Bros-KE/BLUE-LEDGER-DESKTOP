@@ -1,3 +1,4 @@
+import { formatUsd, usdOf } from "@shared/lib/currency";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
 import { Loader2, ReceiptText } from "lucide-react";
@@ -106,6 +107,9 @@ export function SupplierBalanceHistoryModal({
               >
                 {entry.amountCents >= 0 ? "+" : "-"}
                 {formatCents(Math.abs(entry.amountCents))}
+                {entry.exchangeRate != null && (
+                  <span className="block text-[10px] font-bold text-muted">{formatUsd(usdOf(Math.abs(entry.amountCents), entry.exchangeRate) ?? 0)}</span>
+                )}
               </span>
             </div>
           ))}

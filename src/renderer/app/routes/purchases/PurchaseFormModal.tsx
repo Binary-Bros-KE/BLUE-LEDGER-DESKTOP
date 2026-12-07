@@ -1,3 +1,5 @@
+import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
+import { formatDual } from "@shared/lib/currency";
 import type { SupplierPickerOption } from "@shared/types/supplier";
 import { displayPriceCents, unitFactor } from "@shared/lib/product-units";
 import { useEffect, useMemo, useState } from "react";
@@ -176,9 +178,21 @@ export function PurchaseFormModal({
 
   const [saving, setSaving] = useState<"draft" | "ordered" | "received" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A USD supplier's purchase (shared/lib/currency.ts): the rate it is recorded at, pre-filled with
+  // today's (or the purchase's own when editing) and editable to the bank's.
+  const [exchangeRate, setExchangeRate] = useState("");
 
   useEffect(() => {
     if (!open) return;
+    setExchangeRate(editingPurchase?.exchangeRate ? String(editingPurchase.exchangeRate) : "");
+    if (!editingPurchase?.exchangeRate) {
+      void window.blueLedger.exchangeRate
+        .latest()
+        .then((quote) => {
+          if (quote) setExchangeRate((current) => current || String(quote.rate));
+        })
+        .catch(() => undefined);
+    }
     if (editingPurchase) {
       setSupplierId(editingPurchase.supplierId);
       setLocationId(editingPurchase.locationId);
@@ -240,6 +254,9 @@ export function PurchaseFormModal({
 
   const activeSuppliers = useMemo(() => suppliers.filter((supplier) => supplier.status === "active"), [suppliers]);
   const selectedSupplier = activeSuppliers.find((supplier) => supplier.id === supplierId) ?? null;
+  const usdSupplier = selectedSupplier?.currency === "USD";
+  const rate = usdSupplier && Number(exchangeRate) > 0 ? Number(exchangeRate) : null;
+  const money = (cents: number): string => (rate ? formatDual(cents, rate, "KES") : formatCents(cents));
 
   const filteredSuppliers = useMemo(() => {
     const term = supplierSearch.trim().toLowerCase();
@@ -360,6 +377,7 @@ export function PurchaseFormModal({
       locationId,
       shippingCostCents: shippingCost.trim() ? toCents(shippingCost) : 0,
       shippingExpenseCents: shippingExpense.trim() ? toCents(shippingExpense) : 0,
+      ...(rate ? { exchangeRate: rate } : {}),
       shipmentCourierName,
       shipmentTrackingNumber,
       shipmentDepartedAt,
@@ -511,22 +529,44 @@ export function PurchaseFormModal({
             />
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 max-w-md">
-            <Field
-              label="Shipping Fee"
-              type="number"
-              value={shippingCost}
-              onChange={setShippingCost}
-              placeholder="0.00"
-            />
-            {!localOnly && (
+          {usdSupplier && (
+            <div className="mt-4 max-w-md rounded-lg border border-accent/30 bg-accent/5 p-3">
               <Field
-                label="Shipping Cost"
+                label="Exchange Rate (Ksh per $1)"
                 type="number"
-                value={shippingExpense}
-                onChange={setShippingExpense}
+                value={exchangeRate}
+                onChange={setExchangeRate}
+                placeholder="e.g. 130.20"
+              />
+              <p className="mt-1 text-[11px] font-semibold text-muted">
+                This supplier trades in US dollars. Type amounts in either currency: the other fills in.
+                The purchase keeps this rate; the books stay in shillings.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-3 max-w-md">
+            <div>
+              <Field
+                label="Shipping Fee"
+                type="number"
+                value={shippingCost}
+                onChange={setShippingCost}
                 placeholder="0.00"
               />
+              {rate && <UsdAmountInput kesText={shippingCost} onKesChange={setShippingCost} rate={rate} className="mt-1 w-full" ariaLabel="Shipping fee in US dollars" />}
+            </div>
+            {!localOnly && (
+              <div>
+                <Field
+                  label="Shipping Cost"
+                  type="number"
+                  value={shippingExpense}
+                  onChange={setShippingExpense}
+                  placeholder="0.00"
+                />
+                {rate && <UsdAmountInput kesText={shippingExpense} onKesChange={setShippingExpense} rate={rate} className="mt-1 w-full" ariaLabel="Shipping cost in US dollars" />}
+              </div>
             )}
           </div>
           {!localOnly && (
@@ -716,6 +756,15 @@ export function PurchaseFormModal({
                           onChange={(event) => updateItemLine(line.productId, costChange(line, event.target.value))}
                           className="h-7 w-24 rounded-md border border-line px-1.5 text-right text-xs font-semibold outline-none focus:border-accent"
                         />
+                        {rate && (
+                          <UsdAmountInput
+                            kesText={line.unitCost}
+                            onKesChange={(kes) => updateItemLine(line.productId, costChange(line, kes))}
+                            rate={rate}
+                            className="w-20"
+                            ariaLabel="Unit cost in US dollars"
+                          />
+                        )}
                       </label>
                       {!localOnly && (
                         <label
@@ -767,30 +816,30 @@ export function PurchaseFormModal({
               <div className="space-y-0.5 text-xs">
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Subtotal</span>
-              <span className="font-bold tabular-nums">{formatCents(totals.subtotalCents)}</span>
+              <span className="font-bold tabular-nums">{money(totals.subtotalCents)}</span>
             </div>
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Discount</span>
-              <span className="font-bold tabular-nums">-{formatCents(totals.discountAmountCents)}</span>
+              <span className="font-bold tabular-nums">-{money(totals.discountAmountCents)}</span>
             </div>
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Tax (included in Total)</span>
-              <span className="font-bold tabular-nums">{formatCents(totals.taxAmountCents)}</span>
+              <span className="font-bold tabular-nums">{money(totals.taxAmountCents)}</span>
             </div>
             {totals.shippingCostCents > 0 && (
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Shipping Fee</span>
-                <span className="font-bold tabular-nums">+{formatCents(totals.shippingCostCents)}</span>
+                <span className="font-bold tabular-nums">+{money(totals.shippingCostCents)}</span>
               </div>
             )}
             <div className="flex justify-between text-base font-extrabold text-ink">
               <span>Total</span>
-              <span>{formatCents(totals.grandTotalCents)}</span>
+              <span>{money(totals.grandTotalCents)}</span>
             </div>
             {totals.shippingExpenseCents > 0 && (
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Shipping Cost (booked as expense)</span>
-                <span className="font-bold tabular-nums">{formatCents(totals.shippingExpenseCents)}</span>
+                <span className="font-bold tabular-nums">{money(totals.shippingExpenseCents)}</span>
               </div>
             )}
           </div>

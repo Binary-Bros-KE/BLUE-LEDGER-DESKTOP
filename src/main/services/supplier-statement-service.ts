@@ -1,3 +1,4 @@
+import { usdOf } from "@shared/lib/currency";
 import { redactDocumentStorefront } from "@shared/lib/document-privacy";
 import { assertSupplierVisible } from "@main/services/supplier-service";
 import * as purchaseRepository from "@main/database/repositories/purchase-repository";
@@ -47,6 +48,11 @@ function addDaysIso(dateStr: string, days: number): string {
  * nothing new to persist, a pure read/aggregate over the existing purchases+suppliers rows. Client
  * request: also needs to show paid/historical purchases on demand (filters.status) and an optional
  * date range — see statementFiltersSchema. */
+/** Dollars across purchases, each at its own rate (purchases without a rate are left out). */
+function sumUsd(amounts: Array<[number, number | null]>): number {
+  return Math.round(amounts.reduce((sum, [cents, rate]) => sum + (usdOf(cents, rate) ?? 0), 0) * 100) / 100;
+}
+
 export function getSupplierStatement(supplierId: string, filtersInput: unknown = {}): SupplierStatementViewModel {
   requirePermission("purchases", "view");
   assertSupplierVisible(supplierId);
@@ -121,10 +127,25 @@ export function getSupplierStatement(supplierId: string, filtersInput: unknown =
         computePurchasePayableCents({ receivedValueCents: purchase.receivedValueCents, shippingFeeCents: purchase.shippingCostCents }) -
         purchase.amountPaidCents,
       paymentStatus: purchase.paymentStatus,
+      exchangeRate: purchase.exchangeRate,
       payments: paymentsByPurchaseId.get(purchase.id) ?? []
     })),
     totalOrderedCents,
     totalPaidCents,
-    totalOutstandingCents
+    totalOutstandingCents,
+    supplierCurrency: supplier.currency === "USD" ? "USD" : "KES",
+    totalsUsd:
+      supplier.currency === "USD"
+        ? {
+            ordered: sumUsd(outstandingPurchases.map((p) => [p.grandTotalCents, p.exchangeRate])),
+            paid: sumUsd(outstandingPurchases.map((p) => [p.amountPaidCents, p.exchangeRate])),
+            outstanding: sumUsd(
+              outstandingPurchases.map((p) => [
+                computePurchasePayableCents({ receivedValueCents: p.receivedValueCents, shippingFeeCents: p.shippingCostCents }) - p.amountPaidCents,
+                p.exchangeRate
+              ])
+            )
+          }
+        : null
   }, tenant.customProfiles);
 }

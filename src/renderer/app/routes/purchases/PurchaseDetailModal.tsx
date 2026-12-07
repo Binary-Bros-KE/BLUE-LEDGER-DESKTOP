@@ -1,3 +1,5 @@
+import { formatDual } from "@shared/lib/currency";
+import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
 import { cn } from "@renderer/shared/lib/cn";
 import { Fragment, useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -85,6 +87,8 @@ export function PurchaseDetailModal({
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
+  // A USD supplier's purchase shows dollars next to shillings at its own rate (shared/lib/currency.ts).
+  const money = (cents: number): string => (purchase.exchangeRate ? formatDual(cents, purchase.exchangeRate, "KES") : formatCents(cents));
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [paymentSaving, setPaymentSaving] = useState(false);
@@ -187,10 +191,10 @@ export function PurchaseDetailModal({
           product: item.productName,
           sku: item.sku,
           ordered: String(item.orderedQuantity),
-          unitCost: formatCents(item.unitCostCents),
-          discount: formatCents(item.discountAmountCents),
-          tax: formatCents(item.taxAmountCents),
-          lineTotal: formatCents(item.lineTotalCents)
+          unitCost: money(item.unitCostCents),
+          discount: money(item.discountAmountCents),
+          tax: money(item.taxAmountCents),
+          lineTotal: money(item.lineTotalCents)
         };
         if (sessions.length === 0) {
           return [
@@ -219,15 +223,15 @@ export function PurchaseDetailModal({
         { label: "Supplier Invoice #", value: purchase.supplierInvoiceNumber ?? "—" },
         { label: "Ordered", value: formatDate(purchase.orderedAt) },
         { label: "Received", value: formatDate(purchase.receivedAt) },
-        { label: "Subtotal", value: formatCents(purchase.subtotalCents) },
-        { label: "Discount", value: formatCents(purchase.discountAmountCents) },
-        { label: "Tax", value: formatCents(purchase.taxAmountCents) },
-        ...(purchase.shippingCostCents > 0 ? [{ label: "Shipping Fee", value: formatCents(purchase.shippingCostCents) }] : []),
+        { label: "Subtotal", value: money(purchase.subtotalCents) },
+        { label: "Discount", value: money(purchase.discountAmountCents) },
+        { label: "Tax", value: money(purchase.taxAmountCents) },
+        ...(purchase.shippingCostCents > 0 ? [{ label: "Shipping Fee", value: money(purchase.shippingCostCents) }] : []),
         ...(purchase.shippingExpenseCents > 0
-          ? [{ label: "Shipping Cost", value: formatCents(purchase.shippingExpenseCents) }]
+          ? [{ label: "Shipping Cost", value: money(purchase.shippingExpenseCents) }]
           : []),
-        { label: "Total", value: formatCents(purchase.grandTotalCents) },
-        { label: "Amount Paid", value: formatCents(purchase.amountPaidCents) }
+        { label: "Total", value: money(purchase.grandTotalCents) },
+        { label: "Amount Paid", value: money(purchase.amountPaidCents) }
       ],
       fileBaseName: `Purchase-${purchase.purchaseNumber}`
     }),
@@ -514,9 +518,9 @@ export function PurchaseDetailModal({
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.orderedQuantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.receivedQuantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums font-bold text-ink">{item.remainingQuantity}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-muted">{formatCents(item.unitCostCents)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-muted">{money(item.unitCostCents)}</td>
                         <td className="px-3 py-2 text-right tabular-nums font-bold text-ink">
-                          {formatCents(item.lineTotalCents)}
+                          {money(item.lineTotalCents)}
                         </td>
                         {canReceive && (
                           <td className="px-3 py-2 text-right">
@@ -597,29 +601,29 @@ export function PurchaseDetailModal({
         <div className="mt-4 space-y-1 border-t border-line pt-3 text-sm">
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Subtotal</span>
-            <span className="font-bold tabular-nums">{formatCents(purchase.subtotalCents)}</span>
+            <span className="font-bold tabular-nums">{money(purchase.subtotalCents)}</span>
           </div>
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Discount</span>
-            <span className="font-bold tabular-nums">-{formatCents(purchase.discountAmountCents)}</span>
+            <span className="font-bold tabular-nums">-{money(purchase.discountAmountCents)}</span>
           </div>
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Tax (included in Total)</span>
-            <span className="font-bold tabular-nums">{formatCents(purchase.taxAmountCents)}</span>
+            <span className="font-bold tabular-nums">{money(purchase.taxAmountCents)}</span>
           </div>
           {purchase.shippingCostCents > 0 && (
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Shipping Fee</span>
-              <span className="font-bold tabular-nums">+{formatCents(purchase.shippingCostCents)}</span>
+              <span className="font-bold tabular-nums">+{money(purchase.shippingCostCents)}</span>
             </div>
           )}
           <div className="flex justify-between text-base font-extrabold text-ink">
             <span>Total</span>
-            <span>{formatCents(purchase.grandTotalCents)}</span>
+            <span>{money(purchase.grandTotalCents)}</span>
           </div>
           {purchase.shippingExpenseCents > 0 && (
             <p className="pt-1 text-[11px] font-semibold text-muted">
-              Shipping Cost of {formatCents(purchase.shippingExpenseCents)} booked separately as a "Shipping
+              Shipping Cost of {money(purchase.shippingExpenseCents)} booked separately as a "Shipping
               Costs" expense — not included in the total above.
             </p>
           )}
@@ -645,7 +649,7 @@ export function PurchaseDetailModal({
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Supplier Payments</p>
             <DashedPill tone={paymentStatusTone(purchase.paymentStatus)}>
-              Paid {formatCents(purchase.amountPaidCents)} of {formatCents(purchase.grandTotalCents)}
+              Paid {money(purchase.amountPaidCents)} of {money(purchase.grandTotalCents)}
             </DashedPill>
           </div>
 
@@ -663,7 +667,7 @@ export function PurchaseDetailModal({
                       {payment.reference ? ` · Ref ${payment.reference}` : ""}
                     </p>
                   </div>
-                  <span className="flex-none text-sm font-extrabold text-ink">{formatCents(payment.amountCents)}</span>
+                  <span className="flex-none text-sm font-extrabold text-ink">{money(payment.amountCents)}</span>
                 </div>
               ))}
             </div>
@@ -738,7 +742,7 @@ export function PurchaseDetailModal({
             </div>
           )}
           <p className="mb-4 text-xs font-semibold text-muted">
-            Outstanding balance: <span className="font-extrabold text-ink">{formatCents(balanceDueCents)}</span>
+            Outstanding balance: <span className="font-extrabold text-ink">{money(balanceDueCents)}</span>
           </p>
           <SelectField
             label="Payment Method"
@@ -758,6 +762,12 @@ export function PurchaseDetailModal({
             required
             className="mt-4"
           />
+          {purchase.exchangeRate && (
+            <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-muted">
+              <UsdAmountInput kesText={paymentAmount} onKesChange={setPaymentAmount} rate={purchase.exchangeRate} className="w-32" ariaLabel="Payment in US dollars" />
+              at this purchase's rate, 1 USD = Ksh {purchase.exchangeRate}
+            </div>
+          )}
           {selectedRecordMethod?.requiresReference && (
             <Field
               label="Reference"
@@ -803,7 +813,7 @@ export function PurchaseDetailModal({
           )}
           <p className="mb-4 text-xs font-semibold text-muted">
             This will record a payment of{" "}
-            <span className="font-extrabold text-ink">{formatCents(balanceDueCents)}</span>.
+            <span className="font-extrabold text-ink">{money(balanceDueCents)}</span>.
           </p>
           <SelectField
             label="Payment Method"

@@ -265,6 +265,8 @@ export function findPurchaseRowsForSupplier(
         p.created_at,
         p.shipment_departed_at,
         p.shipment_eta,
+        p.exchange_rate,
+        s.currency AS supplier_currency,
         p.payments
       FROM purchases p
       JOIN suppliers s ON s.id = p.supplier_id

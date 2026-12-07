@@ -1,3 +1,4 @@
+import { formatUsd, type SupplierCurrency } from "@shared/lib/currency";
 import { useUiStore } from "@renderer/shared/stores/ui-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
@@ -57,6 +58,7 @@ type FormState = {
   town: string;
   physicalAddress: string;
   supplierType: SupplierType;
+  currency: SupplierCurrency;
   paymentOption: SupplierPaymentOption;
   mpesaName: string;
   mpesaNumber: string;
@@ -82,6 +84,7 @@ function emptyForm(): FormState {
     town: "",
     physicalAddress: "",
     supplierType: "local",
+    currency: "KES",
     paymentOption: "cash",
     mpesaName: "",
     mpesaNumber: "",
@@ -108,6 +111,7 @@ function toFormState(supplier: Supplier): FormState {
     town: supplier.town ?? "",
     physicalAddress: supplier.physicalAddress ?? "",
     supplierType: supplier.supplierType,
+    currency: supplier.currency,
     paymentOption: supplier.paymentOption,
     mpesaName: supplier.mpesaName ?? "",
     mpesaNumber: supplier.mpesaNumber ?? "",
@@ -301,6 +305,7 @@ export function SuppliersRoute(): React.JSX.Element {
       town: form.town,
       physicalAddress: form.physicalAddress,
       supplierType: form.supplierType,
+      currency: form.currency,
       paymentOption: form.paymentOption,
       mpesaName: form.mpesaName,
       mpesaNumber: form.mpesaNumber,
@@ -609,6 +614,9 @@ export function SuppliersRoute(): React.JSX.Element {
                         )}
                       >
                         {formatCents(supplier.balanceCents)}
+                        {supplier.balanceUsd != null && (
+                          <span className="block text-[10px] font-bold text-muted">{formatUsd(supplier.balanceUsd)}</span>
+                        )}
                       </td>
                       <td className="truncate px-4 py-3 text-xs font-bold tabular-nums text-muted">
                         {formatCents(supplier.creditLimitCents)}
@@ -807,6 +815,20 @@ export function SuppliersRoute(): React.JSX.Element {
                   Only roles with International Suppliers ticked can see international suppliers and
                   their purchases.
                 </p>
+                <SelectField
+                  label="Trade Currency"
+                  value={form.currency}
+                  onChange={(value) => updateField("currency", value as SupplierCurrency)}
+                  options={[
+                    { value: "KES", label: "Kenyan Shillings (KES)" },
+                    { value: "USD", label: "US Dollars (USD)" }
+                  ]}
+                  className="mt-4 sm:max-w-xs"
+                />
+                <p className="mt-1 text-[11px] font-semibold text-muted">
+                  USD: purchases, payments and statements show dollars next to shillings, at each
+                  purchase's own exchange rate. The books stay in shillings.
+                </p>
               </>
             )}
           </div>
@@ -912,6 +934,9 @@ export function SuppliersRoute(): React.JSX.Element {
                   )}
                 >
                   {formatCents(editingSupplier.balanceCents)}
+                  {editingSupplier.balanceUsd != null && (
+                    <span className="ml-2 text-sm font-bold text-muted">{formatUsd(editingSupplier.balanceUsd)}</span>
+                  )}
                 </p>
               </div>
             </div>

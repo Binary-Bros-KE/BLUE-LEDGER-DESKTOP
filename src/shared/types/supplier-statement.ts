@@ -9,6 +9,8 @@ export type StatementPurchaseLine = {
   amountPaidCents: number;
   balanceDueCents: number;
   paymentStatus: PurchasePaymentStatus;
+  /** Base units per 1 USD this purchase was recorded at (USD suppliers), else null. */
+  exchangeRate: number | null;
   /** Newest first — every payment we've actually recorded against this purchase. Client request. */
   payments: StatementPaymentEntry[];
 };
@@ -38,4 +40,8 @@ export type SupplierStatementViewModel = {
   totalOrderedCents: number;
   totalPaidCents: number;
   totalOutstandingCents: number;
+  /** "USD": every amount also shows in dollars, each purchase at its own rate (shared/lib/currency.ts). */
+  supplierCurrency: "KES" | "USD";
+  /** The three totals in dollars (USD suppliers), each purchase at its own rate; null otherwise. */
+  totalsUsd: { ordered: number; paid: number; outstanding: number } | null;
 };

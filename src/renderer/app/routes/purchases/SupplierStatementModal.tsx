@@ -1,3 +1,5 @@
+import { formatUsd, usdOf } from "@shared/lib/currency";
+import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, Loader2, Printer, Search, Wallet } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -298,6 +300,12 @@ export function SupplierStatementModal({
   }
 
   const money = (cents: number): string => (vm ? `${vm.currency} ${(cents / 100).toFixed(2)}` : "");
+  // A USD supplier (shared/lib/currency.ts): dollars first, each purchase at its own rate.
+  const lineMoney = (cents: number, rate: number | null): string => {
+    const usd = usdOf(cents, rate);
+    return usd === null ? money(cents) : `${formatUsd(usd)} | ${money(cents)}`;
+  };
+  const totalMoney = (cents: number, usd: number | undefined): string => (usd === undefined ? money(cents) : `${formatUsd(usd)} | ${money(cents)}`);
   const availableCreditCents =
     vm && vm.creditLimitCents !== null
       ? Math.max(0, vm.creditLimitCents - vm.totalOutstandingCents)
@@ -582,10 +590,10 @@ export function SupplierStatementModal({
                                 {purchase.orderedAt ? formatDocumentDate(purchase.orderedAt) : "-"}
                               </td>
                               <td className="px-2.5 py-2 text-right font-semibold text-ink">
-                                {money(purchase.grandTotalCents)}
+                                {lineMoney(purchase.grandTotalCents, purchase.exchangeRate)}
                               </td>
                               <td className="px-2.5 py-2 text-right font-extrabold text-ink">
-                                {money(purchase.balanceDueCents)}
+                                {lineMoney(purchase.balanceDueCents, purchase.exchangeRate)}
                               </td>
                               <td className="px-2.5 py-2">
                                 <DashedPill tone={statusTone(purchase.paymentStatus)}>
@@ -647,7 +655,7 @@ export function SupplierStatementModal({
                                             {formatDocumentDate(payment.occurredAt)}
                                           </td>
                                           <td className="px-2 py-1 text-right font-bold text-ink">
-                                            {money(payment.amountCents)}
+                                            {lineMoney(payment.amountCents, purchase.exchangeRate)}
                                           </td>
                                           <td className="px-2 py-1 text-ink">
                                             {payment.paymentMethodName}
@@ -676,16 +684,16 @@ export function SupplierStatementModal({
               <div className="mt-4 space-y-1 border-t border-dashed border-line pt-3 text-xs">
                 <div className="flex justify-between">
                   <span className="font-semibold text-muted">Total Ordered</span>
-                  <span className="font-bold text-ink">{money(vm.totalOrderedCents)}</span>
+                  <span className="font-bold text-ink">{totalMoney(vm.totalOrderedCents, vm.totalsUsd?.ordered)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="font-semibold text-muted">Total Paid</span>
-                  <span className="font-bold text-ink">{money(vm.totalPaidCents)}</span>
+                  <span className="font-bold text-ink">{totalMoney(vm.totalPaidCents, vm.totalsUsd?.paid)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="font-extrabold text-ink">Total Outstanding</span>
                   <span className="font-extrabold text-danger">
-                    {money(vm.totalOutstandingCents)}
+                    {totalMoney(vm.totalOutstandingCents, vm.totalsUsd?.outstanding)}
                   </span>
                 </div>
               </div>
@@ -841,6 +849,9 @@ export function SupplierStatementModal({
               onChange={setPayAmount}
               placeholder="0.00"
             />
+            {payingPurchase?.exchangeRate && (
+              <UsdAmountInput kesText={payAmount} onKesChange={setPayAmount} rate={payingPurchase.exchangeRate} className="mt-1 w-40" ariaLabel="Payment in US dollars" />
+            )}
             <SelectField
               label="Payment Method"
               value={payMethodId}

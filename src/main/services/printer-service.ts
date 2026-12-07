@@ -1,3 +1,4 @@
+import { formatUsd, usdOf } from "@shared/lib/currency";
 import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
 import { displayLine } from "@shared/lib/product-units";
@@ -3441,6 +3442,12 @@ function purchasePaymentStatusLabel(status: SupplierStatementViewModel["purchase
  * purchases can span several), same reasoning as the customer version. */
 function buildSupplierStatementHtml(vm: SupplierStatementViewModel): string {
   const money = (cents: number): string => `${vm.currency} ${formatReceiptCents(cents)}`;
+  // A USD supplier (shared/lib/currency.ts): "$100.00 | KES 13,000.00", each purchase at its own rate.
+  const lineMoney = (cents: number, rate: number | null): string => {
+    const usd = usdOf(cents, rate);
+    return usd === null ? money(cents) : `${formatUsd(usd)} | ${money(cents)}`;
+  };
+  const totalMoney = (cents: number, usd: number | undefined): string => (usd === undefined ? money(cents) : `${formatUsd(usd)} | ${money(cents)}`);
 
   const rows =
     vm.purchases
@@ -3450,10 +3457,10 @@ function buildSupplierStatementHtml(vm: SupplierStatementViewModel): string {
         <td>${index + 1}</td>
         <td>${escapeHtml(purchase.purchaseNumber)}</td>
         <td>${formatInvoiceDate(purchase.orderedAt)}</td>
-        <td class="right">${money(purchase.grandTotalCents)}</td>
-        <td class="right">${money(purchase.amountPaidCents)}</td>
-        <td class="right">${money(purchase.balanceDueCents)}</td>
-        <td><span class="badge">${escapeHtml(purchasePaymentStatusLabel(purchase.paymentStatus))}</span>${formatPaymentHistoryLine(purchase.payments, money)}</td>
+        <td class="right">${lineMoney(purchase.grandTotalCents, purchase.exchangeRate)}</td>
+        <td class="right">${lineMoney(purchase.amountPaidCents, purchase.exchangeRate)}</td>
+        <td class="right">${lineMoney(purchase.balanceDueCents, purchase.exchangeRate)}</td>
+        <td><span class="badge">${escapeHtml(purchasePaymentStatusLabel(purchase.paymentStatus))}</span>${formatPaymentHistoryLine(purchase.payments, (cents) => lineMoney(cents, purchase.exchangeRate))}</td>
       </tr>`
       )
       .join("") ||
@@ -3522,9 +3529,9 @@ function buildSupplierStatementHtml(vm: SupplierStatementViewModel): string {
       </table>
       <div class="items-spacer"></div>
       <table class="totals-table">
-        <tr><td>Total Ordered</td><td>${money(vm.totalOrderedCents)}</td></tr>
-        <tr><td>Total Paid</td><td>${money(vm.totalPaidCents)}</td></tr>
-        <tr class="balance"><td>Total Outstanding</td><td>${money(vm.totalOutstandingCents)}</td></tr>
+        <tr><td>Total Ordered</td><td>${totalMoney(vm.totalOrderedCents, vm.totalsUsd?.ordered)}</td></tr>
+        <tr><td>Total Paid</td><td>${totalMoney(vm.totalPaidCents, vm.totalsUsd?.paid)}</td></tr>
+        <tr class="balance"><td>Total Outstanding</td><td>${totalMoney(vm.totalOutstandingCents, vm.totalsUsd?.outstanding)}</td></tr>
       </table>
     </div>
 

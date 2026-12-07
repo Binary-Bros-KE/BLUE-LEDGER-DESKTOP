@@ -36,9 +36,11 @@ export function listSuppliers(): Supplier[] {
   requirePermission("suppliers", "view");
   const { tenantId } = getCurrentTenant();
   const seesInternational = canSeeInternationalSuppliers();
+  const usd = supplierRepository.findSupplierUsdBalances(tenantId);
   return supplierRepository
     .findAllSupplierRows(tenantId)
     .map(supplierRepository.mapSupplierRow)
+    .map((supplier) => ({ ...supplier, balanceUsd: supplier.currency === "USD" ? (usd.get(supplier.id) ?? 0) : null }))
     .filter((supplier) => seesInternational || supplier.supplierType === "local");
 }
 
@@ -60,7 +62,7 @@ export function listSupplierPickerOptions(): SupplierPickerOption[] {
     .findAllSupplierRows(tenantId)
     .map(supplierRepository.mapSupplierRow)
     .filter((supplier) => seesInternational || supplier.supplierType === "local")
-    .map(({ id, businessName, phone1, status, supplierType }) => ({ id, businessName, phone1, status, supplierType }));
+    .map(({ id, businessName, phone1, status, supplierType, currency }) => ({ id, businessName, phone1, status, supplierType, currency }));
 }
 
 /** Without this a role only ever sees local suppliers and their purchases, whatever else it's ticked for. */
@@ -85,7 +87,8 @@ export function getSupplier(id: string): Supplier {
   if (!row) {
     throw new Error("Supplier not found");
   }
-  return supplierRepository.mapSupplierRow(row);
+  const supplier = supplierRepository.mapSupplierRow(row);
+  return { ...supplier, balanceUsd: supplier.currency === "USD" ? (supplierRepository.findSupplierUsdBalances(row.tenant_id).get(id) ?? 0) : null };
 }
 
 /** Also reachable via "sales:create"/"quotations:create" — the quick-create button inside the

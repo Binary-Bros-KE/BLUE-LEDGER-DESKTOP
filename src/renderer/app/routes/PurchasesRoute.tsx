@@ -1,3 +1,4 @@
+import { formatDual, formatUsd, usdOf } from "@shared/lib/currency";
 import { useUiStore } from "@renderer/shared/stores/ui-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
@@ -203,6 +204,9 @@ function PurchaseRow({
       </td>
       <td className="px-3 py-2.5 text-right text-xs font-bold tabular-nums text-ink">
         {formatCents(purchase.grandTotalCents)}
+        {purchase.exchangeRate != null && (
+          <span className="block text-[10px] font-bold text-muted">{formatUsd(usdOf(purchase.grandTotalCents, purchase.exchangeRate) ?? 0)}</span>
+        )}
       </td>
       <td className="px-3 py-2.5">
         {localOnly ? (
@@ -570,7 +574,7 @@ export function PurchasesRoute(): React.JSX.Element {
         supplierInvoice: purchase.supplierInvoiceNumber ?? "—",
         destination: purchase.locationName,
         status: statusLabel(purchase.status),
-        total: formatCents(purchase.grandTotalCents),
+        total: purchase.exchangeRate ? formatDual(purchase.grandTotalCents, purchase.exchangeRate, "KES") : formatCents(purchase.grandTotalCents),
         paymentStatus:
           purchase.paymentStatus === "partially_paid" ? "Partially Paid" : purchase.paymentStatus,
         ordered: formatDate(purchase.orderedAt),

@@ -60,6 +60,9 @@ export type Supplier = SupplierInputFields & {
   id: SupplierId;
   /** "USD": purchases, payments and statements show dollars next to shillings (shared/lib/currency.ts). */
   currency: SupplierCurrency;
+  /** A USD supplier's balance in dollars: every purchase and payment at its own rate (listSuppliers /
+   * getSupplier only). */
+  balanceUsd?: number | null;
   tenantId: string;
   /** Auto-generated at creation (e.g. SUP-000001) and never editable afterward. */
   supplierCode: string;

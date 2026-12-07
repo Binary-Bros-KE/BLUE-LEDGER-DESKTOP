@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
 import { Field, TextAreaField } from "@renderer/shared/components/form-fields";
@@ -26,6 +27,19 @@ export function SupplierBalanceAdjustmentModal({
 }): React.JSX.Element {
   const [direction, setDirection] = useState<Direction>("increase");
   const [amount, setAmount] = useState("");
+  // A USD supplier (shared/lib/currency.ts): the adjustment keeps the rate it is recorded at.
+  const usdSupplier = supplier.currency === "USD";
+  const [exchangeRate, setExchangeRate] = useState("");
+  useEffect(() => {
+    if (!usdSupplier) return;
+    void window.blueLedger.exchangeRate
+      .latest()
+      .then((quote) => {
+        if (quote) setExchangeRate((current) => current || String(quote.rate));
+      })
+      .catch(() => undefined);
+  }, [usdSupplier]);
+  const rate = usdSupplier && Number(exchangeRate) > 0 ? Number(exchangeRate) : null;
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -45,7 +59,8 @@ export function SupplierBalanceAdjustmentModal({
     try {
       const entry = await window.blueLedger.supplier.adjustBalance(supplier.id, {
         amountCents: direction === "increase" ? magnitudeCents : -magnitudeCents,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
+        ...(rate ? { exchangeRate: rate } : {})
       });
       onSaved(supplier.balanceCents + entry.amountCents);
       showSuccessToast("Balance updated.");
@@ -104,6 +119,17 @@ export function SupplierBalanceAdjustmentModal({
         </div>
 
         <Field label="Amount" type="number" value={amount} onChange={setAmount} placeholder="e.g. 800000" required />
+        {usdSupplier && (
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <Field label="Exchange Rate (Ksh per $1)" type="number" value={exchangeRate} onChange={setExchangeRate} placeholder="e.g. 130.20" />
+            {rate && (
+              <label className="block text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                In US dollars
+                <UsdAmountInput kesText={amount} onKesChange={setAmount} rate={rate} className="mt-1.5 w-full" ariaLabel="Amount in US dollars" />
+              </label>
+            )}
+          </div>
+        )}
         <TextAreaField
           label="Notes"
           value={notes}
