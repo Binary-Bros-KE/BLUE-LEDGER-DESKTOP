@@ -192,6 +192,7 @@ import { exportListToCsv, exportListToExcel, exportListToPdf } from "@main/servi
 import { exportReportToExcel, exportReportToPdf } from "@main/services/report-export-service";
 import { createStockReceipt, getStockReceipt, listStockReceipts } from "@main/services/stock-receipt-service";
 import { assertMayExport, receiptsNeedApproval } from "@main/services/order-approvals-guard";
+import { latestUsdRate } from "@main/services/exchange-rate-service";
 import {
   approveStockRequest,
   createStockRequest,
@@ -1316,6 +1317,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestDashboard, (_event, today: string) => approvedSalesDashboard(today));
   ipcMain.handle(ipcChannels.orderRequestTeamDashboard, () => teamDashboard());
   ipcMain.handle(ipcChannels.orderRequestRecentDecisions, () => recentApprovalDecisions());
+  ipcMain.handle(ipcChannels.exchangeRateLatest, () => latestUsdRate());
   ipcMain.handle(ipcChannels.orderRequestComments, (_event, id: string) => listOrderComments(id));
   ipcMain.handle(ipcChannels.orderRequestAddComment, (_event, id: string, body: string, mentionedIds: string[]) => addOrderComment(id, body, mentionedIds));
   ipcMain.handle(ipcChannels.orderRequestColleagues, () => listColleagues());

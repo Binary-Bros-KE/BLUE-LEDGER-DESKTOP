@@ -163,6 +163,7 @@ export type IpcInvokeMap = {
   "order-request:dashboard": { args: [string]; result: ApprovedSalesDashboard };
   "order-request:team-dashboard": { args: []; result: TeamDashboard };
   "order-request:recent-decisions": { args: []; result: CloudApprovalDecision[] };
+  "exchange-rate:latest": { args: []; result: { rate: number; rateDate: string } | null };
   "order-request:comments": { args: [string]; result: OrderComment[] };
   "order-request:add-comment": { args: [string, string, string[]]; result: OrderComment[] };
   "order-request:colleagues": { args: []; result: Colleague[] };
@@ -2528,6 +2529,10 @@ export type BlueLedgerApi = {
     saveCheckoutLayout: (layout: CheckoutLayout) => Promise<CheckoutLayout>;
   };
   /** Customer Order Requests — on the cloud, through main's order-request-service.ts (needs internet). */
+  /** Today's USD → KES rate for purchase forms (last known when offline). */
+  exchangeRate: {
+    latest: () => Promise<{ rate: number; rateDate: string } | null>;
+  };
   orderRequest: {
     list: (status?: OrderRequestStatus, paymentRange?: PaymentDateRange) => Promise<OrderRequestListItem[]>;
     get: (id: string) => Promise<OrderRequestDetail>;

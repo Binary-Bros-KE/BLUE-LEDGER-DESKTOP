@@ -44,7 +44,9 @@ export const purchaseCreateSchema = z.object({
   items: z.array(purchaseItemInputSchema).min(1, "Add at least one product"),
   intent: z.enum(["draft", "ordered"]).optional().default("draft"),
   /** "Create & Receive": order it and receive every line in the same step. New purchases only. */
-  receiveNow: z.boolean().optional().default(false)
+  receiveNow: z.boolean().optional().default(false),
+  /** A USD supplier's rate for this purchase (shillings per dollar); omitted = the last known rate. */
+  exchangeRate: z.coerce.number().positive("Enter a valid exchange rate").max(100_000).optional()
 });
 
 export type PurchaseCreateInput = z.infer<typeof purchaseCreateSchema>;

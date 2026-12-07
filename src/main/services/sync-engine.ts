@@ -460,6 +460,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       town: s.town,
       physicalAddress: s.physicalAddress,
       supplierType: s.supplierType,
+      currency: s.currency,
       paymentOption: s.paymentOption,
       mpesaName: s.mpesaName,
       mpesaNumber: s.mpesaNumber,
@@ -495,6 +496,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       referenceId: row.reference_id,
       notes: row.notes,
       performedBy: row.performed_by,
+      exchangeRate: row.exchange_rate ?? null,
       localCreatedAt: row.created_at,
       // Immutable — no separate updated_at column locally; its "last updated" IS its creation time.
       localUpdatedAt: row.created_at
@@ -1462,6 +1464,8 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       shippingCostCents: row.shipping_cost_cents,
       shippingExpenseCents: row.shipping_expense_cents,
       grandTotalCents: row.grand_total_cents,
+      // A USD supplier's rate (shared/lib/currency.ts); sent only when set, so the cloud's stays.
+      ...(row.exchange_rate ? { exchangeRate: row.exchange_rate } : {}),
       // Client request: how much of grandTotalCents has actually been received — see migrate.ts's
       // migration 89 doc comment for the full design.
       receivedValueCents: row.received_value_cents,
@@ -1991,6 +1995,7 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "town", cloud: "town" },
       { local: "physical_address", cloud: "physicalAddress" },
       { local: "supplier_type", cloud: "supplierType" },
+      { local: "currency", cloud: "currency", default: "KES" },
       { local: "payment_option", cloud: "paymentOption" },
       { local: "mpesa_name", cloud: "mpesaName" },
       { local: "mpesa_number", cloud: "mpesaNumber" },
@@ -3385,7 +3390,8 @@ function applyPurchasePulledRow(row: Record<string, unknown>, force: boolean): v
         shipment_tracking_number = ?,
         shipment_departed_at = ?,
         shipment_eta = ?,
-        created_by = COALESCE(?, created_by)
+        created_by = COALESCE(?, created_by),
+        exchange_rate = COALESCE(?, exchange_rate)
       WHERE id = ?`
     ).run(
       (row.receivedValueCents as number | undefined) ?? 0,
@@ -3397,6 +3403,7 @@ function applyPurchasePulledRow(row: Record<string, unknown>, force: boolean): v
       // COALESCE: a cloud copy pushed before createdBy synced never blanks the name this device still
       // has. Null too while that employee hasn't reached this device yet.
       (resolveRefOrNull("employees", row.createdBy ?? null) as string | null) ?? null,
+      (row.exchangeRate as number | null | undefined) ?? null,
       id
     );
 
@@ -3635,8 +3642,8 @@ function applySupplierBalanceEntryPulledRow(row: Record<string, unknown>): void 
     db.prepare(
       `INSERT INTO supplier_balance_entries (
          id, tenant_id, supplier_id, entry_type, amount_cents,
-         reference_type, reference_id, notes, performed_by, created_at, sync_status, last_synced_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)`
+         reference_type, reference_id, notes, performed_by, created_at, sync_status, last_synced_at, exchange_rate
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)`
     ).run(
       id,
       localTenantId,
@@ -3648,7 +3655,8 @@ function applySupplierBalanceEntryPulledRow(row: Record<string, unknown>): void 
       (row.notes as string | null) ?? null,
       (row.performedBy as string | null) ?? null,
       row.localCreatedAt as string,
-      new Date().toISOString()
+      new Date().toISOString(),
+      (row.exchangeRate as number | null | undefined) ?? null
     );
 
     supplierBalanceRepository.adjustSupplierBalanceCents(supplierId, amountCents);

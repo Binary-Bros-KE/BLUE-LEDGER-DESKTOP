@@ -1,3 +1,4 @@
+import { rateForSupplier } from "@main/services/exchange-rate-service";
 import { getStrictMarkPoint, priceFactorOf } from "@main/services/mark-point-service";
 import { sellingFromBuying } from "@shared/lib/mark-point";
 import type { SupplierType } from "@shared/types/supplier";
@@ -365,6 +366,11 @@ export function createPurchaseWithHook(input: unknown, afterInsert?: (purchaseId
       shipmentDepartedAt: parsed.shipmentDepartedAt,
       shipmentEta: parsed.shipmentEta
     });
+    // A USD supplier's purchase keeps the rate it was recorded at (shared/lib/currency.ts).
+    purchaseRepository.setPurchaseExchangeRateRow(
+      purchaseId,
+      rateForSupplier(supplierRepository.findSupplierRowById(parsed.supplierId)?.currency, parsed.exchangeRate)
+    );
 
     for (const item of cart.items) {
       purchaseRepository.insertPurchaseItemRow({
@@ -486,6 +492,10 @@ export function updatePurchase(id: string, input: unknown): Purchase {
       shipmentDepartedAt: parsed.shipmentDepartedAt,
       shipmentEta: parsed.shipmentEta
     });
+    purchaseRepository.setPurchaseExchangeRateRow(
+      id,
+      rateForSupplier(supplierRepository.findSupplierRowById(parsed.supplierId)?.currency, parsed.exchangeRate, existing.exchange_rate)
+    );
 
     purchaseRepository.deletePurchaseItemsForPurchaseRow(id);
     for (const item of cart.items) {
@@ -752,7 +762,8 @@ function applyReceivingBatch(
       referenceType: "purchase",
       referenceId: id,
       notes: null,
-      performedBy: employeeId
+      performedBy: employeeId,
+      exchangeRate: purchase.exchange_rate
     });
   }
 
@@ -844,6 +855,7 @@ function applyPayment(
     paymentMethodId: method.id,
     paymentMethodName: method.name,
     amountCents: payment.amountCents,
+    exchangeRate: row.exchange_rate,
     reference: payment.reference,
     paidBy: employeeId,
     paidByName,
@@ -881,7 +893,8 @@ function applyPayment(
       referenceType: "purchase",
       referenceId: purchaseId,
       notes: payment.notes,
-      performedBy: employeeId
+      performedBy: employeeId,
+      exchangeRate: row.exchange_rate
     });
   });
 

@@ -1,3 +1,4 @@
+import type { SupplierCurrency } from "@shared/lib/currency";
 import type { SupplierType } from "@shared/types/supplier";
 import type { ProductTaxType } from "./product";
 
@@ -38,6 +39,8 @@ export type PurchasePayment = {
   paymentMethodId: string;
   paymentMethodName: string;
   amountCents: number;
+  /** Base units per 1 USD (USD suppliers): the purchase's own rate, so its dollars clear exactly. */
+  exchangeRate?: number | null;
   reference: string | null;
   paidBy: string;
   paidByName: string;
@@ -101,6 +104,10 @@ export type PurchaseItem = {
 export type Purchase = {
   /** Only populated by getPurchaseDetail (purchase-service.ts) — the requisition this came from. */
   origin?: PurchaseOrigin | null;
+  /** "USD": shown with dollars next to shillings at exchangeRate (shared/lib/currency.ts). */
+  supplierCurrency: SupplierCurrency;
+  /** Base units per 1 USD this purchase was recorded at (USD suppliers), else null. */
+  exchangeRate: number | null;
   id: PurchaseId;
   tenantId: string;
   purchaseNumber: string;
@@ -182,6 +189,8 @@ export type PurchaseOrigin = {
 /** Lightweight row for the Purchases table — no line items, just enough to list and filter. */
 export type PurchaseListItem = {
   id: PurchaseId;
+  supplierCurrency: SupplierCurrency;
+  exchangeRate: number | null;
   purchaseNumber: string;
   supplierId: string;
   supplierName: string;

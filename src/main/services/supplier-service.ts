@@ -112,7 +112,8 @@ export function createSupplier(input: unknown): Supplier {
     tenantId,
     supplierCode: generateSupplierCode(tenantId)
   });
-  return supplierRepository.mapSupplierRow(row);
+  supplierRepository.setSupplierCurrencyRow(row.id, parsed.currency ?? "KES");
+  return supplierRepository.mapSupplierRow(supplierRepository.findSupplierRowById(row.id) ?? row);
 }
 
 export function updateSupplier(id: string, input: unknown): Supplier {
@@ -130,7 +131,8 @@ export function updateSupplier(id: string, input: unknown): Supplier {
     ...parsed,
     supplierType: canSeeInternationalSuppliers() ? (parsed.supplierType ?? (existing.supplier_type as SupplierType)) : "local"
   });
-  return supplierRepository.mapSupplierRow(row);
+  supplierRepository.setSupplierCurrencyRow(id, parsed.currency ?? existing.currency);
+  return supplierRepository.mapSupplierRow(supplierRepository.findSupplierRowById(id) ?? row);
 }
 
 /** Suppliers are never permanently deleted — Purchases and inventory records will reference them by

@@ -4002,6 +4002,17 @@ END;
     ALTER TABLE after_sales ADD COLUMN individual_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE after_sales ADD COLUMN individual_phone TEXT NOT NULL DEFAULT '';
   `
+  },
+  {
+    // Purchases from suppliers who trade in dollars (shared/lib/currency.ts): the books stay in KES;
+    // a USD supplier's purchases, payments and balance entries keep the rate they were recorded at.
+    version: 130,
+    name: "purchase_currency",
+    sql: `
+    ALTER TABLE suppliers ADD COLUMN currency TEXT NOT NULL DEFAULT 'KES';
+    ALTER TABLE purchases ADD COLUMN exchange_rate REAL;
+    ALTER TABLE supplier_balance_entries ADD COLUMN exchange_rate REAL;
+  `
   }
 ] as const;
 

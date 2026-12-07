@@ -58,6 +58,8 @@ export type SupplierInputFields = {
  * future Purchases and inventory records will reference a supplier by id. */
 export type Supplier = SupplierInputFields & {
   id: SupplierId;
+  /** "USD": purchases, payments and statements show dollars next to shillings (shared/lib/currency.ts). */
+  currency: SupplierCurrency;
   tenantId: string;
   /** Auto-generated at creation (e.g. SUP-000001) and never editable afterward. */
   supplierCode: string;
@@ -85,8 +87,10 @@ export type Supplier = SupplierInputFields & {
  * supplier-service.ts's listSupplierPickerOptions. */
 export type SupplierPickerOption = {
   id: SupplierId;
+  currency?: SupplierCurrency;
   businessName: string;
   phone1: string;
   status: SupplierStatus;
   supplierType: SupplierType;
-};
+};import type { SupplierCurrency } from "@shared/lib/currency";
+

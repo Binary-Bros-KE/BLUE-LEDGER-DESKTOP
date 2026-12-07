@@ -30,6 +30,8 @@ export type PurchaseRow = {
   // Purchase.shippingExpenseCents' own doc comment (shared/types/purchase.ts).
   shipping_expense_cents: number;
   grand_total_cents: number;
+  // Base units per 1 USD for a USD supplier's purchase (shared/lib/currency.ts), else null.
+  exchange_rate: number | null;
   // Client request: how much of grand_total_cents has actually arrived, in currency terms —
   // maintained incrementally by receivePurchaseGoods, never includes shipping (built purely from
   // purchase_items.line_total_cents). This, not grand_total_cents, is what the supplier balance and
@@ -59,6 +61,7 @@ export type PurchaseRow = {
 
 export type PurchaseDetailRow = PurchaseRow & {
   supplier_name: string;
+  supplier_currency: string;
   location_name: string;
   payment_method_name: string | null;
   created_by_name: string | null;
@@ -88,6 +91,9 @@ export type PurchaseListRow = {
   requisition_number?: string | null;
   /** Same: other list queries leave it undefined (→ local). */
   supplier_type?: string;
+  /** Same: other list queries leave them undefined (→ KES, no rate). */
+  supplier_currency?: string;
+  exchange_rate?: number | null;
 };
 
 export type PurchaseItemRow = {
@@ -138,6 +144,8 @@ export function findAllPurchaseListRows(tenantId: string, locationId: string | n
         p.shipment_departed_at,
         p.shipment_eta,
         s.supplier_type,
+        s.currency AS supplier_currency,
+        p.exchange_rate,
         (SELECT pr.requisition_number FROM purchase_requisitions pr WHERE pr.purchase_id = p.id LIMIT 1) AS requisition_number
       FROM purchases p
       JOIN suppliers s ON s.id = p.supplier_id
@@ -300,7 +308,9 @@ export function mapPurchaseListRow(row: PurchaseListRow): PurchaseListItem {
     createdAt: row.created_at,
     shipmentDepartedAt: row.shipment_departed_at,
     shipmentEta: row.shipment_eta,
-    requisitionNumber: row.requisition_number ?? null
+    requisitionNumber: row.requisition_number ?? null,
+    supplierCurrency: row.supplier_currency === "USD" ? "USD" : "KES",
+    exchangeRate: row.exchange_rate ?? null
   };
 }
 
@@ -369,6 +379,7 @@ export function findPurchaseDetailRowById(id: string): PurchaseDetailRow | undef
       SELECT
         p.*,
         s.business_name AS supplier_name,
+        s.currency AS supplier_currency,
         l.location_name AS location_name,
         pm.name AS payment_method_name,
         (e.first_name || ' ' || e.last_name) AS created_by_name
@@ -825,6 +836,8 @@ export function mapPurchaseDetailRow(row: PurchaseDetailRow, items: PurchaseItem
     purchaseNumber: row.purchase_number,
     supplierId: row.supplier_id,
     supplierName: row.supplier_name,
+    supplierCurrency: row.supplier_currency === "USD" ? "USD" : "KES",
+    exchangeRate: row.exchange_rate ?? null,
     supplierInvoiceNumber: row.supplier_invoice_number,
     locationId: row.location_id,
     locationName: row.location_name,
@@ -864,4 +877,9 @@ export function mapPurchaseDetailRow(row: PurchaseDetailRow, items: PurchaseItem
     lastSyncedAt: row.last_synced_at,
     items
   };
+}
+
+/** The rate a USD supplier's purchase is recorded at — set right after the insert/update, same row. */
+export function setPurchaseExchangeRateRow(id: string, rate: number | null): void {
+  getDatabase().prepare("UPDATE purchases SET exchange_rate = ? WHERE id = ?").run(rate, id);
 }

@@ -11,6 +11,7 @@ export type SupplierBalanceEntryRow = {
   reference_id: string | null;
   notes: string | null;
   performed_by: string | null;
+  exchange_rate: number | null;
   created_at: string;
   sync_status: string;
   last_synced_at: string | null;
@@ -26,14 +27,15 @@ export function insertBalanceEntryRow(input: {
   referenceId: string | null;
   notes: string | null;
   performedBy: string | null;
+  exchangeRate?: number | null;
 }): SupplierBalanceEntryRow {
   const now = new Date().toISOString();
   getDatabase()
     .prepare(
       `
       INSERT INTO supplier_balance_entries (
-        id, tenant_id, supplier_id, entry_type, amount_cents, reference_type, reference_id, notes, performed_by, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, tenant_id, supplier_id, entry_type, amount_cents, reference_type, reference_id, notes, performed_by, created_at, exchange_rate
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `
     )
     .run(
@@ -46,7 +48,8 @@ export function insertBalanceEntryRow(input: {
       input.referenceId,
       input.notes,
       input.performedBy,
-      now
+      now,
+      input.exchangeRate ?? null
     );
 
   const row = getDatabase().prepare("SELECT * FROM supplier_balance_entries WHERE id = ?").get(input.id) as
@@ -142,6 +145,7 @@ export function mapBalanceEntryRow(
     notes: row.notes,
     performedBy: row.performed_by,
     performedByName,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    exchangeRate: row.exchange_rate ?? null
   };
 }

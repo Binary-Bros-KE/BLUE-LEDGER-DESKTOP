@@ -37,4 +37,6 @@ export type SupplierBalanceEntry = {
   performedBy: string | null;
   performedByName: string | null;
   createdAt: string;
+  /** Base units per 1 USD (USD suppliers). */
+  exchangeRate: number | null;
 };

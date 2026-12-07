@@ -59,6 +59,8 @@ export const supplierInputSchema = z.object({
   // Optional so a save that doesn't mention it (a spreadsheet import, an older screen) can't reset it;
   // supplier-service.ts resolves it to the existing value, or "local" on create.
   supplierType: z.enum(["local", "international"]).optional(),
+  /** "USD" = shown with dollars next to shillings on purchases; omitted keeps the current one. */
+  currency: z.enum(["KES", "USD"]).optional(),
   paymentOption: z.enum(paymentOptionValues),
   mpesaName: optionalText(150),
   mpesaNumber: optionalPhone,

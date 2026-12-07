@@ -500,6 +500,9 @@ const api: BlueLedgerApi = {
     getCheckoutLayout: () => invoke("preferences:get-checkout-layout"),
     saveCheckoutLayout: (layout) => invoke("preferences:save-checkout-layout", layout)
   },
+  exchangeRate: {
+    latest: () => invoke("exchange-rate:latest")
+  },
   orderRequest: {
     list: (status, paymentRange) => invoke("order-request:list", status, paymentRange),
     get: (id) => invoke("order-request:get", id),

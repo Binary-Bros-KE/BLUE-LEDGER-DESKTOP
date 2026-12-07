@@ -19,6 +19,7 @@ export type SupplierRow = {
   physical_address: string | null;
   payment_option: string;
   supplier_type: string;
+  currency: string;
   mpesa_name: string | null;
   mpesa_number: string | null;
   mpesa_alternative_number: string | null;
@@ -227,6 +228,7 @@ export function mapSupplierRow(row: SupplierRow): Supplier {
     physicalAddress: row.physical_address,
     paymentOption: row.payment_option as SupplierPaymentOption,
     supplierType: row.supplier_type as SupplierType,
+    currency: row.currency === "USD" ? "USD" : "KES",
     mpesaName: row.mpesa_name,
     mpesaNumber: row.mpesa_number,
     mpesaAlternativeNumber: row.mpesa_alternative_number,
@@ -242,4 +244,9 @@ export function mapSupplierRow(row: SupplierRow): Supplier {
     syncStatus: row.sync_status as SupplierSyncStatus,
     lastSyncedAt: row.last_synced_at
   };
+}
+
+/** A supplier's trade currency ("KES" | "USD") — set after the main insert/update, same row. */
+export function setSupplierCurrencyRow(id: string, currency: string): void {
+  getDatabase().prepare("UPDATE suppliers SET currency = ? WHERE id = ?").run(currency === "USD" ? "USD" : "KES", id);
 }

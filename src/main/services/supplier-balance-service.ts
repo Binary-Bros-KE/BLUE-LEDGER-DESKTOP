@@ -1,3 +1,4 @@
+import { rateForSupplier } from "@main/services/exchange-rate-service";
 import { assertSupplierVisible } from "@main/services/supplier-service";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
@@ -34,6 +35,8 @@ export function recordSupplierBalanceEntry(params: {
   referenceId: string | null;
   notes: string | null;
   performedBy: string | null;
+  /** Base units per 1 USD for a USD supplier (shared/lib/currency.ts). */
+  exchangeRate?: number | null;
 }): void {
   if (params.amountCents === 0) return;
 
@@ -46,7 +49,8 @@ export function recordSupplierBalanceEntry(params: {
     referenceType: params.referenceType,
     referenceId: params.referenceId,
     notes: params.notes,
-    performedBy: params.performedBy
+    performedBy: params.performedBy,
+    exchangeRate: params.exchangeRate ?? null
   });
   supplierBalanceRepository.adjustSupplierBalanceCents(params.supplierId, params.amountCents);
 }
@@ -83,7 +87,8 @@ export function adjustSupplierBalance(supplierId: string, input: unknown): Suppl
       referenceType: null,
       referenceId: null,
       notes: parsed.notes,
-      performedBy: employeeId
+      performedBy: employeeId,
+      exchangeRate: rateForSupplier(supplier.currency, parsed.exchangeRate)
     });
     const rows = supplierBalanceRepository.findBalanceEntryRowsForSupplier(supplierId, 1);
     entryId = rows[0]?.id ?? "";

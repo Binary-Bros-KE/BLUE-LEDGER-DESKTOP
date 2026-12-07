@@ -15,7 +15,9 @@ export const supplierBalanceAdjustSchema = z.object({
     .int()
     .refine((value) => value !== 0, "Enter a non-zero amount")
     .refine((value) => Math.abs(value) <= 100_000_000_000, "Amount is too large"),
-  notes: optionalText(500)
+  notes: optionalText(500),
+  /** A USD supplier's rate for this adjustment; omitted = the last known rate. */
+  exchangeRate: z.coerce.number().positive("Enter a valid exchange rate").max(100_000).optional()
 });
 
 export type SupplierBalanceAdjustInput = z.infer<typeof supplierBalanceAdjustSchema>;
