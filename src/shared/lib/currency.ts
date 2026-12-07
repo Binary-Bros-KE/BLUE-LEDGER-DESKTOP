@@ -2,8 +2,8 @@
  * Dollars next to shillings for suppliers who trade in USD (Supplier.currency "USD"). The books stay
  * in the business's own currency: every amount is stored in its cents, and a purchase / supplier
  * payment / balance entry keeps the rate it was recorded at (exchangeRate = base units per 1 USD), so
- * its dollar figure never changes later. One copy in each app: SERVER, APP src/lib, DESKTOP
- * src/shared/lib (keep identical).
+ * its dollar figure never changes later. Two copies: APP src/lib and DESKTOP
+ * src/shared/lib (keep identical). SERVER keeps its own rate logic in lib/exchange-rates.ts.
  */
 
 export type SupplierCurrency = "KES" | "USD";
