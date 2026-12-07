@@ -1,3 +1,4 @@
+import { invoiceNotesLabel } from "@shared/lib/custom-profiles";
 import { formatUsd, usdOf } from "@shared/lib/currency";
 import { skylightPaymentDeadline } from "@shared/lib/skylight-payment-deadline";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
@@ -1382,7 +1383,7 @@ function buildInvoiceHtml(
 
     ${sale.includeTaxBreakdown ? buildTaxBreakdownHtml(computeTaxBreakdown(withTaxableServiceCharges(sale.items, sale.serviceCharges)), business.vatRatePercent, (cents) => money(cents), "tax-breakdown") : ""}
 
-    ${sale.invoiceNotes ? `<div class="notes"><strong>Notes</strong><p>${escapeHtml(sale.invoiceNotes)}</p></div>` : ""}
+    ${sale.invoiceNotes ? `<div class="notes"><strong>${escapeHtml(invoiceNotesLabel(business.customProfiles))}</strong><p>${escapeHtml(sale.invoiceNotes)}</p></div>` : ""}
 
     ${sale.notesSections.map((section) => `<div class="notes"><strong>${escapeHtml(section.title)}</strong><p>${escapeHtml(section.body)}</p></div>`).join("")}
 

@@ -1,3 +1,4 @@
+import { invoiceNotesLabel } from "@shared/lib/custom-profiles";
 import { OrderComments } from "@renderer/app/routes/invoices/OrderComments";
 import { presentLinePrice } from "@shared/lib/document-prices";
 import { displayLine } from "@shared/lib/product-units";
@@ -234,6 +235,8 @@ export function OrderRequestModal({
   onOpenDeliveryNote: (order: OrderRequestDetail) => void;
   onChanged: () => void;
 }): React.JSX.Element {
+  // Custom profile "paymentInfoNotes": the order's notes are its Payment Information.
+  const notesLabel = useAppStore((state) => invoiceNotesLabel(state.context?.tenant.customProfiles));
   const [order, setOrder] = useState<OrderRequestDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -423,9 +426,12 @@ export function OrderRequestModal({
           </div>
 
           {order.invoiceNotes && (
-            <p className="rounded-lg bg-soft p-3.5 text-xs font-semibold text-muted" data-no-relabel>
-              {order.invoiceNotes}
-            </p>
+            <div className="rounded-lg bg-soft p-3.5 text-xs">
+              <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-muted">{notesLabel}</p>
+              <p className="whitespace-pre-line font-semibold text-ink" data-no-relabel>
+                {order.invoiceNotes}
+              </p>
+            </div>
           )}
 
           <details className="group rounded-lg border border-line">

@@ -2399,7 +2399,9 @@ export function InvoicesRoute(): React.JSX.Element {
 
             {viewingSale.invoiceNotes && (
               <div className="mt-4 rounded-lg border border-line bg-soft px-3.5 py-2.5">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Invoice Notes</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                  {hasProfileFeature(tenantContext?.customProfiles, "paymentInfoNotes") ? "Payment Information" : "Invoice Notes"}
+                </p>
                 <p className="mt-1 whitespace-pre-line text-sm font-semibold text-ink">{viewingSale.invoiceNotes}</p>
               </div>
             )}
@@ -3211,7 +3213,14 @@ export function InvoicesRoute(): React.JSX.Element {
             </p>
           )}
 
-          <TextAreaField label="Invoice Notes" value={createNotes} onChange={setCreateNotes} className="mt-4" rows={2} />
+          {/* Custom profile "paymentInfoNotes": an order's notes are its Payment Information. */}
+          <TextAreaField
+            label={hasProfileFeature(tenantContext?.customProfiles, "paymentInfoNotes") ? "Payment Information" : "Invoice Notes"}
+            value={createNotes}
+            onChange={setCreateNotes}
+            className="mt-4"
+            rows={2}
+          />
 
           <div className="mt-4 space-y-2.5">
             <div className="flex items-center justify-between">
