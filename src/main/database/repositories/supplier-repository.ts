@@ -253,25 +253,26 @@ export function setSupplierCurrencyRow(id: string, currency: string): void {
 
 /** USD suppliers' balances in dollars, the same sum as the balance itself (received value + shipping
  * fee once anything arrived − paid, plus standalone adjustments), each purchase and adjustment at its
- * own rate. Rows recorded before the supplier was set to USD (no rate) are left out. */
-export function findSupplierUsdBalances(tenantId: string): Map<string, number> {
+ * own rate. Rows recorded before the supplier was set to USD (no rate) count at `todayRate` (left out
+ * without one). */
+export function findSupplierUsdBalances(tenantId: string, todayRate: number | null): Map<string, number> {
   const rows = getDatabase()
     .prepare(
       `
       SELECT s.id,
         COALESCE((
           SELECT SUM(((CASE WHEN p.received_value_cents > 0 THEN p.received_value_cents + p.shipping_cost_cents
-                            ELSE p.received_value_cents END) - p.amount_paid_cents) / 100.0 / p.exchange_rate)
-          FROM purchases p WHERE p.supplier_id = s.id AND p.exchange_rate > 0
+                            ELSE p.received_value_cents END) - p.amount_paid_cents) / 100.0 / (CASE WHEN p.exchange_rate > 0 THEN p.exchange_rate ELSE @today END))
+          FROM purchases p WHERE p.supplier_id = s.id
         ), 0)
         + COALESCE((
-          SELECT SUM(e.amount_cents / 100.0 / e.exchange_rate) FROM supplier_balance_entries e
-          WHERE e.supplier_id = s.id AND e.reference_id IS NULL AND e.exchange_rate > 0
+          SELECT SUM(e.amount_cents / 100.0 / (CASE WHEN e.exchange_rate > 0 THEN e.exchange_rate ELSE @today END)) FROM supplier_balance_entries e
+          WHERE e.supplier_id = s.id AND e.reference_id IS NULL
         ), 0) AS balance_usd
       FROM suppliers s
-      WHERE s.tenant_id = ? AND s.currency = 'USD'
+      WHERE s.tenant_id = @tenantId AND s.currency = 'USD'
     `
     )
-    .all(tenantId) as Array<{ id: string; balance_usd: number }>;
+    .all({ tenantId, today: todayRate && todayRate > 0 ? todayRate : null }) as Array<{ id: string; balance_usd: number }>;
   return new Map(rows.map((row) => [row.id, Math.round(row.balance_usd * 100) / 100]));
 }

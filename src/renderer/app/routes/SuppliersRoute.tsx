@@ -273,7 +273,7 @@ export function SuppliersRoute(): React.JSX.Element {
 
   function openCreateModal(): void {
     setEditingSupplier(null);
-    setForm({ ...emptyForm(), supplierType: typeFilter || "local" });
+    setForm({ ...emptyForm(), supplierType: typeFilter || "local", currency: typeFilter === "international" ? "USD" : "KES" });
     setError(null);
     setShowBalanceAdjustModal(false);
     setModalOpen(true);
@@ -807,7 +807,12 @@ export function SuppliersRoute(): React.JSX.Element {
                 <SelectField
                   label="Supplier Type"
                   value={form.supplierType}
-                  onChange={(value) => updateField("supplierType", value as SupplierType)}
+                  onChange={(value) => {
+                    // International suppliers trade in dollars by default (still changeable below);
+                    // any supplier, local too, can be switched to USD.
+                    updateField("supplierType", value as SupplierType);
+                    if (value === "international") updateField("currency", "USD");
+                  }}
                   options={SUPPLIER_TYPE_OPTIONS}
                   className="mt-4 sm:max-w-xs"
                 />

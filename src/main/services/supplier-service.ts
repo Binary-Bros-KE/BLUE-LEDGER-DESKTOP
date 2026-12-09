@@ -1,3 +1,4 @@
+import { cachedUsdRate } from "@main/services/exchange-rate-cache";
 import { randomUUID } from "node:crypto";
 import * as supplierRepository from "@main/database/repositories/supplier-repository";
 import { hasPermission, requirePermission, requirePermissionAnyOf } from "@main/services/auth-service";
@@ -36,7 +37,7 @@ export function listSuppliers(): Supplier[] {
   requirePermission("suppliers", "view");
   const { tenantId } = getCurrentTenant();
   const seesInternational = canSeeInternationalSuppliers();
-  const usd = supplierRepository.findSupplierUsdBalances(tenantId);
+  const usd = supplierRepository.findSupplierUsdBalances(tenantId, cachedUsdRate()?.rate ?? null);
   return supplierRepository
     .findAllSupplierRows(tenantId)
     .map(supplierRepository.mapSupplierRow)
@@ -88,7 +89,7 @@ export function getSupplier(id: string): Supplier {
     throw new Error("Supplier not found");
   }
   const supplier = supplierRepository.mapSupplierRow(row);
-  return { ...supplier, balanceUsd: supplier.currency === "USD" ? (supplierRepository.findSupplierUsdBalances(row.tenant_id).get(id) ?? 0) : null };
+  return { ...supplier, balanceUsd: supplier.currency === "USD" ? (supplierRepository.findSupplierUsdBalances(row.tenant_id, cachedUsdRate()?.rate ?? null).get(id) ?? 0) : null };
 }
 
 /** Also reachable via "sales:create"/"quotations:create" — the quick-create button inside the
@@ -115,7 +116,8 @@ export function createSupplier(input: unknown): Supplier {
     tenantId,
     supplierCode: generateSupplierCode(tenantId)
   });
-  supplierRepository.setSupplierCurrencyRow(row.id, parsed.currency ?? "KES");
+  // International suppliers trade in dollars unless told otherwise.
+  supplierRepository.setSupplierCurrencyRow(row.id, parsed.currency ?? (row.supplier_type === "international" ? "USD" : "KES"));
   return supplierRepository.mapSupplierRow(supplierRepository.findSupplierRowById(row.id) ?? row);
 }
 
