@@ -108,7 +108,7 @@ export function SupplierBalanceHistoryModal({
                 {entry.amountCents >= 0 ? "+" : "-"}
                 {formatCents(Math.abs(entry.amountCents))}
                 {entry.exchangeRate != null && (
-                  <span className="block text-[10px] font-bold text-muted">{formatUsd(usdOf(Math.abs(entry.amountCents), entry.exchangeRate) ?? 0)}</span>
+                  <span className="block text-[11px] font-extrabold text-accent">{formatUsd(usdOf(Math.abs(entry.amountCents), entry.exchangeRate) ?? 0)}</span>
                 )}
               </span>
             </div>

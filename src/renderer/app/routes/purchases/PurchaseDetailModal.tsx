@@ -1,3 +1,4 @@
+import { DualText } from "@renderer/shared/components/DualText";
 import { formatDual } from "@shared/lib/currency";
 import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
 import { cn } from "@renderer/shared/lib/cn";
@@ -518,9 +519,9 @@ export function PurchaseDetailModal({
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.orderedQuantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.receivedQuantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums font-bold text-ink">{item.remainingQuantity}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-muted">{money(item.unitCostCents)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-muted"><DualText text={money(item.unitCostCents)} /></td>
                         <td className="px-3 py-2 text-right tabular-nums font-bold text-ink">
-                          {money(item.lineTotalCents)}
+                          <DualText text={money(item.lineTotalCents)} />
                         </td>
                         {canReceive && (
                           <td className="px-3 py-2 text-right">
@@ -601,29 +602,29 @@ export function PurchaseDetailModal({
         <div className="mt-4 space-y-1 border-t border-line pt-3 text-sm">
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Subtotal</span>
-            <span className="font-bold tabular-nums">{money(purchase.subtotalCents)}</span>
+            <span className="font-bold tabular-nums"><DualText text={money(purchase.subtotalCents)} /></span>
           </div>
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Discount</span>
-            <span className="font-bold tabular-nums">-{money(purchase.discountAmountCents)}</span>
+            <span className="font-bold tabular-nums">-<DualText text={money(purchase.discountAmountCents)} /></span>
           </div>
           <div className="flex justify-between text-muted">
             <span className="font-semibold">Tax (included in Total)</span>
-            <span className="font-bold tabular-nums">{money(purchase.taxAmountCents)}</span>
+            <span className="font-bold tabular-nums"><DualText text={money(purchase.taxAmountCents)} /></span>
           </div>
           {purchase.shippingCostCents > 0 && (
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Shipping Fee</span>
-              <span className="font-bold tabular-nums">+{money(purchase.shippingCostCents)}</span>
+              <span className="font-bold tabular-nums">+<DualText text={money(purchase.shippingCostCents)} /></span>
             </div>
           )}
           <div className="flex justify-between text-base font-extrabold text-ink">
             <span>Total</span>
-            <span>{money(purchase.grandTotalCents)}</span>
+            <span><DualText text={money(purchase.grandTotalCents)} /></span>
           </div>
           {purchase.shippingExpenseCents > 0 && (
             <p className="pt-1 text-[11px] font-semibold text-muted">
-              Shipping Cost of {money(purchase.shippingExpenseCents)} booked separately as a "Shipping
+              Shipping Cost of <DualText text={money(purchase.shippingExpenseCents)} /> booked separately as a "Shipping
               Costs" expense — not included in the total above.
             </p>
           )}
@@ -649,7 +650,7 @@ export function PurchaseDetailModal({
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Supplier Payments</p>
             <DashedPill tone={paymentStatusTone(purchase.paymentStatus)}>
-              Paid {money(purchase.amountPaidCents)} of {money(purchase.grandTotalCents)}
+              Paid <DualText text={money(purchase.amountPaidCents)} /> of <DualText text={money(purchase.grandTotalCents)} />
             </DashedPill>
           </div>
 
@@ -667,7 +668,7 @@ export function PurchaseDetailModal({
                       {payment.reference ? ` · Ref ${payment.reference}` : ""}
                     </p>
                   </div>
-                  <span className="flex-none text-sm font-extrabold text-ink">{money(payment.amountCents)}</span>
+                  <span className="flex-none text-sm font-extrabold text-ink"><DualText text={money(payment.amountCents)} /></span>
                 </div>
               ))}
             </div>
@@ -742,7 +743,7 @@ export function PurchaseDetailModal({
             </div>
           )}
           <p className="mb-4 text-xs font-semibold text-muted">
-            Outstanding balance: <span className="font-extrabold text-ink">{money(balanceDueCents)}</span>
+            Outstanding balance: <span className="font-extrabold text-ink"><DualText text={money(balanceDueCents)} /></span>
           </p>
           <SelectField
             label="Payment Method"
@@ -813,7 +814,7 @@ export function PurchaseDetailModal({
           )}
           <p className="mb-4 text-xs font-semibold text-muted">
             This will record a payment of{" "}
-            <span className="font-extrabold text-ink">{money(balanceDueCents)}</span>.
+            <span className="font-extrabold text-ink"><DualText text={money(balanceDueCents)} /></span>.
           </p>
           <SelectField
             label="Payment Method"

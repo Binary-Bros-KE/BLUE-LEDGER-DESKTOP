@@ -193,9 +193,7 @@ function PurchaseRow({
           <span>{purchase.supplierName}</span>
           <span className="text-xs font-semibold text-primary/80">{purchase.locationName}</span>
           {showSupplierType && (
-            <span className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
-              {supplierTypeLabel(purchase.supplierType)}
-            </span>
+            <DashedPill tone="accent" className="w-fit bg-accent/5 px-2 py-0.5 text-[10px]">{supplierTypeLabel(purchase.supplierType)}</DashedPill>
           )}
         </div>
       </td>
@@ -205,7 +203,7 @@ function PurchaseRow({
       <td className="px-3 py-2.5 text-right text-xs font-bold tabular-nums text-ink">
         {formatCents(purchase.grandTotalCents)}
         {purchase.exchangeRate != null && (
-          <span className="block text-[10px] font-bold text-muted">{formatUsd(usdOf(purchase.grandTotalCents, purchase.exchangeRate) ?? 0)}</span>
+          <span className="block text-[11px] font-extrabold text-accent">{formatUsd(usdOf(purchase.grandTotalCents, purchase.exchangeRate) ?? 0)}</span>
         )}
       </td>
       <td className="px-3 py-2.5">

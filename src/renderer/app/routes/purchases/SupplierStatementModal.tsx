@@ -1,3 +1,4 @@
+import { DualText } from "@renderer/shared/components/DualText";
 import { formatUsd, usdOf } from "@shared/lib/currency";
 import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -590,10 +591,10 @@ export function SupplierStatementModal({
                                 {purchase.orderedAt ? formatDocumentDate(purchase.orderedAt) : "-"}
                               </td>
                               <td className="px-2.5 py-2 text-right font-semibold text-ink">
-                                {lineMoney(purchase.grandTotalCents, purchase.exchangeRate)}
+                                <DualText text={lineMoney(purchase.grandTotalCents, purchase.exchangeRate)} />
                               </td>
                               <td className="px-2.5 py-2 text-right font-extrabold text-ink">
-                                {lineMoney(purchase.balanceDueCents, purchase.exchangeRate)}
+                                <DualText text={lineMoney(purchase.balanceDueCents, purchase.exchangeRate)} />
                               </td>
                               <td className="px-2.5 py-2">
                                 <DashedPill tone={statusTone(purchase.paymentStatus)}>
@@ -655,7 +656,7 @@ export function SupplierStatementModal({
                                             {formatDocumentDate(payment.occurredAt)}
                                           </td>
                                           <td className="px-2 py-1 text-right font-bold text-ink">
-                                            {lineMoney(payment.amountCents, purchase.exchangeRate)}
+                                            <DualText text={lineMoney(payment.amountCents, purchase.exchangeRate)} />
                                           </td>
                                           <td className="px-2 py-1 text-ink">
                                             {payment.paymentMethodName}
@@ -684,16 +685,16 @@ export function SupplierStatementModal({
               <div className="mt-4 space-y-1 border-t border-dashed border-line pt-3 text-xs">
                 <div className="flex justify-between">
                   <span className="font-semibold text-muted">Total Ordered</span>
-                  <span className="font-bold text-ink">{totalMoney(vm.totalOrderedCents, vm.totalsUsd?.ordered)}</span>
+                  <span className="font-bold text-ink"><DualText text={totalMoney(vm.totalOrderedCents, vm.totalsUsd?.ordered)} /></span>
                 </div>
                 <div className="flex justify-between">
                   <span className="font-semibold text-muted">Total Paid</span>
-                  <span className="font-bold text-ink">{totalMoney(vm.totalPaidCents, vm.totalsUsd?.paid)}</span>
+                  <span className="font-bold text-ink"><DualText text={totalMoney(vm.totalPaidCents, vm.totalsUsd?.paid)} /></span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="font-extrabold text-ink">Total Outstanding</span>
                   <span className="font-extrabold text-danger">
-                    {totalMoney(vm.totalOutstandingCents, vm.totalsUsd?.outstanding)}
+                    <DualText text={totalMoney(vm.totalOutstandingCents, vm.totalsUsd?.outstanding)} />
                   </span>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { DualText } from "@renderer/shared/components/DualText";
 import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
 import { formatDual } from "@shared/lib/currency";
 import type { SupplierPickerOption } from "@shared/types/supplier";
@@ -816,30 +817,30 @@ export function PurchaseFormModal({
               <div className="space-y-0.5 text-xs">
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Subtotal</span>
-              <span className="font-bold tabular-nums">{money(totals.subtotalCents)}</span>
+              <span className="font-bold tabular-nums"><DualText text={money(totals.subtotalCents)} /></span>
             </div>
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Discount</span>
-              <span className="font-bold tabular-nums">-{money(totals.discountAmountCents)}</span>
+              <span className="font-bold tabular-nums">-<DualText text={money(totals.discountAmountCents)} /></span>
             </div>
             <div className="flex justify-between text-muted">
               <span className="font-semibold">Tax (included in Total)</span>
-              <span className="font-bold tabular-nums">{money(totals.taxAmountCents)}</span>
+              <span className="font-bold tabular-nums"><DualText text={money(totals.taxAmountCents)} /></span>
             </div>
             {totals.shippingCostCents > 0 && (
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Shipping Fee</span>
-                <span className="font-bold tabular-nums">+{money(totals.shippingCostCents)}</span>
+                <span className="font-bold tabular-nums">+<DualText text={money(totals.shippingCostCents)} /></span>
               </div>
             )}
             <div className="flex justify-between text-base font-extrabold text-ink">
               <span>Total</span>
-              <span>{money(totals.grandTotalCents)}</span>
+              <span><DualText text={money(totals.grandTotalCents)} /></span>
             </div>
             {totals.shippingExpenseCents > 0 && (
               <div className="flex justify-between text-muted">
                 <span className="font-semibold">Shipping Cost (booked as expense)</span>
-                <span className="font-bold tabular-nums">{money(totals.shippingExpenseCents)}</span>
+                <span className="font-bold tabular-nums"><DualText text={money(totals.shippingExpenseCents)} /></span>
               </div>
             )}
           </div>

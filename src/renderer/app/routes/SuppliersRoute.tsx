@@ -595,9 +595,7 @@ export function SuppliersRoute(): React.JSX.Element {
                         <div className="flex flex-col gap-0.5">
                           <span>{supplier.businessName}</span>
                           {seesInternational && (
-                            <span className="text-[10px] font-extrabold uppercase tracking-wide text-muted">
-                              {supplierTypeLabel(supplier.supplierType)}
-                            </span>
+                            <DashedPill tone="accent" className="w-fit bg-accent/5 px-2 py-0.5 text-[10px]">{supplierTypeLabel(supplier.supplierType)}</DashedPill>
                           )}
                           <span className="text-xs font-semibold text-muted">
                             {supplier.contactPerson ?? "—"}
@@ -615,7 +613,7 @@ export function SuppliersRoute(): React.JSX.Element {
                       >
                         {formatCents(supplier.balanceCents)}
                         {supplier.balanceUsd != null && (
-                          <span className="block text-[10px] font-bold text-muted">{formatUsd(supplier.balanceUsd)}</span>
+                          <span className="block text-[11px] font-extrabold text-accent">{formatUsd(supplier.balanceUsd)}</span>
                         )}
                       </td>
                       <td className="truncate px-4 py-3 text-xs font-bold tabular-nums text-muted">
@@ -940,7 +938,7 @@ export function SuppliersRoute(): React.JSX.Element {
                 >
                   {formatCents(editingSupplier.balanceCents)}
                   {editingSupplier.balanceUsd != null && (
-                    <span className="ml-2 text-sm font-bold text-muted">{formatUsd(editingSupplier.balanceUsd)}</span>
+                    <span className="ml-2 text-sm font-extrabold text-accent">{formatUsd(editingSupplier.balanceUsd)}</span>
                   )}
                 </p>
               </div>
