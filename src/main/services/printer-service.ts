@@ -2314,7 +2314,9 @@ function loadDeliveryNoteData(deliveryNoteId: string): { vm: DeliveryNoteViewMod
 
   const business = resolveDocumentBusiness(locationId, tenantRow);
   const vm = buildDeliveryNoteViewModel(
-    delivery,
+    // Custom profile "paymentInfoNotes": staff paste payment confirmations into the delivery notes,
+    // so a printed delivery note never carries them.
+    hasProfileFeature(tenantRepository.customProfileCodes(tenantRow), "paymentInfoNotes") ? { ...delivery, notes: null } : delivery,
     {
       businessName: business.businessName,
       physicalAddress: business.physicalAddress,

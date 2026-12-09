@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import * as customerRepository from "@main/database/repositories/customer-repository";
-import { getCurrentBranchScope, getCurrentEmployeeId, hasPermission, requirePermission } from "@main/services/auth-service";
+import { getCurrentBranchScope, getCurrentEmployeeId, getCurrentIsSuperAdmin, hasPermission, requirePermission } from "@main/services/auth-service";
 import * as tenantRepository from "@main/database/repositories/tenant-repository";
 import { getDatabase } from "@main/database/connection";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
@@ -93,9 +93,17 @@ export function getCustomer(id: string): Customer {
   return customerRepository.mapCustomerRow(row);
 }
 
+/** Custom profile "customerPaymentTerms": a customer's default terms are set only by a Super Admin or
+ * someone who approves orders (SERVER: whoever may assign salespeople); anyone else's value is dropped. */
+function withoutTermsUnlessAllowed<T extends { paymentTermsDays?: number | null | undefined }>(parsed: T): T {
+  if (getCurrentIsSuperAdmin() || hasPermission("order_requests", "approve")) return parsed;
+  const { paymentTermsDays: _ignored, ...rest } = parsed;
+  return rest as T;
+}
+
 export function createCustomer(input: unknown): Customer {
   requirePermission("customers", "create");
-  const parsed = customerInputSchema.parse(input);
+  const parsed = withoutTermsUnlessAllowed(customerInputSchema.parse(input));
   const { tenantId } = getCurrentTenant();
 
   assertUniquePhone(tenantId, parsed.phone);
@@ -117,7 +125,7 @@ export function createCustomer(input: unknown): Customer {
 
 export function updateCustomer(id: string, input: unknown): Customer {
   requirePermission("customers", "edit");
-  const parsed = customerInputSchema.parse(input);
+  const parsed = withoutTermsUnlessAllowed(customerInputSchema.parse(input));
   const existing = customerRepository.findCustomerRowById(id);
   if (!existing) {
     throw new Error("Customer not found");

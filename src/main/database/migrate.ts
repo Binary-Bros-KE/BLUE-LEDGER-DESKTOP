@@ -4013,6 +4013,17 @@ END;
     ALTER TABLE purchases ADD COLUMN exchange_rate REAL;
     ALTER TABLE supplier_balance_entries ADD COLUMN exchange_rate REAL;
   `
+  },
+  {
+    // A customer's default payment terms (SERVER Customer.paymentTermsDays; custom profile feature
+    // "customerPaymentTerms"): 0 = cash before delivery, else days. The customers cursor is reset so
+    // every customer is pulled once more with it.
+    version: 131,
+    name: "customer_payment_terms",
+    sql: `
+    ALTER TABLE customers ADD COLUMN payment_terms_days INTEGER;
+    DELETE FROM app_settings WHERE key = 'sync_cursor:customers';
+  `
   }
 ] as const;
 

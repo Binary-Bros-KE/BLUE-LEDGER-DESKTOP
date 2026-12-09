@@ -15,7 +15,7 @@ import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { CUSTOMER_TYPE_OPTIONS, type Customer, type CustomerType } from "@shared/types/customer";
 import type { ExportListRequest } from "@shared/types/export";
 import { CustomerDetailModal } from "./customers/CustomerDetailModal";
-import { profileSalesRegions } from "@shared/lib/custom-profiles";
+import { CUSTOMER_PAYMENT_TERMS, customerPaymentTermsLabel, hasProfileFeature, profileSalesRegions } from "@shared/lib/custom-profiles";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 
 type FormState = {
@@ -28,6 +28,7 @@ type FormState = {
   kraPin: string;
   physicalAddress: string;
   creditLimit: string;
+  paymentTermsDays: string;
   notes: string;
 };
 
@@ -41,6 +42,7 @@ const emptyForm: FormState = {
   kraPin: "",
   physicalAddress: "",
   creditLimit: "",
+  paymentTermsDays: "",
   notes: ""
 };
 
@@ -55,6 +57,7 @@ function toFormState(customer: Customer): FormState {
     kraPin: customer.kraPin ?? "",
     physicalAddress: customer.physicalAddress ?? "",
     creditLimit: fromCents(customer.creditLimitCents),
+    paymentTermsDays: customer.paymentTermsDays == null ? "" : String(customer.paymentTermsDays),
     notes: customer.notes ?? ""
   };
 }
@@ -69,6 +72,10 @@ export function CustomersRoute(): React.JSX.Element {
   // Select the stored list, not a derived array: a new array each time makes the store re-render forever.
   const profileCodes = useAppStore((state) => state.context?.tenant.customProfiles);
   const salesRegions = useMemo(() => profileSalesRegions(profileCodes), [profileCodes]);
+  // Custom profile "customerPaymentTerms": Credit days on the customer, set by a Super Admin or an
+  // order approver only (the service drops anyone else's); orders for them always use those terms.
+  const termsOn = hasProfileFeature(profileCodes, "customerPaymentTerms");
+  const maySetTerms = can("order_requests", "approve");
   const canCreate = can("customers", "create");
   const canEdit = can("customers", "edit");
   const canExport = can("customers", "export");
@@ -175,6 +182,7 @@ export function CustomersRoute(): React.JSX.Element {
       kraPin: form.kraPin,
       physicalAddress: form.physicalAddress,
       creditLimitCents: form.creditLimit.trim() === "" ? null : toCents(form.creditLimit),
+      ...(termsOn && maySetTerms ? { paymentTermsDays: form.paymentTermsDays === "" ? null : Number(form.paymentTermsDays) } : {}),
       notes: form.notes
     };
 
@@ -377,6 +385,17 @@ export function CustomersRoute(): React.JSX.Element {
                       </td>
                       <td className="truncate px-4 py-3 text-xs font-bold tabular-nums text-muted">
                         {formatCents(customer.currentBalanceCents)}
+                        {customer.creditLimitCents !== null && (
+                          // What can still be sold to them on credit (the limit less what they owe now).
+                          <span
+                            className={cn(
+                              "block text-[11px] font-extrabold",
+                              customer.creditLimitCents - customer.currentBalanceCents > 0 ? "text-accent" : "text-danger"
+                            )}
+                          >
+                            Credit left {formatCents(Math.max(0, customer.creditLimitCents - customer.currentBalanceCents))}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <DashedPill tone={customer.status === "active" ? "success" : "neutral"}>
@@ -513,6 +532,18 @@ export function CustomersRoute(): React.JSX.Element {
                 onChange={(value) => updateField("creditLimit", value)}
                 placeholder="0.00"
               />
+              {termsOn && (
+                <SelectField
+                  label="Credit Days"
+                  value={form.paymentTermsDays}
+                  onChange={(value) => updateField("paymentTermsDays", value)}
+                  disabled={!maySetTerms}
+                  options={[
+                    { value: "", label: "Chosen on each order" },
+                    ...CUSTOMER_PAYMENT_TERMS.map((days) => ({ value: String(days), label: days === 0 ? "Cash" : customerPaymentTermsLabel(days) }))
+                  ]}
+                />
+              )}
             </div>
 
             <TextAreaField

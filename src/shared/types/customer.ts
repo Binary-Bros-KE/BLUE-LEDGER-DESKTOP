@@ -28,6 +28,8 @@ export type CustomerInputFields = {
   companyName: string | null;
   /** A custom profile's sales region (shared/lib/custom-profiles.ts salesRegions). */
   salesRegion: string | null;
+  /** Default payment terms (custom profile "customerPaymentTerms"): 0 = cash before delivery, else days; null = per order. */
+  paymentTermsDays?: number | null;
   /** First names of the salespeople handling them (custom profile feature "ownRecordsOnly"); set by listCustomers. */
   salesPeople?: string[];
   email: string | null;

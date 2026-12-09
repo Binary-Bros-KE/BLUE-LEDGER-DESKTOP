@@ -994,6 +994,29 @@ export function InvoicesRoute(): React.JSX.Element {
 
   const selectedCreateCustomer = customers.find((customer) => customer.id === createCustomerId) ?? null;
 
+  // Custom profile "customerPaymentTerms": a customer with default terms is always ordered on them;
+  // nobody changes them on the order (SERVER refuses anything else). An older pay-later order of a
+  // cash customer stays as it is on edit (payment can't be taken on an edit).
+  const customerTermsDays =
+    orderMode && !orderPaidLocked && hasProfileFeature(tenantContext?.customProfiles, "customerPaymentTerms")
+      ? (selectedCreateCustomer?.paymentTermsDays ?? null)
+      : null;
+  const lockedOrderTerms = customerTermsDays !== null && !(editingOrderId && customerTermsDays === 0) ? customerTermsDays : null;
+  // Applied while rendering, once each time the locked terms change.
+  const [appliedOrderTerms, setAppliedOrderTerms] = useState<number | null>(null);
+  if (lockedOrderTerms !== appliedOrderTerms) {
+    setAppliedOrderTerms(lockedOrderTerms);
+    if (lockedOrderTerms === 0) setOrderPayMode("cash_before_delivery");
+    else if (lockedOrderTerms !== null) {
+      setOrderPayMode("pay_later");
+      if ([7, 14, 21, 30].includes(lockedOrderTerms)) setOrderPayDays(lockedOrderTerms);
+      else {
+        setOrderPayDays("custom");
+        setOrderCustomDays(String(lockedOrderTerms));
+      }
+    }
+  }
+
   const filteredCreateProducts = useMemo(() => {
     const term = productSearch.trim().toLowerCase();
     if (!term) return [];
@@ -3185,7 +3208,12 @@ export function InvoicesRoute(): React.JSX.Element {
                   </p>
                 ) : (
                   <>
-                    <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg bg-white p-1">
+                    {lockedOrderTerms !== null && (
+                      <p className="mt-1.5 rounded-lg bg-white px-3 py-2 text-xs font-extrabold text-accent">
+                        {lockedOrderTerms === 0 ? "Cash before delivery" : `Pay within ${lockedOrderTerms} days`} · this customer's terms
+                      </p>
+                    )}
+                    <div className={cn("mt-1.5 grid grid-cols-2 gap-1 rounded-lg bg-white p-1", lockedOrderTerms !== null && "hidden")}>
                       {(
                         [
                           ["cash_before_delivery", "Cash before delivery"],
@@ -3208,7 +3236,7 @@ export function InvoicesRoute(): React.JSX.Element {
                     </div>
                     {orderPayMode === "pay_later" ? (
                       <div className="mt-2.5">
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className={cn("flex flex-wrap gap-1.5", lockedOrderTerms !== null && "hidden")}>
                           {[7, 14, 21, 30].map((days) => (
                             <button
                               key={days}
@@ -3233,7 +3261,7 @@ export function InvoicesRoute(): React.JSX.Element {
                             Custom
                           </button>
                         </div>
-                        {orderPayDays === "custom" && (
+                        {orderPayDays === "custom" && lockedOrderTerms === null && (
                           <Field label="Days to pay" type="number" value={orderCustomDays} onChange={setOrderCustomDays} placeholder="e.g. 45" className="mt-2.5" />
                         )}
                       </div>

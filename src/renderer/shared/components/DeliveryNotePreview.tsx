@@ -92,6 +92,8 @@ export function DeliveryNotePreview({
   }, [locationId]);
 
   const businessName = location?.locationName ?? tenant.businessName;
+  // Custom profile "paymentInfoNotes": the delivery notes hold payment details, never shown on the note.
+  const hideNotes = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "paymentInfoNotes"));
   const formNote = useAppStore((state) =>
     hasProfileFeature(state.context?.tenant.customProfiles, "formDeliveryNote")
   );
@@ -188,7 +190,7 @@ export function DeliveryNotePreview({
               deliveryAddress: delivery.physicalAddress,
               town: delivery.town,
               country: delivery.country,
-              deliveryNotes: delivery.notes,
+              deliveryNotes: hideNotes ? null : delivery.notes,
               riderName: delivery.riderName,
               riderPhone: delivery.riderPhone,
               riderVehicleDescription: delivery.riderVehicleDescription,
@@ -228,7 +230,7 @@ export function DeliveryNotePreview({
                 <DeliveryField label="Recipient" value={delivery.recipientName} large />
                 <DeliveryField label="Address" value={delivery.physicalAddress} />
                 <DeliveryField label="Town" value={addressLine || null} />
-                <DeliveryField label="Notes" value={delivery.notes} />
+                <DeliveryField label="Notes" value={hideNotes ? null : delivery.notes} />
               </div>
             </div>
             {(delivery.goods ?? []).length > 0 && (

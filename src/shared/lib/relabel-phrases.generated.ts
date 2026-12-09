@@ -106,6 +106,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Invoice",
     "Invoice #",
     "Invoice Balance Now",
+    "Invoice Cancellation",
     "Invoice Date",
     "Invoice Drafts",
     "Invoice Footer",
@@ -174,6 +175,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "Pre-fills the 'Include storefront information' checkbox on a new receipt/invoice/quotation at this storefront — cashiers can still change it per document",
     "Products at zero at Main Store",
     "Products low at Main Store",
+    "Purchases paid to suppliers today — not counted in Total Expenses",
     "Qty in Main Store",
     "Receipt, invoice, and quotation headers/footers now live on each storefront — open",
     "Records damaged or lost stock, reducing a specific bucket at Main Store.",
@@ -331,6 +333,11 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
       "",
       " supplier payment",
       " — not counted in Total Expenses"
+    ],
+    [
+      "(available ",
+      "). This would add ",
+      " on credit. Reduce the invoice, take payment first, or raise the limit."
     ],
     [
       "Amount exceeds this invoice's balance of ",

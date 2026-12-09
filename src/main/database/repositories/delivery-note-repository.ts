@@ -223,7 +223,8 @@ function deliveryGoods(row: DeliveryNoteRow): DeliveryGoodsLine[] {
     const name = line.product_name ?? "Unknown product";
     return {
       name: line.variant_label ? `${name} — ${line.variant_label}` : name,
-      detail: [line.brand, line.category_name].filter(Boolean).join(" / ") || null,
+      // No brand / category line any more (client 2026-12-10: shorter delivery notes).
+      detail: null,
       quantity: `${shown.quantity}${shown.unitSuffix ? ` ${shown.unitSuffix}` : ""}`
     };
   });

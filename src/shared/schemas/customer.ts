@@ -1,3 +1,4 @@
+import { CUSTOMER_PAYMENT_TERMS } from "@shared/lib/custom-profiles";
 import { z } from "zod";
 import { optionalText } from "@shared/schemas/common";
 import { CUSTOMER_TYPE_OPTIONS, type CustomerType } from "@shared/types/customer";
@@ -20,6 +21,13 @@ export const customerInputSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => (value === undefined ? undefined : value || null)),
+  /** Custom profile "customerPaymentTerms": 0 = cash before delivery, else days; null clears; absent = unchanged. */
+  paymentTermsDays: z
+    .number()
+    .int()
+    .refine((days) => CUSTOMER_PAYMENT_TERMS.includes(days), "Choose cash or 7, 14, 30, 60 or 90 days")
+    .nullable()
+    .optional(),
   email: optionalText(150),
   kraPin: optionalText(50),
   physicalAddress: optionalText(500),
