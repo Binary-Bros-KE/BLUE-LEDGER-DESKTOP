@@ -786,9 +786,24 @@ export function InvoicesRoute(): React.JSX.Element {
     setRecordPaymentOpen(true);
   }
 
+  /** A payment can't be taken back once recorded (only by cancelling the whole invoice), so both
+   * Record Payment (pre-filled with the full balance) and Mark as Paid ask once more. */
+  function confirmPayment(sale: Sale, amountCents: number, methodId: string): Promise<boolean> {
+    const methodName = activePaymentMethods.find((method) => method.id === methodId)?.name ?? "the selected method";
+    const balanceAfterCents = Math.max(0, sale.balanceDueCents - amountCents);
+    return confirm({
+      title: "Record this payment?",
+      message: `${currency} ${formatCents(amountCents)} received from ${sale.customerName ?? "the customer"} by ${methodName} on ${sale.invoiceNumber}. Balance after: ${currency} ${formatCents(balanceAfterCents)}${balanceAfterCents === 0 ? " (fully paid)" : ""}.`,
+      tone: "primary",
+      confirmLabel: "Yes, Record It",
+      cancelLabel: "Go Back"
+    });
+  }
+
   async function submitRecordPayment(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!viewingSale) return;
+    if (!(await confirmPayment(viewingSale, toCents(paymentAmount), paymentMethodId))) return;
     setPaymentSaving(true);
     setPaymentError(null);
     try {
@@ -824,6 +839,7 @@ export function InvoicesRoute(): React.JSX.Element {
   async function submitMarkPaid(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!viewingSale) return;
+    if (!(await confirmPayment(viewingSale, viewingSale.balanceDueCents, markPaidMethodId))) return;
     setMarkPaidSaving(true);
     setMarkPaidError(null);
     try {
