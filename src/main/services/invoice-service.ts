@@ -1,3 +1,4 @@
+import { assertWithinCreditLimit } from "@main/services/credit-limit-guard";
 import * as saleReturnRepository from "@main/database/repositories/sale-return-repository";
 import { invoiceBalanceCents } from "@shared/lib/credit-note";
 import { assertStrictVerification, stampSaleVerifications } from "@main/services/mpesa-verification-local";
@@ -235,10 +236,10 @@ export function insertInvoiceFromCart(input: {
   }
   const balanceDueCents = input.cart.grandTotalCents - amountPaidCents;
 
-  // Credit limit is a record-keeping field only, by explicit product decision — it must never block
-  // creating a document (a tester lost real form progress navigating to Customers to raise a limit
-  // and back). Still visible/reported everywhere it already was (Statement, Owner App's "over limit"
-  // alert, the customer's own record) — just never enforced here.
+  // Credit limit is a record-keeping field only (a tester once lost real form progress when it blocked),
+  // except with custom profile "creditLimitEnforced": then it is a hard stop. The form pre-checks it,
+  // so a refusal keeps what was typed.
+  assertWithinCreditLimit(input.customerId, balanceDueCents);
   const paymentStatus = computePaymentStatus({
     balanceDueCents,
     amountPaidCents,
@@ -460,6 +461,10 @@ export function updateInvoice(id: string, input: unknown): Sale {
     amountPaidCents: 0,
     dueDate: parsed.dueDate,
     cancelled: false
+  });
+  assertWithinCreditLimit(parsed.customerId, cart.grandTotalCents, {
+    exceptSaleId: id,
+    previousCents: row.customer_id === parsed.customerId ? row.balance_due_cents : 0
   });
 
   const employeeId = getCurrentEmployeeId();

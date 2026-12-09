@@ -1301,7 +1301,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestList, (_event, status: OrderRequestStatus | undefined, paymentRange: PaymentDateRange | undefined) => listOrderRequests(status, paymentRange));
   ipcMain.handle(ipcChannels.orderRequestGet, (_event, id: string) => getOrderRequest(id));
   ipcMain.handle(ipcChannels.expenseDecide, (_event, id: string, decision: "approved" | "rejected", note: string | null) => decideExpense(id, decision, note));
-  ipcMain.handle(ipcChannels.orderRequestCustomerBalance, (_event, customerId: string) => getOrderCustomerBalance(customerId));
+  ipcMain.handle(ipcChannels.orderRequestCustomerBalance, (_event, customerId: string, orderRequestId?: string | null) =>
+    getOrderCustomerBalance(customerId, orderRequestId)
+  );
   ipcMain.handle(ipcChannels.orderRequestCreate, (_event, input: OrderRequestContent & { id: string; approveNow?: boolean }) => createOrderRequest(input));
   ipcMain.handle(ipcChannels.orderRequestUpdate, (_event, id: string, input: OrderRequestContent) => updateOrderRequest(id, input));
   ipcMain.handle(ipcChannels.orderRequestApprove, (_event, id: string) => approveOrderRequest(id));

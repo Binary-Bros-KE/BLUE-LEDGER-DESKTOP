@@ -92,7 +92,14 @@ import type { SupplierPickerOption } from "@shared/types/supplier";
 import type { ExportListRequest } from "@shared/types/export";
 import type { InvoiceListItem, InvoiceSummary } from "@shared/types/invoice";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
-import type { OrderPaymentTermsInput, OrderRequestContent, OrderRequestDetail, OrderRequestListItem, OrderStockSource } from "@shared/types/order-request";
+import type {
+  CustomerCreditStanding,
+  OrderPaymentTermsInput,
+  OrderRequestContent,
+  OrderRequestDetail,
+  OrderRequestListItem,
+  OrderStockSource
+} from "@shared/types/order-request";
 import { useOrderRequestAlertsStore } from "@renderer/shared/stores/order-request-alerts-store";
 import { OrderRequestModal, OrderRequestsPanel } from "./invoices/OrderRequests";
 import type { InvoiceDraftListItem } from "@shared/types/invoice-draft";
@@ -318,7 +325,9 @@ export function InvoicesRoute(): React.JSX.Element {
   const [orderPaidLocked, setOrderPaidLocked] = useState<{ paymentMethodId: string; methodName: string; reference: string | null; amountCents: number } | null>(null);
   // When the goods are planned to reach the customer, and what the chosen customer owes now ("B/C").
   const [orderDeliveryDate, setOrderDeliveryDate] = useState("");
-  const [orderCustomerOwing, setOrderCustomerOwing] = useState<{ customerId: string; owesCents: number } | null>(null);
+  const [orderCustomerOwing, setOrderCustomerOwing] = useState<{ customerId: string; owesCents: number; credit: CustomerCreditStanding | null } | null>(null);
+  // The edited order's total when it was opened: an edit that doesn't raise it passes the credit limit.
+  const [orderOriginalTotalCents, setOrderOriginalTotalCents] = useState<number | null>(null);
   const notifiedOrderId = useOrderRequestAlertsStore((state) => state.openOrderId);
   const clearNotifiedOrder = useOrderRequestAlertsStore((state) => state.setOpenOrderId);
 
@@ -1151,18 +1160,31 @@ export function InvoicesRoute(): React.JSX.Element {
     if (!orderMode || !createOpen || !createCustomerId) return;
     let cancelled = false;
     void window.blueLedger.orderRequest
-      .customerBalance(createCustomerId)
+      .customerBalance(createCustomerId, editingOrderId)
       .then((result) => {
-        if (!cancelled) setOrderCustomerOwing({ customerId: createCustomerId, owesCents: result.owesCents });
+        if (!cancelled) setOrderCustomerOwing({ customerId: createCustomerId, owesCents: result.owesCents, credit: result.credit ?? null });
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [orderMode, createOpen, createCustomerId]);
+  }, [orderMode, createOpen, createCustomerId, editingOrderId]);
+
+  // Custom profile "creditLimitEnforced": what this order puts on credit, and whether that goes past the
+  // customer's limit (SERVER refuses it too; checking here keeps the form as it is).
+  const orderCreditCents = orderMode && !orderPaidLocked && orderPayMode !== "cash_before_delivery" ? createTotals.grandTotalCents : 0;
+  const orderCredit = orderCustomerOwing?.customerId === createCustomerId ? orderCustomerOwing.credit : null;
+  const orderOverCreditLimit =
+    orderCredit !== null &&
+    orderCredit.enforced &&
+    orderCredit.limitCents !== null &&
+    orderCreditCents > 0 &&
+    orderCredit.usedCents + orderCreditCents > orderCredit.limitCents &&
+    !(editingOrderId && orderOriginalTotalCents !== null && orderCreditCents <= orderOriginalTotalCents);
 
   function resetOrderForm(): void {
     setEditingOrderId(null);
+    setOrderOriginalTotalCents(null);
     setOrderRequestId(crypto.randomUUID());
     setOrderStockSource("storefront");
     setOrderPayMode("pay_later");
@@ -1295,6 +1317,7 @@ export function InvoicesRoute(): React.JSX.Element {
     setEditingInvoiceId(null);
     setEditingDraftId(null);
     setEditingOrderId(order.id);
+    setOrderOriginalTotalCents(order.totalCents);
     const p = order.payload;
     setCreateCustomerId(p.customerId);
     setCreateStorefrontId(order.locationId);
@@ -1682,6 +1705,11 @@ export function InvoicesRoute(): React.JSX.Element {
       if (!initialPaymentMethodId) return fail("Choose how the customer paid");
       if (selectedInitialMethod?.requiresReference && !initialPaymentReference.trim()) return fail(`${selectedInitialMethod.name} needs its reference`);
       paymentTerms = { kind: "cash_before_delivery", paymentMethodId: initialPaymentMethodId, reference: initialPaymentReference.trim() || undefined, mpesaClaimKey };
+    }
+    if (orderOverCreditLimit && orderCredit?.limitCents != null) {
+      return fail(
+        `Credit limit reached: this customer's limit is ${currency} ${formatCents(orderCredit.limitCents)} and they already owe ${currency} ${formatCents(orderCredit.usedCents)} (available ${currency} ${formatCents(orderCredit.availableCents ?? 0)}). This order would add ${currency} ${formatCents(orderCreditCents)}. Reduce the order or take payment before delivery.`
+      );
     }
 
     const content: OrderRequestContent = {
@@ -3109,6 +3137,28 @@ export function InvoicesRoute(): React.JSX.Element {
                   </div>
                 )}
               </div>
+              {orderCredit?.enforced && orderCredit.limitCents !== null && (
+                <div className={`rounded-lg p-2.5 text-xs ${orderOverCreditLimit ? "bg-danger-soft text-danger" : "bg-white text-ink"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold opacity-70">Credit limit</span>
+                    <span className="font-extrabold">
+                      {currency} {formatCents(orderCredit.limitCents)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold opacity-70">Available credit</span>
+                    <span className="font-extrabold">
+                      {currency} {formatCents(orderCredit.availableCents ?? 0)}
+                    </span>
+                  </div>
+                  {orderOverCreditLimit && (
+                    <p className="mt-1 font-extrabold">
+                      This order goes {currency} {formatCents(orderCredit.usedCents + orderCreditCents - orderCredit.limitCents)} over the limit. Reduce it or take payment before
+                      delivery.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Payment</span>

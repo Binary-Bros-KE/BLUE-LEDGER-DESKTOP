@@ -13,6 +13,7 @@ import { API_BASE_URL } from "@main/services/license-service";
 import { getCloudIdentity, pullDeltas, resolveCloudRef, resolveLocalRef } from "@main/services/sync-engine";
 import type {
   ApprovedSalesDashboard,
+  CustomerCreditStanding,
   OrderReleaseInput,
   OrderRequestContent,
   OrderRequestDetail,
@@ -103,8 +104,14 @@ export async function listOrderRequests(status?: OrderRequestStatus, paymentRang
 }
 
 /** What a customer owes on unpaid invoices right now ("B/C before delivery"), for the order form. */
-export async function getOrderCustomerBalance(customerId: string): Promise<{ owesCents: number }> {
-  return call<{ owesCents: number }>("/customer-balance", { input: { customerId } });
+export async function getOrderCustomerBalance(
+  customerId: string,
+  orderRequestId?: string | null
+): Promise<{ owesCents: number; credit?: CustomerCreditStanding }> {
+  // credit: custom profile "creditLimitEnforced"; orderRequestId = the order being edited (left out of what is used).
+  return call<{ owesCents: number; credit?: CustomerCreditStanding }>("/customer-balance", {
+    input: { customerId, ...(orderRequestId ? { orderRequestId } : {}) }
+  });
 }
 
 export async function getOrderRequest(id: string): Promise<OrderRequestDetail> {

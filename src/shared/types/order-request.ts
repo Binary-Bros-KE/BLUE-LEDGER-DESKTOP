@@ -199,3 +199,6 @@ export type ApprovedSalesDashboard = {
   };
   byEmployee: Array<{ employeeId: string; employeeName: string; revenueCents: number }>;
 };
+
+/** SERVER lib/credit-limit.ts: custom profile "creditLimitEnforced". used = unpaid invoices + pending pay-later orders. */
+export type CustomerCreditStanding = { enforced: boolean; limitCents: number | null; usedCents: number; availableCents: number | null };
