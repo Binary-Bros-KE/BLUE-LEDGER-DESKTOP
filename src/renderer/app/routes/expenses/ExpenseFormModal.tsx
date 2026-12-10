@@ -29,6 +29,9 @@ type FormState = {
   reference: string;
   description: string;
   serviceProvider: string;
+  borrowedBefore: string;
+  amountAfter: string;
+  paymentMessage: string;
   attachmentPath: string | null;
 };
 
@@ -42,6 +45,9 @@ function emptyForm(): FormState {
     reference: "",
     description: "",
     serviceProvider: "",
+    borrowedBefore: "",
+    amountAfter: "",
+    paymentMessage: "",
     attachmentPath: null
   };
 }
@@ -56,6 +62,9 @@ function toFormState(expense: Expense): FormState {
     reference: expense.reference ?? "",
     description: expense.description ?? "",
     serviceProvider: expense.serviceProvider ?? "",
+    borrowedBefore: expense.borrowedBeforeCents != null ? fromCents(expense.borrowedBeforeCents) : "",
+    amountAfter: expense.amountAfterCents != null ? fromCents(expense.amountAfterCents) : "",
+    paymentMessage: expense.paymentMessage ?? "",
     attachmentPath: expense.attachmentPath
   };
 }
@@ -81,7 +90,7 @@ export function ExpenseFormModal({
   onCategoryCreated: (category: ExpenseCategory) => void;
   onSaved: () => Promise<void>;
 }): React.JSX.Element {
-  const { session } = usePermissions();
+  const { session, can } = usePermissions();
   const isSuperAdmin = getDashboardVariant(session) === "superAdmin";
 
   const [form, setForm] = useState<FormState>(() => emptyForm());
@@ -93,6 +102,10 @@ export function ExpenseFormModal({
   const readOnly = editingExpense !== null && (!canEdit || editingExpense.status === "archived");
   // Custom profile feature "expenseServiceProvider": who was paid ("Kenya Bus Service", "Uber", the shop).
   const needsProvider = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseServiceProvider"));
+  // Custom profile feature "expenseAdvanceFields": salary advances (optional on every expense); the
+  // payment message is written by whoever approves expenses.
+  const advanceFields = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseAdvanceFields"));
+  const writesPaymentMessage = can("approvals", "approve");
   // A branch-scoped Manager can only ever record/see an expense against THEIR OWN storefront — the
   // field is locked (never a blank/other-branch pick) whether creating new or editing an existing one.
   const storefrontLocked = !isSuperAdmin;
@@ -173,6 +186,13 @@ export function ExpenseFormModal({
       reference: form.reference,
       description: form.description,
       serviceProvider: form.serviceProvider,
+      ...(advanceFields
+        ? {
+            borrowedBeforeCents: form.borrowedBefore.trim() ? toCents(form.borrowedBefore) : null,
+            amountAfterCents: form.amountAfter.trim() ? toCents(form.amountAfter) : null,
+            ...(writesPaymentMessage ? { paymentMessage: form.paymentMessage } : {})
+          }
+        : {}),
       attachmentPath: form.attachmentPath
     };
 
@@ -319,6 +339,47 @@ export function ExpenseFormModal({
             className="mt-4"
             rows={2}
           />
+
+          {advanceFields && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Borrowed Before (optional)"
+                type="number"
+                value={form.borrowedBefore}
+                onChange={(value) => updateField("borrowedBefore", value)}
+                placeholder="0.00"
+                disabled={readOnly}
+              />
+              <Field
+                label="Amount After (optional)"
+                type="number"
+                value={form.amountAfter}
+                onChange={(value) => updateField("amountAfter", value)}
+                placeholder="0.00"
+                disabled={readOnly}
+              />
+            </div>
+          )}
+          {advanceFields && writesPaymentMessage && !readOnly ? (
+            <TextAreaField
+              label="Payment Message (optional)"
+              value={form.paymentMessage}
+              onChange={(value) => updateField("paymentMessage", value)}
+              placeholder="Paste the payment confirmation, e.g. the M-Pesa message"
+              className="mt-4"
+              rows={3}
+            />
+          ) : (
+            advanceFields &&
+            form.paymentMessage && (
+              <div className="mt-4">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Payment Message</span>
+                <p className="mt-1.5 whitespace-pre-wrap rounded-lg border border-line bg-soft/50 px-3 py-2 text-sm text-ink" data-no-relabel>
+                  {form.paymentMessage}
+                </p>
+              </div>
+            )
+          )}
 
           {!readOnly && (
             <div className="mt-4">

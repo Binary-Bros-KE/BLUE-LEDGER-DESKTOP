@@ -152,7 +152,7 @@ export function createExpense(input: unknown): Expense {
   assertValidPaymentMethod(tenantId, parsed);
 
   const row = expenseRepository.insertExpenseRow({
-    ...parsed,
+    ...withoutPaymentMessageUnlessApprover(parsed),
     id: `expense_${randomUUID()}`,
     tenantId,
     kind: "general",
@@ -174,8 +174,17 @@ function needsExpenseApproval(): boolean {
   return hasProfileFeature(codes, "expenseApprovals") && !hasPermission("approvals", "approve");
 }
 
-/** Approves or rejects an expense waiting for approval — once (only a pending one changes). */
-export function decideExpense(id: string, decision: "approved" | "rejected", note: string | null): Expense {
+/** The payment message (custom profile feature "expenseAdvanceFields") is an approver's to write:
+ * anyone else's is dropped, so an edit leaves the one already there. */
+function withoutPaymentMessageUnlessApprover(parsed: ExpenseInput): ExpenseInput {
+  if (hasPermission("approvals", "approve")) return parsed;
+  const { paymentMessage: _dropped, ...rest } = parsed;
+  return rest;
+}
+
+/** Approves or rejects an expense waiting for approval — once (only a pending one changes). An
+ * approval can attach the payment message. */
+export function decideExpense(id: string, decision: "approved" | "rejected", note: string | null, paymentMessage?: string | null): Expense {
   requirePermission("approvals", "approve");
   if (decision === "rejected" && !note?.trim()) throw new Error("Give a reason for rejecting it");
   const { tenantId } = getCurrentTenant();
@@ -185,7 +194,13 @@ export function decideExpense(id: string, decision: "approved" | "rejected", not
   const decidedBy = session ? `${session.employee.firstName} ${session.employee.lastName}`.trim() : null;
   const changed = expenseRepository.setExpenseApprovalRow(
     id,
-    { status: decision, decidedBy, decidedAt: new Date().toISOString(), note: note?.trim() || null },
+    {
+      status: decision,
+      decidedBy,
+      decidedAt: new Date().toISOString(),
+      note: note?.trim() || null,
+      paymentMessage: decision === "approved" ? paymentMessage?.trim().slice(0, 2000) || null : null
+    },
     true
   );
   if (changed === 0) throw new Error(`This expense is already ${existing.approval_status}.`);
@@ -425,7 +440,7 @@ export function updateExpense(id: string, input: unknown): Expense {
     deleteManagedExpenseAttachment(existing.attachment_path);
   }
 
-  const row = expenseRepository.updateExpenseRow(id, parsed);
+  const row = expenseRepository.updateExpenseRow(id, withoutPaymentMessageUnlessApprover(parsed));
   // Changed by someone who can't approve: it waits for approval again.
   if (existing.kind === "general" && needsExpenseApproval()) {
     expenseRepository.setExpenseApprovalRow(id, { status: "pending", decidedBy: null, decidedAt: null, note: null });

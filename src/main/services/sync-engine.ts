@@ -1123,6 +1123,9 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       reference: row.reference,
       description: row.description,
       serviceProvider: row.service_provider,
+      borrowedBeforeCents: row.borrowed_before_cents,
+      amountAfterCents: row.amount_after_cents,
+      paymentMessage: row.payment_message,
       // attachmentPath deliberately NOT sent — local file path, no shared cloud storage yet.
       sourceType: row.source_type,
       sourceId: row.source_id,
@@ -2282,6 +2285,10 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "reference", cloud: "reference" },
       { local: "description", cloud: "description" },
       { local: "service_provider", cloud: "serviceProvider" },
+      // Migration 132.
+      { local: "borrowed_before_cents", cloud: "borrowedBeforeCents" },
+      { local: "amount_after_cents", cloud: "amountAfterCents" },
+      { local: "payment_message", cloud: "paymentMessage" },
       { local: "source_type", cloud: "sourceType" },
       { local: "source_id", cloud: "sourceId" },
       { local: "status", cloud: "status" },

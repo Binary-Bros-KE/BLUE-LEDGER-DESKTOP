@@ -4024,6 +4024,17 @@ END;
     ALTER TABLE customers ADD COLUMN payment_terms_days INTEGER;
     DELETE FROM app_settings WHERE key = 'sync_cursor:customers';
   `
+  },
+  {
+    // Custom profile feature "expenseAdvanceFields" (SERVER Expense.borrowedBeforeCents /
+    // amountAfterCents / paymentMessage): optional on every expense; the payment message is an approver's.
+    version: 132,
+    name: "expense_advance_fields",
+    sql: `
+    ALTER TABLE expenses ADD COLUMN borrowed_before_cents INTEGER;
+    ALTER TABLE expenses ADD COLUMN amount_after_cents INTEGER;
+    ALTER TABLE expenses ADD COLUMN payment_message TEXT;
+  `
   }
 ] as const;
 

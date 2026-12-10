@@ -25,6 +25,10 @@ export type ExpenseRow = {
   description: string | null;
   /** Migration 127: who was paid. */
   service_provider: string | null;
+  /** Migration 132 (custom profile feature "expenseAdvanceFields"). */
+  borrowed_before_cents: number | null;
+  amount_after_cents: number | null;
+  payment_message: string | null;
   attachment_path: string | null;
   // Generic, nullable system-link back to whatever created this expense automatically (e.g. a
   // purchase's shipping cost) — see purchase-service.ts's createShippingCostExpenseIfNeeded. Never
@@ -232,9 +236,10 @@ export function insertExpenseRow(
       INSERT INTO expenses (
         id, tenant_id, kind, expense_number, expense_date, category_id, amount_cents, paid_by,
         payment_method_id, storefront_id, reference, description, service_provider, attachment_path, source_type,
-        source_id, status, created_by, created_at, updated_at, sync_status
+        source_id, status, created_by, created_at, updated_at, sync_status,
+        borrowed_before_cents, amount_after_cents, payment_message
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 'pending')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 'pending', ?, ?, ?)
     `
     )
     .run(
@@ -256,7 +261,10 @@ export function insertExpenseRow(
       input.sourceId ?? null,
       input.createdBy,
       now,
-      now
+      now,
+      input.borrowedBeforeCents ?? null,
+      input.amountAfterCents ?? null,
+      input.paymentMessage ?? null
     );
 
   const row = findExpenseRowById(input.id);
@@ -303,6 +311,9 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
         description = ?,
         service_provider = ?,
         attachment_path = ?,
+        borrowed_before_cents = CASE WHEN ? = 1 THEN ? ELSE borrowed_before_cents END,
+        amount_after_cents = CASE WHEN ? = 1 THEN ? ELSE amount_after_cents END,
+        payment_message = CASE WHEN ? = 1 THEN ? ELSE payment_message END,
         sync_status = 'pending',
         updated_at = ?
       WHERE id = ?
@@ -319,6 +330,13 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
       input.description,
       input.serviceProvider ?? null,
       input.attachmentPath,
+      // Absent = unchanged (expense-service drops the payment message for anyone who can't approve).
+      input.borrowedBeforeCents === undefined ? 0 : 1,
+      input.borrowedBeforeCents ?? null,
+      input.amountAfterCents === undefined ? 0 : 1,
+      input.amountAfterCents ?? null,
+      input.paymentMessage === undefined ? 0 : 1,
+      input.paymentMessage ?? null,
       now,
       id
     );
@@ -334,18 +352,20 @@ export function updateExpenseRow(id: string, input: ExpenseInput): ExpenseRow {
  * only an expense still waiting is changed — the number of rows changed says whether it was. */
 export function setExpenseApprovalRow(
   id: string,
-  approval: { status: "pending" | "approved" | "rejected"; decidedBy: string | null; decidedAt: string | null; note: string | null },
+  approval: { status: "pending" | "approved" | "rejected"; decidedBy: string | null; decidedAt: string | null; note: string | null; paymentMessage?: string | null },
   onlyIfPending = false
 ): number {
   const now = new Date().toISOString();
+  // A payment message attached when approving (custom profile feature "expenseAdvanceFields"); none keeps what's there.
+  const message = approval.paymentMessage ?? null;
   return Number(
     getDatabase()
       .prepare(
         `UPDATE expenses SET approval_status = ?, approval_decided_by = ?, approval_decided_at = ?, approval_note = ?,
-           sync_status = 'pending', updated_at = ?
+           payment_message = COALESCE(?, payment_message), sync_status = 'pending', updated_at = ?
          WHERE id = ?${onlyIfPending ? " AND approval_status = 'pending'" : ""}`
       )
-      .run(approval.status, approval.decidedBy, approval.decidedAt, approval.note, now, id).changes
+      .run(approval.status, approval.decidedBy, approval.decidedAt, approval.note, message, now, id).changes
   );
 }
 
@@ -391,6 +411,9 @@ export function mapExpenseDetailRow(row: ExpenseDetailRow): Expense {
     reference: row.reference,
     description: row.description,
     serviceProvider: row.service_provider ?? null,
+    borrowedBeforeCents: row.borrowed_before_cents ?? null,
+    amountAfterCents: row.amount_after_cents ?? null,
+    paymentMessage: row.payment_message ?? null,
     attachmentPath: row.attachment_path,
     status: row.status as ExpenseStatus,
     approvalStatus: (row.approval_status ?? "approved") as ExpenseApprovalStatus,

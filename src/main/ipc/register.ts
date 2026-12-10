@@ -1300,7 +1300,9 @@ export function registerIpcHandlers(): void {
   // Customer Order Requests — main's order-request-service.ts (cloud; SERVER checks every permission).
   ipcMain.handle(ipcChannels.orderRequestList, (_event, status: OrderRequestStatus | undefined, paymentRange: PaymentDateRange | undefined) => listOrderRequests(status, paymentRange));
   ipcMain.handle(ipcChannels.orderRequestGet, (_event, id: string) => getOrderRequest(id));
-  ipcMain.handle(ipcChannels.expenseDecide, (_event, id: string, decision: "approved" | "rejected", note: string | null) => decideExpense(id, decision, note));
+  ipcMain.handle(ipcChannels.expenseDecide, (_event, id: string, decision: "approved" | "rejected", note: string | null, paymentMessage?: string | null) =>
+    decideExpense(id, decision, note, paymentMessage)
+  );
   ipcMain.handle(ipcChannels.orderRequestCustomerBalance, (_event, customerId: string, orderRequestId?: string | null) =>
     getOrderCustomerBalance(customerId, orderRequestId)
   );

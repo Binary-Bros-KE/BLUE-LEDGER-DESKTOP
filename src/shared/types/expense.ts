@@ -41,6 +41,10 @@ export type ExpenseInputFields = {
   description: string | null;
   /** Who was paid (custom profile feature "expenseServiceProvider" requires it). */
   serviceProvider: string | null;
+  /** Custom profile feature "expenseAdvanceFields": salary advances (optional) and the approver's payment message. */
+  borrowedBeforeCents?: number | null;
+  amountAfterCents?: number | null;
+  paymentMessage?: string | null;
   attachmentPath: string | null;
 };
 

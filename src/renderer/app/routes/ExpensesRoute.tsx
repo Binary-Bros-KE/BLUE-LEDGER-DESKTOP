@@ -1,3 +1,6 @@
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
+import { ApproveExpenseModal } from "./expenses/ApproveExpenseModal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -277,11 +280,15 @@ export function ExpensesRoute(): React.JSX.Element {
   const [rejectingExpense, setRejectingExpense] = useState<Expense | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [deciding, setDeciding] = useState(false);
+  // Custom profile feature "expenseAdvanceFields": Approve asks for the payment message first.
+  const advanceFields = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseAdvanceFields"));
+  const [approvingExpense, setApprovingExpense] = useState<Expense | null>(null);
 
-  async function decideExpense(expense: Expense, decision: "approved" | "rejected", note: string | null): Promise<void> {
+  async function decideExpense(expense: Expense, decision: "approved" | "rejected", note: string | null, paymentMessage?: string | null): Promise<void> {
     setDeciding(true);
     try {
-      await window.blueLedger.expense.decide(expense.id, decision, note);
+      await window.blueLedger.expense.decide(expense.id, decision, note, paymentMessage ?? null);
+      setApprovingExpense(null);
       showSuccessToast(`${expense.expenseNumber} ${decision === "approved" ? "approved" : "rejected"}`);
       setRejectingExpense(null);
       setRejectReason("");
@@ -645,7 +652,8 @@ export function ExpensesRoute(): React.JSX.Element {
                                 disabled={deciding}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  void decideExpense(expense, "approved", null);
+                                  if (advanceFields) setApprovingExpense(expense);
+                                  else void decideExpense(expense, "approved", null);
                                 }}
                                 aria-label="Approve expense"
                                 title="Approve"
@@ -745,6 +753,12 @@ export function ExpensesRoute(): React.JSX.Element {
           </div>
         </div>
       </Modal>
+      <ApproveExpenseModal
+        expense={approvingExpense}
+        busy={deciding}
+        onClose={() => setApprovingExpense(null)}
+        onApprove={(expense, paymentMessage) => void decideExpense(expense, "approved", null, paymentMessage)}
+      />
       <ExpenseFormModal
         open={formOpen}
         onClose={() => setFormOpen(false)}

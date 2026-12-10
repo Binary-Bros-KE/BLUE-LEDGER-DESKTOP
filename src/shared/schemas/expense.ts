@@ -13,6 +13,11 @@ export const expenseInputSchema = z.object({
   description: optionalText(1000),
   /** Who was paid; required with custom profile feature "expenseServiceProvider" (expense-service.ts). */
   serviceProvider: optionalText(150).optional(),
+  /** Custom profile feature "expenseAdvanceFields" (optional): what the employee owed before this
+   * advance, what they owe after it, and the payment message (kept only from an approver). */
+  borrowedBeforeCents: z.coerce.number().int().min(0).max(100_000_000_000).nullable().optional(),
+  amountAfterCents: z.coerce.number().int().min(0).max(100_000_000_000).nullable().optional(),
+  paymentMessage: optionalText(2000).optional(),
   attachmentPath: optionalText(500)
 });
 

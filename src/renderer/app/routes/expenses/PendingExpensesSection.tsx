@@ -1,3 +1,4 @@
+import { ApproveExpenseModal } from "./ApproveExpenseModal";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Wallet, XCircle } from "lucide-react";
 import { Button } from "@renderer/shared/components/Button";
@@ -26,6 +27,9 @@ export function PendingExpensesSection(): React.JSX.Element | null {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Expense | null>(null);
   const [reason, setReason] = useState("");
+  // Custom profile feature "expenseAdvanceFields": Approve asks for the payment message first.
+  const advanceFields = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseAdvanceFields"));
+  const [approving, setApproving] = useState<Expense | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -45,10 +49,10 @@ export function PendingExpensesSection(): React.JSX.Element | null {
 
   if (!enabled || !canApprove) return null;
 
-  async function decide(expense: Expense, decision: "approved" | "rejected", note: string | null): Promise<boolean> {
+  async function decide(expense: Expense, decision: "approved" | "rejected", note: string | null, paymentMessage?: string | null): Promise<boolean> {
     setBusyId(expense.id);
     try {
-      await window.blueLedger.expense.decide(expense.id, decision, note);
+      await window.blueLedger.expense.decide(expense.id, decision, note, paymentMessage ?? null);
       showSuccessToast(`${expense.expenseNumber} ${decision === "approved" ? "approved: it now counts in the totals" : "rejected"}`);
       return true;
     } catch (err) {
@@ -82,6 +86,13 @@ export function PendingExpensesSection(): React.JSX.Element | null {
                 {expense.categoryName} · {expense.storefrontName} · {expense.paymentMethodName}
                 {expense.paidBy ? ` · by ${expense.paidBy}` : ""}
               </p>
+              {(expense.borrowedBeforeCents != null || expense.amountAfterCents != null) && (
+                <p className="text-xs font-semibold text-muted">
+                  {expense.borrowedBeforeCents != null && `Borrowed before ${currency} ${formatCents(expense.borrowedBeforeCents)}`}
+                  {expense.borrowedBeforeCents != null && expense.amountAfterCents != null && " · "}
+                  {expense.amountAfterCents != null && `Amount after ${currency} ${formatCents(expense.amountAfterCents)}`}
+                </p>
+              )}
               {expense.description && (
                 <p className="text-xs text-muted" data-no-relabel>
                   {expense.description}
@@ -101,7 +112,7 @@ export function PendingExpensesSection(): React.JSX.Element | null {
                 <XCircle className="mr-1.5 size-4" aria-hidden="true" />
                 Reject
               </Button>
-              <Button type="button" disabled={busyId !== null} onClick={() => void decide(expense, "approved", null)} className="h-9 bg-success text-xs hover:brightness-110">
+              <Button type="button" disabled={busyId !== null} onClick={() => (advanceFields ? setApproving(expense) : void decide(expense, "approved", null))} className="h-9 bg-success text-xs hover:brightness-110">
                 {busyId === expense.id ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-1.5 size-4" aria-hidden="true" />}
                 Approve
               </Button>
@@ -109,6 +120,17 @@ export function PendingExpensesSection(): React.JSX.Element | null {
           </div>
         ))}
       </div>
+
+      <ApproveExpenseModal
+        expense={approving}
+        busy={busyId !== null}
+        onClose={() => setApproving(null)}
+        onApprove={(expense, paymentMessage) =>
+          void decide(expense, "approved", null, paymentMessage).then((ok) => {
+            if (ok) setApproving(null);
+          })
+        }
+      />
 
       {rejecting && (
         <Modal open onClose={() => setRejecting(null)} title={`Reject ${rejecting.expenseNumber}`} description="Whoever recorded it sees your reason.">
