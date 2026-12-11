@@ -25,7 +25,12 @@ test("stickers get one page each; the roll takes the receipt width and cut lines
   assert.match(roll, /class="tag cut"/);
 });
 
-test("cut each tag uses the roll width, one tag per job", () => {
-  assert.deepEqual(priceTagLayout("roll-cut", 72), { widthMm: 72, heightMm: 30, roll: true, cutEach: true });
+test("cut each tag: one page per tag at the roll width, so the printer cuts after every tag", () => {
+  const layout = priceTagLayout("roll-cut", 72);
+  assert.deepEqual(layout, { widthMm: 72, heightMm: 30, roll: false, cutEach: true });
+  const tag = priceTagFor({ name: "Milk", sellingPriceCents: 6500, unitOfMeasure: "piece", unitConfig: null }, "KES");
+  const html = buildPriceTagsHtml([tag, tag, tag], layout);
+  assert.match(html, /@page \{ size: 72mm 30mm/);
+  assert.equal(html.match(/class="tag page"/g)?.length, 3);
   assert.equal(priceTagLayout("50x30", 72).cutEach, false);
 });

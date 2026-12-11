@@ -4,9 +4,9 @@ import type { ProductUnitConfig } from "@shared/lib/product-units";
 
 /** Shelf price tags, printed on a thermal printer. Sticker sizes print one tag per label (one PDF page
  * each, sized to the sticker); "roll" stacks the tags down a receipt roll with cut lines, at the
- * receipt printer's own Paper Width; "roll-cut" sends each tag as its own print job, so a receipt
- * printer's cutter cuts after every tag. Used by the main process to print and by the renderer to
- * preview, so both show exactly the same tag. */
+ * receipt printer's own Paper Width; "roll-cut" prints each tag on its own page of that width (like a
+ * sticker), and a receipt printer cuts after every page. Used by the main process to print and by the
+ * renderer to preview, so both show exactly the same tag. */
 export const PRICE_TAG_SIZE_OPTIONS = [
   { value: "40x30", label: "Sticker 40 x 30 mm", widthMm: 40, heightMm: 30, cutEach: false },
   { value: "50x30", label: "Sticker 50 x 30 mm", widthMm: 50, heightMm: 30, cutEach: false },
@@ -33,10 +33,16 @@ export function priceTagFor(
   };
 }
 
-/** Sticker sizes are fixed; a roll tag is as wide as the roll's printable width. */
+/** Sticker sizes are fixed; a roll tag is as wide as the roll's printable width. `roll` = one long
+ * strip; a cut-each tag is paged like a sticker. */
 export function priceTagLayout(size: PriceTagSize, rollWidthMm: number): PriceTagLayout {
   const option = PRICE_TAG_SIZE_OPTIONS.find((entry) => entry.value === size) ?? PRICE_TAG_SIZE_OPTIONS[0];
-  return { widthMm: option.widthMm ?? rollWidthMm, heightMm: option.heightMm, roll: option.widthMm === null, cutEach: option.cutEach };
+  return {
+    widthMm: option.widthMm ?? rollWidthMm,
+    heightMm: option.heightMm,
+    roll: option.widthMm === null && !option.cutEach,
+    cutEach: option.cutEach
+  };
 }
 
 const PT_TO_MM = 0.3528;

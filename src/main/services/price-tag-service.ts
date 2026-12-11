@@ -65,38 +65,26 @@ export async function printPriceTags(input: unknown): Promise<PrinterActionResul
   if (tags.length === 0) return { success: false, message: "None of the selected products were found." };
 
   const layout = priceTagLayout(request.size, rollWidthMm());
-  const printer = request.printerName || receiptPrinterName();
-  // A receipt printer cuts at the end of every job, so "cut each tag" sends the tags one job at a time
-  // (in order, each waiting for the last); everything else is a single job.
-  const jobs = layout.cutEach ? tags.map((tag) => [tag]) : [tags];
-  let sent = 0;
-  try {
-    for (const jobTags of jobs) {
-      await printPriceTagJob(buildPriceTagsHtml(jobTags, layout), layout, jobTags.length, printer);
-      sent += jobTags.length;
-    }
-    return { success: true, message: `Sent ${tags.length} price tag${tags.length === 1 ? "" : "s"} to the printer` };
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : "Failed to print price tags";
-    return { success: false, message: sent > 0 ? `${reason} (${sent} of ${tags.length} tags were sent)` : reason };
-  }
-}
+  const html = buildPriceTagsHtml(tags, layout);
+  const buffer = await renderPriceTagsPdf(html, layout, tags.length);
 
-async function printPriceTagJob(html: string, layout: PriceTagLayout, tagCount: number, printer: string | null): Promise<void> {
-  const buffer = await renderPriceTagsPdf(html, layout, tagCount);
   // Same pipeline as receipts (see printReceiptToSystemPrinter): noscale keeps each tag at its true
-  // size instead of SumatraPDF stretching it to the driver's paper. A roll page shorter than it is wide
-  // (one 30 mm tag) would otherwise be turned sideways to fit the portrait roll and print off the paper
-  // (blank cuts, seen on an Aclas printer), so roll jobs are always printed portrait.
+  // size instead of SumatraPDF stretching it to the driver's paper. A receipt roll is portrait, and a
+  // page wider than it is tall (one cut-each tag, or a one-tag strip) would otherwise be turned sideways
+  // and print off the paper (blank cuts on an Aclas printer), so roll prints never rotate.
+  const printer = request.printerName || receiptPrinterName();
   const tempPath = join(app.getPath("temp"), `blue-ledger-price-tags-${randomUUID()}.pdf`);
   await writeFile(tempPath, buffer);
   try {
     await printPdfToPrinter(tempPath, {
       silent: true,
       scale: "noscale",
-      ...(layout.roll ? { orientation: "portrait" as const } : {}),
+      ...(layout.roll || layout.cutEach ? { orientation: "portrait" as const } : {}),
       ...(printer ? { printer } : {})
     });
+    return { success: true, message: `Sent ${tags.length} price tag${tags.length === 1 ? "" : "s"} to the printer` };
+  } catch (err) {
+    return { success: false, message: err instanceof Error ? err.message : "Failed to print price tags" };
   } finally {
     await unlink(tempPath).catch(() => {});
   }
