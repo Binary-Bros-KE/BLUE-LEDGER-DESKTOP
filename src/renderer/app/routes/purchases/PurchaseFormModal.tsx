@@ -9,7 +9,7 @@ import { Button } from "@renderer/shared/components/Button";
 import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { formatCents, fromCents, toCents } from "@renderer/shared/lib/money";
+import { formatCents, fromCents, toCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { computeLineTax, resolveProductTaxConfig, type TenantTaxConfig } from "@shared/lib/tax-calculation";
 import type { Location } from "@shared/types/location";
@@ -70,7 +70,7 @@ function emptyItemLine(product: Product | ProductListItem, localOnly: boolean): 
 }
 
 function lineSubtotalCents(line: ItemLine): number {
-  return Math.round((line.orderedQuantity / line.priceFactor) * toCents(line.unitCost));
+  return Math.round((line.orderedQuantity / line.priceFactor) * toPriceCents(line.unitCost));
 }
 
 /** Net-of-discount amount before tax is applied — same convention as sale-service.ts's prepareCart. */
@@ -168,7 +168,7 @@ export function PurchaseFormModal({
   // saved without a selling price (purchase-service.ts syncProductPricingFromOrder).
   const strictMp = useAppStore((state) => strictMarkPoint(state.context?.tenant));
   function costChange(line: ItemLine, unitCost: string): Partial<ItemLine> {
-    const cents = toCents(unitCost);
+    const cents = toPriceCents(unitCost);
     if (strictMp === null || line.sellingTyped || cents <= 0) return { unitCost };
     return { unitCost, sellingPrice: fromCents(sellingFromBuying(cents, strictMp)) };
   }
@@ -388,9 +388,9 @@ export function PurchaseFormModal({
       items: items.map((item) => ({
         productId: item.productId,
         orderedQuantity: item.orderedQuantity,
-        unitCostCents: toCents(item.unitCost) / item.priceFactor,
+        unitCostCents: toPriceCents(item.unitCost) / item.priceFactor,
         // 0 means "leave this product's selling price alone" — never send it as a real value.
-        sellingPriceCents: toCents(item.sellingPrice) > 0 ? toCents(item.sellingPrice) / item.priceFactor : undefined,
+        sellingPriceCents: toPriceCents(item.sellingPrice) > 0 ? toPriceCents(item.sellingPrice) / item.priceFactor : undefined,
         discountAmountCents: toCents(item.discount),
         taxType: item.taxType
       })),
@@ -752,7 +752,7 @@ export function PurchaseFormModal({
                         <input
                           type="number"
                           min={0}
-                          step="0.01"
+                          step="0.0001"
                           value={line.unitCost}
                           onChange={(event) => updateItemLine(line.productId, costChange(line, event.target.value))}
                           className="h-7 w-24 rounded-md border border-line px-1.5 text-right text-xs font-semibold outline-none focus:border-accent"
@@ -776,7 +776,7 @@ export function PurchaseFormModal({
                           <input
                             type="number"
                             min={0}
-                            step="0.01"
+                            step="0.0001"
                             value={line.sellingPrice}
                             onChange={(event) => updateItemLine(line.productId, { sellingPrice: event.target.value, sellingTyped: true })}
                             className="h-7 w-24 rounded-md border border-line px-1.5 text-right text-xs font-semibold outline-none focus:border-accent"

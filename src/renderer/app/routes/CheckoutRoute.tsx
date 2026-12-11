@@ -48,7 +48,7 @@ import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { computeLinePricing, computeServiceChargeAmount, isPriceBelowMinimum, lineOverrideCents, linePriceInSaleUnit, type LinePricing } from "@renderer/shared/lib/cart-pricing";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { formatCents, fromCents, toCents, totalCentsToUnitCostText, unitCostToTotalCents } from "@renderer/shared/lib/money";
+import { formatCents, fromCents, toCents, totalCentsToUnitCostText, unitCostToTotalCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import {
@@ -170,7 +170,7 @@ function mpesaFriendlyMessage(status: MpesaTransactionStatus): string {
 
 /** The typed price as a per-base-unit price for the submit payload. */
 function submitOverrideCents(line: CartLine, product: ProductListItem | undefined): number | undefined {
-  return line.priceOverride.trim() ? toCents(line.priceOverride) / unitFactor(product?.unitConfig ?? null, line.unitCode) : undefined;
+  return line.priceOverride.trim() ? toPriceCents(line.priceOverride) / unitFactor(product?.unitConfig ?? null, line.unitCode) : undefined;
 }
 
 export function CheckoutRoute(): React.JSX.Element {
@@ -1639,7 +1639,7 @@ export function CheckoutRoute(): React.JSX.Element {
                                 <input
                                   type="number"
                                   min={0}
-                                  step="0.01"
+                                  step="0.0001"
                                   value={line.priceOverride}
                                   onChange={(event) => updatePriceOverride(line.lineId, event.target.value)}
                                   placeholder={fromCents(pricing.unitPriceCents)}
@@ -2435,7 +2435,7 @@ export function CheckoutRoute(): React.JSX.Element {
                                 <input
                                   type="number"
                                   min={0}
-                                  step="0.01"
+                                  step="0.0001"
                                   value={line.priceOverride}
                                   onChange={(event) => updatePriceOverride(line.lineId, event.target.value)}
                                   placeholder={fromCents(pricing.unitPriceCents)}

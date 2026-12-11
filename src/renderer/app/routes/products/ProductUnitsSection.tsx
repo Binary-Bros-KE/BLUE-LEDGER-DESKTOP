@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, SelectField } from "@renderer/shared/components/form-fields";
-import { toCents } from "@renderer/shared/lib/money";
+import { toCents, toPriceCents } from "@renderer/shared/lib/money";
 import { MEASURE_FAMILIES, priceConversionRatio, type ProductUnitConfig } from "@shared/lib/product-units";
 
 /** "" = one unit only; a measure family key (weight, volume, length); or "pack". */
@@ -69,7 +69,7 @@ export function useProductUnits(initial: { unitOfMeasure: string | null; unitCon
       const factor = Number.parseInt(row.factor, 10);
       if (!row.code.trim()) return "Give each pack size a name.";
       if (!factor || factor < 2) return `Enter how many are in one ${row.code.trim()} (at least 2).`;
-      units.push({ code: row.code.trim(), factor, priceCents: row.price.trim() ? toCents(row.price) : null });
+      units.push({ code: row.code.trim(), factor, priceCents: row.price.trim() ? toPriceCents(row.price) : null });
     }
     return { kind: "pack", priceUnit: null, defaultSaleUnit: units.some((u) => u.code === packDefaultUnit) ? packDefaultUnit : null, units };
   }
