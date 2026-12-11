@@ -85,11 +85,18 @@ export async function printPriceTags(input: unknown): Promise<PrinterActionResul
 async function printPriceTagJob(html: string, layout: PriceTagLayout, tagCount: number, printer: string | null): Promise<void> {
   const buffer = await renderPriceTagsPdf(html, layout, tagCount);
   // Same pipeline as receipts (see printReceiptToSystemPrinter): noscale keeps each tag at its true
-  // size instead of SumatraPDF stretching it to the driver's paper.
+  // size instead of SumatraPDF stretching it to the driver's paper. A roll page shorter than it is wide
+  // (one 30 mm tag) would otherwise be turned sideways to fit the portrait roll and print off the paper
+  // (blank cuts, seen on an Aclas printer), so roll jobs are always printed portrait.
   const tempPath = join(app.getPath("temp"), `blue-ledger-price-tags-${randomUUID()}.pdf`);
   await writeFile(tempPath, buffer);
   try {
-    await printPdfToPrinter(tempPath, { silent: true, scale: "noscale", ...(printer ? { printer } : {}) });
+    await printPdfToPrinter(tempPath, {
+      silent: true,
+      scale: "noscale",
+      ...(layout.roll ? { orientation: "portrait" as const } : {}),
+      ...(printer ? { printer } : {})
+    });
   } finally {
     await unlink(tempPath).catch(() => {});
   }
