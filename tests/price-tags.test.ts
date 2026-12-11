@@ -19,8 +19,13 @@ test("stickers get one page each; the roll takes the receipt width and cut lines
   assert.match(sticker, /Milk &lt;500ml&gt;/);
 
   const rollLayout = priceTagLayout("roll", 72);
-  assert.deepEqual(rollLayout, { widthMm: 72, heightMm: 30, roll: true });
+  assert.deepEqual(rollLayout, { widthMm: 72, heightMm: 30, roll: true, cutEach: false });
   const roll = buildPriceTagsHtml(tags, rollLayout);
   assert.doesNotMatch(roll, /@page/);
   assert.match(roll, /class="tag cut"/);
+});
+
+test("cut each tag uses the roll width, one tag per job", () => {
+  assert.deepEqual(priceTagLayout("roll-cut", 72), { widthMm: 72, heightMm: 30, roll: true, cutEach: true });
+  assert.equal(priceTagLayout("50x30", 72).cutEach, false);
 });

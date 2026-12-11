@@ -259,9 +259,11 @@ export function PriceTagsModal({
           <SelectField label="Tag Size" value={size} onChange={(value) => setSize(value as PriceTagSize)} options={PRICE_TAG_SIZE_OPTIONS} />
           <SelectField label="Printer" value={printerName} onChange={setPrinterName} options={printerOptions} />
           <p className="text-xs font-semibold text-muted">
-            {size === "roll"
-              ? `Tags print one under another on the receipt roll (${layout.widthMm} mm wide, from Paper Width in Settings), with dashed lines to cut along.`
-              : "One tag per sticker. Set the label printer's paper size to the same size in Windows printer preferences."}
+            {layout.cutEach
+              ? `Each tag prints on its own and the printer cuts it off (${layout.widthMm} mm wide, from Paper Width in Settings). Every tag is a separate print job.`
+              : layout.roll
+                ? `Tags print one under another on the receipt roll (${layout.widthMm} mm wide, from Paper Width in Settings), with dashed lines to cut along.`
+                : "One tag per sticker. Set the label printer's paper size to the same size in Windows printer preferences."}
           </p>
 
           <div>

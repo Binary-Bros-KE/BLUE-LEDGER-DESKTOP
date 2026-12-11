@@ -4,20 +4,22 @@ import type { ProductUnitConfig } from "@shared/lib/product-units";
 
 /** Shelf price tags, printed on a thermal printer. Sticker sizes print one tag per label (one PDF page
  * each, sized to the sticker); "roll" stacks the tags down a receipt roll with cut lines, at the
- * receipt printer's own Paper Width. Used by the main process to print and by the renderer to preview,
- * so both show exactly the same tag. */
+ * receipt printer's own Paper Width; "roll-cut" sends each tag as its own print job, so a receipt
+ * printer's cutter cuts after every tag. Used by the main process to print and by the renderer to
+ * preview, so both show exactly the same tag. */
 export const PRICE_TAG_SIZE_OPTIONS = [
-  { value: "40x30", label: "Sticker 40 x 30 mm", widthMm: 40, heightMm: 30 },
-  { value: "50x30", label: "Sticker 50 x 30 mm", widthMm: 50, heightMm: 30 },
-  { value: "60x40", label: "Sticker 60 x 40 mm", widthMm: 60, heightMm: 40 },
-  { value: "roll", label: "Receipt roll (cut apart)", widthMm: null, heightMm: 30 }
+  { value: "40x30", label: "Sticker 40 x 30 mm", widthMm: 40, heightMm: 30, cutEach: false },
+  { value: "50x30", label: "Sticker 50 x 30 mm", widthMm: 50, heightMm: 30, cutEach: false },
+  { value: "60x40", label: "Sticker 60 x 40 mm", widthMm: 60, heightMm: 40, cutEach: false },
+  { value: "roll", label: "Receipt roll (cut apart)", widthMm: null, heightMm: 30, cutEach: false },
+  { value: "roll-cut", label: "Receipt roll (cut each tag)", widthMm: null, heightMm: 30, cutEach: true }
 ] as const;
 
 export type PriceTagSize = (typeof PRICE_TAG_SIZE_OPTIONS)[number]["value"];
 
 export type PriceTag = { name: string; price: string; unit: string | null };
 
-export type PriceTagLayout = { widthMm: number; heightMm: number; roll: boolean };
+export type PriceTagLayout = { widthMm: number; heightMm: number; roll: boolean; cutEach: boolean };
 
 export function priceTagFor(
   product: { name: string; sellingPriceCents: number; unitOfMeasure: string | null; unitConfig: ProductUnitConfig | null },
@@ -34,7 +36,7 @@ export function priceTagFor(
 /** Sticker sizes are fixed; a roll tag is as wide as the roll's printable width. */
 export function priceTagLayout(size: PriceTagSize, rollWidthMm: number): PriceTagLayout {
   const option = PRICE_TAG_SIZE_OPTIONS.find((entry) => entry.value === size) ?? PRICE_TAG_SIZE_OPTIONS[0];
-  return { widthMm: option.widthMm ?? rollWidthMm, heightMm: option.heightMm, roll: option.widthMm === null };
+  return { widthMm: option.widthMm ?? rollWidthMm, heightMm: option.heightMm, roll: option.widthMm === null, cutEach: option.cutEach };
 }
 
 const PT_TO_MM = 0.3528;

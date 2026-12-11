@@ -65,19 +65,31 @@ export async function printPriceTags(input: unknown): Promise<PrinterActionResul
   if (tags.length === 0) return { success: false, message: "None of the selected products were found." };
 
   const layout = priceTagLayout(request.size, rollWidthMm());
-  const html = buildPriceTagsHtml(tags, layout);
-  const buffer = await renderPriceTagsPdf(html, layout, tags.length);
+  const printer = request.printerName || receiptPrinterName();
+  // A receipt printer cuts at the end of every job, so "cut each tag" sends the tags one job at a time
+  // (in order, each waiting for the last); everything else is a single job.
+  const jobs = layout.cutEach ? tags.map((tag) => [tag]) : [tags];
+  let sent = 0;
+  try {
+    for (const jobTags of jobs) {
+      await printPriceTagJob(buildPriceTagsHtml(jobTags, layout), layout, jobTags.length, printer);
+      sent += jobTags.length;
+    }
+    return { success: true, message: `Sent ${tags.length} price tag${tags.length === 1 ? "" : "s"} to the printer` };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Failed to print price tags";
+    return { success: false, message: sent > 0 ? `${reason} (${sent} of ${tags.length} tags were sent)` : reason };
+  }
+}
 
+async function printPriceTagJob(html: string, layout: PriceTagLayout, tagCount: number, printer: string | null): Promise<void> {
+  const buffer = await renderPriceTagsPdf(html, layout, tagCount);
   // Same pipeline as receipts (see printReceiptToSystemPrinter): noscale keeps each tag at its true
   // size instead of SumatraPDF stretching it to the driver's paper.
-  const printer = request.printerName || receiptPrinterName();
   const tempPath = join(app.getPath("temp"), `blue-ledger-price-tags-${randomUUID()}.pdf`);
   await writeFile(tempPath, buffer);
   try {
     await printPdfToPrinter(tempPath, { silent: true, scale: "noscale", ...(printer ? { printer } : {}) });
-    return { success: true, message: `Sent ${tags.length} price tag${tags.length === 1 ? "" : "s"} to the printer` };
-  } catch (err) {
-    return { success: false, message: err instanceof Error ? err.message : "Failed to print price tags" };
   } finally {
     await unlink(tempPath).catch(() => {});
   }
