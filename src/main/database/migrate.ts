@@ -4035,6 +4035,15 @@ END;
     ALTER TABLE expenses ADD COLUMN amount_after_cents INTEGER;
     ALTER TABLE expenses ADD COLUMN payment_message TEXT;
   `
+  },
+  {
+    // Purchase credit notes (SERVER Purchase.creditNotes; shared/lib/purchase-credit.ts): one entry per
+    // product (or part of one) taken off a purchase after the fact.
+    version: 133,
+    name: "purchase_credit_notes",
+    sql: `
+    ALTER TABLE purchases ADD COLUMN credit_notes TEXT NOT NULL DEFAULT '[]';
+  `
   }
 ] as const;
 

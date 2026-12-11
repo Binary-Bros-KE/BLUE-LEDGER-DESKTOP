@@ -1,3 +1,4 @@
+import type { PurchaseCreditNote } from "@shared/lib/purchase-credit";
 import type { SupplierCurrency } from "@shared/lib/currency";
 import type { SupplierType } from "@shared/types/supplier";
 import type { ProductTaxType } from "./product";
@@ -162,6 +163,8 @@ export type Purchase = {
   amountPaidCents: number;
   payments: PurchasePayment[];
   receivingEvents: PurchaseReceivingEvent[];
+  /** Products (or part of them) taken off this purchase after the fact (shared/lib/purchase-credit.ts). */
+  creditNotes: PurchaseCreditNote[];
   notes: string | null;
   attachmentPath: string | null;
   orderedAt: string | null;

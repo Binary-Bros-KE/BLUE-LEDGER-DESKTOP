@@ -233,6 +233,7 @@ const api: BlueLedgerApi = {
     markOrdered: (id) => invoke("purchase:mark-ordered", id),
     cancel: (id) => invoke("purchase:cancel", id),
     receiveGoods: (id, input) => invoke("purchase:receive-goods", id, input),
+    creditLine: (id, input) => invoke("purchase:credit-line", id, input),
     recordPayment: (id, input) => invoke("purchase:record-payment", id, input),
     markPaid: (id, input) => invoke("purchase:mark-paid", id, input),
     pickAttachment: () => invoke("purchase:pick-attachment"),

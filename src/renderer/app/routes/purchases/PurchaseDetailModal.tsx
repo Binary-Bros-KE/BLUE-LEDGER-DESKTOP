@@ -1,3 +1,4 @@
+import { PurchaseCreditModal } from "./PurchaseCreditModal";
 import { DualText } from "@renderer/shared/components/DualText";
 import { formatDual } from "@shared/lib/currency";
 import { UsdAmountInput } from "@renderer/shared/components/UsdAmountInput";
@@ -82,6 +83,9 @@ export function PurchaseDetailModal({
   const canExport = can("purchases", "export");
 
   const [receivingQuantities, setReceivingQuantities] = useState<Record<string, string>>({});
+  // Purchase credit note: take some or all of one product off the purchase (PurchaseCreditModal).
+  const [creditItem, setCreditItem] = useState<PurchaseItem | null>(null);
+  const canCredit = canEdit && purchase.status !== "draft" && purchase.status !== "cancelled";
   const [receiveSaving, setReceiveSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -513,8 +517,17 @@ export function PurchaseDetailModal({
                   return (
                     <Fragment key={item.id}>
                       <tr className="border-t border-line odd:bg-white even:bg-soft/50">
-                        <td className="line-clamp-2 px-3 py-2 leading-snug font-bold text-ink" title={item.productName}>
-                          {item.productName}
+                        <td className="px-3 py-2 leading-snug font-bold text-ink" title={item.productName}>
+                          <span className="line-clamp-2">{item.productName}</span>
+                          {canCredit && (
+                            <button
+                              type="button"
+                              onClick={() => setCreditItem(item)}
+                              className="mt-0.5 cursor-pointer text-[11px] font-extrabold text-danger hover:underline"
+                            >
+                              Credit note
+                            </button>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.orderedQuantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums text-muted">{item.receivedQuantity}</td>
@@ -565,6 +578,29 @@ export function PurchaseDetailModal({
               </tbody>
             </table>
           </div>
+          {purchase.creditNotes.length > 0 && (
+            <div className="mt-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">Credit Notes</p>
+              <div className="mt-2 space-y-1.5">
+                {purchase.creditNotes.map((note) => (
+                  <div key={note.id} className="rounded-lg border border-line border-l-4 bg-white px-3 py-2 text-xs" style={{ borderLeftColor: "#dc2626" }}>
+                    <p className="font-extrabold text-ink">
+                      {note.number} · {note.quantity} x <span data-no-relabel>{note.productName}</span> · <DualText text={money(note.lineValueCents)} />
+                    </p>
+                    <p className="font-semibold text-muted">
+                      {formatDate(note.createdAt)} · {note.createdByName}
+                      {note.receivedQuantity > 0 ? ` · ${note.receivedQuantity} taken out of stock` : ""}
+                      {note.unreceivedQuantity > 0 ? ` · ${note.unreceivedQuantity} not received` : ""}
+                      {note.balanceReductionCents > 0 ? ` · owed to supplier down ${money(note.balanceReductionCents)}` : ""}
+                    </p>
+                    <p className="text-muted" data-no-relabel>
+                      {note.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {canReceive && canReceiveGoods && (
             <div className="mt-3 flex justify-end">
               <Button
@@ -728,6 +764,19 @@ export function PurchaseDetailModal({
           </div>
         )}
       </Modal>
+
+      {creditItem && (
+        <PurchaseCreditModal
+          purchase={purchase}
+          item={creditItem}
+          money={money}
+          onClose={() => setCreditItem(null)}
+          onDone={async () => {
+            setCreditItem(null);
+            await onChanged();
+          }}
+        />
+      )}
 
       <Modal
         open={recordPaymentOpen}

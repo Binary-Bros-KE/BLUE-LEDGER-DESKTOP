@@ -172,6 +172,7 @@ export const ipcChannels = {
   purchaseMarkOrdered: "purchase:mark-ordered",
   purchaseCancel: "purchase:cancel",
   purchaseReceiveGoods: "purchase:receive-goods",
+  purchaseCreditLine: "purchase:credit-line",
   purchaseRecordPayment: "purchase:record-payment",
   purchaseMarkPaid: "purchase:mark-paid",
   purchasePickAttachment: "purchase:pick-attachment",

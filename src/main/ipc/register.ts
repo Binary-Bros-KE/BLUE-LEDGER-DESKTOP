@@ -348,6 +348,7 @@ import {
   markPurchaseOrdered,
   markPurchasePaid,
   receivePurchaseGoods,
+  creditPurchaseLine,
   recordPurchasePayment,
   updatePurchase
 } from "@main/services/purchase-service";
@@ -924,6 +925,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.purchaseReceiveGoods, (_event, id: string, input: unknown) =>
     receivePurchaseGoods(id, input)
   );
+  ipcMain.handle(ipcChannels.purchaseCreditLine, (_event, id: string, input: unknown) => creditPurchaseLine(id, input));
   ipcMain.handle(ipcChannels.purchaseRecordPayment, (_event, id: string, input: unknown) =>
     recordPurchasePayment(id, input)
   );

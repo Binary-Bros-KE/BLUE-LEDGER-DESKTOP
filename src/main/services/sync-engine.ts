@@ -1483,6 +1483,8 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       amountPaidCents: row.amount_paid_cents,
       payments: JSON.parse(row.payments) as unknown,
       receivingEvents: JSON.parse(row.receiving_events) as unknown,
+      // Migration 133 (purchase credit notes).
+      creditNotes: JSON.parse(row.credit_notes ?? "[]") as unknown,
       notes: row.notes,
       // attachmentPath deliberately NOT sent — local file path, no shared cloud storage yet.
       orderedAt: row.ordered_at,
@@ -3378,7 +3380,8 @@ function applyPurchasePulledRow(row: Record<string, unknown>, force: boolean): v
       PURCHASE_HEADER_COLUMNS,
       [
         { local: "payments", cloud: "payments" },
-        { local: "receiving_events", cloud: "receivingEvents" }
+        { local: "receiving_events", cloud: "receivingEvents" },
+        { local: "credit_notes", cloud: "creditNotes" }
       ],
       row,
       force

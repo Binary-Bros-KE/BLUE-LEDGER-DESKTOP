@@ -841,6 +841,10 @@ export type IpcInvokeMap = {
     args: [string, Record<string, unknown>];
     result: Purchase;
   };
+  "purchase:credit-line": {
+    args: [string, { purchaseItemId: string; quantity: number; reason: string }];
+    result: Purchase;
+  };
   "purchase:record-payment": {
     args: [string, Record<string, unknown>];
     result: Purchase;
@@ -2097,6 +2101,8 @@ export type BlueLedgerApi = {
     ) => Promise<IpcInvokeMap["purchase:update"]["result"]>;
     markOrdered: (id: string) => Promise<IpcInvokeMap["purchase:mark-ordered"]["result"]>;
     cancel: (id: string) => Promise<IpcInvokeMap["purchase:cancel"]["result"]>;
+    /** A purchase credit note: take some or all of one product off the purchase. */
+    creditLine: (id: string, input: { purchaseItemId: string; quantity: number; reason: string }) => Promise<Purchase>;
     receiveGoods: (
       id: string,
       input: Record<string, unknown>

@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { assertCreditNeedsNoRefund, nextCreditNoteNumber, parsePurchaseCreditNotes, planPurchaseLineCredit, receivedValueAfterCredit, type PurchaseCreditNote } from "@shared/lib/purchase-credit";
+import * as mainStoreAllocationRepository from "@main/database/repositories/main-store-allocation-repository";
 import { rateForSupplier } from "@main/services/exchange-rate-cache";
 import { getStrictMarkPoint, priceFactorOf } from "@main/services/mark-point-service";
 import { sellingFromBuying } from "@shared/lib/mark-point";
@@ -784,6 +787,146 @@ function applyReceivingBatch(
   return getPurchaseDetail(id);
 }
 
+/**
+ * A purchase credit note: takes some or all of one product off a purchase (shared/lib/purchase-credit.ts).
+ * Units not received yet go first; received ones are taken back out of the purchase's location, and
+ * only when that much is there (Main Store: unallocated stock only, never a storefront's earmark).
+ * What's owed to the supplier falls by the change in what's payable; refused when the supplier was
+ * already paid more than would be owed. A purchase left with no products is cancelled.
+ */
+export function creditPurchaseLine(id: string, input: unknown): Purchase {
+  requirePermission("purchases", "edit");
+  assertPurchaseVisible(id);
+  const parsed = purchaseCreditSchema.parse(input);
+  const { tenantId } = getCurrentTenant();
+  const employeeId = getCurrentEmployeeId();
+  const session = getSession();
+  const byName = session ? `${session.employee.firstName} ${session.employee.lastName}`.trim() : "Unknown";
+
+  const purchase = purchaseRepository.findPurchaseRowById(id);
+  if (!purchase || purchase.tenant_id !== tenantId) throw new Error("Purchase not found");
+  if (purchase.status === "draft") throw new Error("This purchase is still a draft: edit it instead");
+  if (purchase.status === "cancelled") throw new Error("This purchase has been cancelled");
+
+  const items = purchaseRepository.findPurchaseItemDetailRowsForPurchase(id);
+  const item = items.find((row) => row.id === parsed.purchaseItemId);
+  if (!item) throw new Error("That product is no longer on this purchase");
+
+  const plan = planPurchaseLineCredit(
+    {
+      orderedQuantity: item.ordered_quantity,
+      receivedQuantity: item.received_quantity,
+      unitCostCents: item.unit_cost_cents,
+      discountAmountCents: item.discount_amount_cents,
+      taxAmountCents: item.tax_amount_cents,
+      lineTotalCents: item.line_total_cents
+    },
+    parsed.quantity
+  );
+
+  const remaining = items
+    .filter((row) => row.id !== item.id)
+    .map((row) => ({ orderedQuantity: row.ordered_quantity, receivedQuantity: row.received_quantity }));
+  if (plan.line) remaining.push({ orderedQuantity: plan.line.orderedQuantity, receivedQuantity: plan.line.receivedQuantity });
+  const unitsStillReceived = remaining.reduce((sum, row) => sum + row.receivedQuantity, 0);
+  const receivedValueCents = receivedValueAfterCredit(purchase.received_value_cents, plan.receivedValueCents, unitsStillReceived);
+  const payableBefore = computePurchasePayableCents({ receivedValueCents: purchase.received_value_cents, shippingFeeCents: purchase.shipping_cost_cents });
+  const payableAfter = computePurchasePayableCents({ receivedValueCents, shippingFeeCents: purchase.shipping_cost_cents });
+  assertCreditNeedsNoRefund(purchase.amount_paid_cents, payableAfter, (cents) => `KES ${(cents / 100).toLocaleString("en-KE", { minimumFractionDigits: 2 })}`);
+
+  // Received units go back out of stock: the purchase's location must still hold them.
+  const movesStock = plan.receivedQuantity > 0 && dropshipRepository.findDropshipSupplierName(item.product_id) === null;
+  if (movesStock) {
+    const available = stockAvailableForCredit(tenantId, item.product_id, purchase.location_id);
+    if (available < plan.receivedQuantity) {
+      throw new Error(
+        `Only ${available} of "${item.product_name}" left at the purchase's location, so ${plan.receivedQuantity} received can't be taken back. Credit fewer, or bring the stock back first.`
+      );
+    }
+  }
+
+  const status: PurchaseStatus = remaining.length === 0 ? "cancelled" : (computePurchaseReceivingStatus({ items: remaining }) as PurchaseStatus);
+  const notes = parsePurchaseCreditNotes(purchase.credit_notes ?? "[]");
+  const note: PurchaseCreditNote = {
+    id: `purchase_credit_${randomUUID()}`,
+    number: nextCreditNoteNumber(purchase.purchase_number, notes),
+    purchaseItemId: item.id,
+    productId: item.product_id,
+    productName: item.product_name,
+    quantity: parsed.quantity,
+    unreceivedQuantity: plan.unreceivedQuantity,
+    receivedQuantity: plan.receivedQuantity,
+    lineValueCents: plan.removed.lineTotalCents,
+    balanceReductionCents: payableBefore - payableAfter,
+    reason: parsed.reason,
+    createdBy: employeeId,
+    createdByName: byName,
+    createdAt: new Date().toISOString()
+  };
+
+  return runInTransaction(() => {
+    if (movesStock) {
+      applyValidatedStockMovement(
+        {
+          productId: item.product_id,
+          locationId: purchase.location_id,
+          movementType: "adjustment",
+          quantityChange: -plan.receivedQuantity,
+          referenceType: "purchase",
+          referenceId: id,
+          performedBy: employeeId,
+          notes: `Purchase credit note ${note.number}: ${parsed.reason}`
+        },
+        tenantId
+      );
+    }
+    purchaseRepository.applyPurchaseCreditRow({
+      id,
+      purchaseItemId: item.id,
+      line: plan.line,
+      removed: plan.removed,
+      receivedValueCents,
+      paymentStatus: computePurchasePaymentStatus({
+        receivedValueCents,
+        shippingFeeCents: purchase.shipping_cost_cents,
+        amountPaidCents: purchase.amount_paid_cents
+      }),
+      status,
+      receivedAt: status === "received" && !purchase.received_at ? new Date().toISOString() : null,
+      creditNotes: [...notes, note]
+    });
+    if (note.balanceReductionCents > 0) {
+      // An existing entry type (older desktops' CHECK accepts it), negative: less is owed.
+      recordSupplierBalanceEntry({
+        tenantId,
+        supplierId: purchase.supplier_id,
+        entryType: "purchase_cancelled",
+        amountCents: -note.balanceReductionCents,
+        referenceType: "purchase",
+        referenceId: id,
+        notes: `Credit note ${note.number}: ${parsed.quantity} x ${item.product_name}. ${parsed.reason}`,
+        performedBy: employeeId,
+        exchangeRate: purchase.exchange_rate
+      });
+    }
+    return getPurchaseDetail(id);
+  });
+}
+
+/** What a credit can take back at a location: the plain stock there, or at the Main Store only the
+ * unallocated part (a storefront's earmark is that storefront's). Never below zero, whatever the
+ * product's negative-stock setting. */
+function stockAvailableForCredit(tenantId: string, productId: string, locationId: string): number {
+  const onHand = inventoryRepository.findInventoryRow(productId, locationId)?.quantity ?? 0;
+  const mainStore = locationRepository.findMainStoreLocationRow(tenantId);
+  if (!mainStore || mainStore.id !== locationId) return Math.max(0, onHand);
+  const earmarked = mainStoreAllocationRepository
+    .findAllocationRowsForProduct(productId)
+    .filter((row) => row.storefront_id !== null)
+    .reduce((sum, row) => sum + row.quantity, 0);
+  return Math.max(0, onHand - earmarked);
+}
+
 function requireActivePaymentMethod(
   tenantId: string,
   paymentMethodId: string
@@ -932,3 +1075,9 @@ export function markPurchasePaid(purchaseId: string, input: unknown): Purchase {
     notes: parsed.notes
   });
 }
+
+const purchaseCreditSchema = z.object({
+  purchaseItemId: z.string().trim().min(1, "Choose the product"),
+  quantity: z.coerce.number().int("Whole units only").positive("Enter how many units to credit"),
+  reason: z.string().trim().min(1, "Give a reason for the credit note").max(500)
+});

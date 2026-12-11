@@ -1,3 +1,4 @@
+import { parsePurchaseCreditNotes } from "@shared/lib/purchase-credit";
 import { getDatabase } from "@main/database/connection";
 import { computePurchasePaymentStatus } from "@shared/lib/purchase";
 import type {
@@ -47,6 +48,8 @@ export type PurchaseRow = {
   amount_paid_cents: number;
   payments: string;
   receiving_events: string;
+  /** Migration 133: JSON PurchaseCreditNote[] (shared/lib/purchase-credit.ts). */
+  credit_notes?: string;
   notes: string | null;
   attachment_path: string | null;
   ordered_at: string | null;
@@ -785,6 +788,66 @@ export function appendReceivingEventToPurchaseRow(input: {
   return row;
 }
 
+/** A purchase credit note's own writes (purchase-service.ts creditPurchaseLine): the line shrinks or goes,
+ * the totals and received value follow, and the note is appended. The caller holds the transaction. */
+export function applyPurchaseCreditRow(input: {
+  id: string;
+  purchaseItemId: string;
+  line: { orderedQuantity: number; receivedQuantity: number; discountAmountCents: number; taxAmountCents: number; lineTotalCents: number } | null;
+  removed: { subtotalCents: number; discountAmountCents: number; taxAmountCents: number; lineTotalCents: number };
+  receivedValueCents: number;
+  paymentStatus: PurchasePaymentStatus;
+  status: PurchaseStatus;
+  receivedAt: string | null;
+  creditNotes: unknown[];
+}): void {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  if (input.line) {
+    db.prepare(
+      `UPDATE purchase_items SET ordered_quantity = ?, received_quantity = ?, discount_amount_cents = ?, tax_amount_cents = ?,
+         line_total_cents = ?, updated_at = ? WHERE id = ?`
+    ).run(
+      input.line.orderedQuantity,
+      input.line.receivedQuantity,
+      input.line.discountAmountCents,
+      input.line.taxAmountCents,
+      input.line.lineTotalCents,
+      now,
+      input.purchaseItemId
+    );
+  } else {
+    db.prepare("DELETE FROM purchase_items WHERE id = ?").run(input.purchaseItemId);
+  }
+  db.prepare(
+    `UPDATE purchases SET
+       subtotal_cents = subtotal_cents - ?,
+       discount_amount_cents = discount_amount_cents - ?,
+       tax_amount_cents = tax_amount_cents - ?,
+       grand_total_cents = grand_total_cents - ?,
+       received_value_cents = ?,
+       payment_status = ?,
+       status = ?,
+       received_at = COALESCE(?, received_at),
+       credit_notes = ?,
+       sync_status = 'pending',
+       updated_at = ?
+     WHERE id = ?`
+  ).run(
+    input.removed.subtotalCents,
+    input.removed.discountAmountCents,
+    input.removed.taxAmountCents,
+    input.removed.lineTotalCents,
+    input.receivedValueCents,
+    input.paymentStatus,
+    input.status,
+    input.receivedAt,
+    JSON.stringify(input.creditNotes),
+    now,
+    input.id
+  );
+}
+
 export function deletePurchaseRow(id: string): void {
   getDatabase().prepare("DELETE FROM purchases WHERE id = ?").run(id);
 }
@@ -867,6 +930,7 @@ export function mapPurchaseDetailRow(row: PurchaseDetailRow, items: PurchaseItem
     amountPaidCents: row.amount_paid_cents,
     payments: parsePurchasePayments(row.payments),
     receivingEvents: parsePurchaseReceivingEvents(row.receiving_events),
+    creditNotes: parsePurchaseCreditNotes(row.credit_notes ?? "[]"),
     notes: row.notes,
     attachmentPath: row.attachment_path,
     orderedAt: row.ordered_at,
