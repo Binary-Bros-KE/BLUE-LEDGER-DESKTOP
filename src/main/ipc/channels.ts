@@ -398,6 +398,7 @@ export const ipcChannels = {
   reportLocalSourcing: "report:local-sourcing",
   orderRequestList: "order-request:list",
   orderRequestGet: "order-request:get",
+  orderRequestPreviewDeliveryNote: "order-request:preview-delivery-note",
   expenseDecide: "expense:decide",
   orderRequestCustomerBalance: "order-request:customer-balance",
   orderRequestCreate: "order-request:create",

@@ -1,3 +1,4 @@
+import { OrderDeliveryNotePreview } from "./OrderDeliveryNotePreview";
 import { invoiceNotesLabel } from "@shared/lib/custom-profiles";
 import { OrderComments } from "@renderer/app/routes/invoices/OrderComments";
 import { presentLinePrice } from "@shared/lib/document-prices";
@@ -242,6 +243,8 @@ export function OrderRequestModal({
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
+  // A pending order's delivery note, seen before approving it.
+  const [previewingNote, setPreviewingNote] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   // Cancel order (a reason) and Mark refunded (an optional reference).
   const [cancelling, setCancelling] = useState(false);
@@ -495,6 +498,12 @@ export function OrderRequestModal({
                 Reject
               </Button>
             )}
+            {order.status === "pending" && order.delivery && (
+              <Button type="button" onClick={() => setPreviewingNote(true)} className="h-9 border border-line bg-white text-xs text-ink shadow-none hover:bg-soft">
+                <Truck className="mr-1.5 size-4" aria-hidden="true" />
+                View delivery note
+              </Button>
+            )}
             {order.actions.approve && (
               <Button
                 type="button"
@@ -540,6 +549,7 @@ export function OrderRequestModal({
         </div>
       )}
 
+      {order && previewingNote && <OrderDeliveryNotePreview orderId={order.id} onClose={() => setPreviewingNote(false)} />}
       {order && rejecting && (
         <Modal open onClose={() => setRejecting(false)} title={`Reject ${order.requestNumber}`} description="The person who placed it sees your reason.">
           <TextAreaField label="Reason" value={rejectReason} onChange={setRejectReason} rows={3} />

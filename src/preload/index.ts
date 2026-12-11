@@ -506,6 +506,7 @@ const api: BlueLedgerApi = {
   orderRequest: {
     list: (status, paymentRange) => invoke("order-request:list", status, paymentRange),
     get: (id) => invoke("order-request:get", id),
+    previewDeliveryNote: (id) => invoke("order-request:preview-delivery-note", id),
     customerBalance: (customerId, orderRequestId) => invoke("order-request:customer-balance", customerId, orderRequestId),
     create: (input) => invoke("order-request:create", input),
     update: (id, input) => invoke("order-request:update", id, input),

@@ -1,3 +1,4 @@
+import type { OrderDeliveryNotePreview } from "@shared/types/order-request";
 import type { CustomerBalanceHistory } from "@shared/types/customer-balance-history";
 import type { TeamDashboard } from "@shared/types/team-dashboard";
 import type { CloudApprovalDecision } from "@shared/types/approval-history";
@@ -116,6 +117,11 @@ export async function getOrderCustomerBalance(
 
 export async function getOrderRequest(id: string): Promise<OrderRequestDetail> {
   return localDetail(await call<OrderRequestDetail>("/get", { id }));
+}
+
+/** What a pending order's delivery note will look like (nothing is issued until approval). */
+export async function previewOrderDeliveryNote(id: string): Promise<OrderDeliveryNotePreview> {
+  return call<OrderDeliveryNotePreview>("/delivery-note-preview", { id });
 }
 
 export async function createOrderRequest(input: OrderRequestContent & { id: string; approveNow?: boolean }): Promise<OrderRequestDetail> {

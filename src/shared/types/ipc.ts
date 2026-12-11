@@ -1,3 +1,4 @@
+import type { OrderDeliveryNotePreview } from "@shared/types/order-request";
 import type { CustomerBalanceHistory } from "./customer-balance-history";
 import type { TeamDashboard } from "./team-dashboard";
 import type { CloudApprovalDecision } from "./approval-history";
@@ -147,6 +148,7 @@ import type { SupplierStatementViewModel } from "./supplier-statement";
 export type IpcInvokeMap = {
   "order-request:list": { args: [OrderRequestStatus | undefined, PaymentDateRange?]; result: OrderRequestListItem[] };
   "order-request:get": { args: [string]; result: OrderRequestDetail };
+  "order-request:preview-delivery-note": { args: [string]; result: OrderDeliveryNotePreview };
   "expense:decide": { args: [string, "approved" | "rejected", string | null, (string | null)?]; result: Expense };
   "order-request:customer-balance": { args: [string, (string | null | undefined)?]; result: { owesCents: number; credit?: CustomerCreditStanding } };
   "order-request:create": { args: [OrderRequestContent & { id: string; approveNow?: boolean | undefined }]; result: OrderRequestDetail };
@@ -2537,6 +2539,7 @@ export type BlueLedgerApi = {
   orderRequest: {
     list: (status?: OrderRequestStatus, paymentRange?: PaymentDateRange) => Promise<OrderRequestListItem[]>;
     get: (id: string) => Promise<OrderRequestDetail>;
+    previewDeliveryNote: (id: string) => Promise<OrderDeliveryNotePreview>;
     customerBalance: (customerId: string, orderRequestId?: string | null) => Promise<{ owesCents: number; credit?: CustomerCreditStanding }>;
     create: (input: OrderRequestContent & { id: string; approveNow?: boolean | undefined }) => Promise<OrderRequestDetail>;
     update: (id: string, input: OrderRequestContent) => Promise<OrderRequestDetail>;

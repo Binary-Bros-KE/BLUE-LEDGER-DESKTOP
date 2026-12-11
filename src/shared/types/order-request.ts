@@ -134,6 +134,30 @@ export type OrderRequestContent = {
   deliveryDate?: string | undefined;
 };
 
+/** SERVER's delivery note of an order still waiting for approval (POST /order-requests/delivery-note-preview):
+ * built from the order itself, numbered "To be issued". */
+export type OrderDeliveryNotePreview = {
+  businessName: string;
+  deliveryNoteNumber: string;
+  sourceDocumentLabel: string;
+  sourceDocumentNumber: string | null;
+  dateLabel: string;
+  recipientName: string;
+  customerName: string | null;
+  deliveryAddress: string;
+  town: string | null;
+  country: string | null;
+  deliveryNotes: string | null;
+  riderName: string | null;
+  riderPhone: string | null;
+  riderVehicleDescription: string | null;
+  otherRiderDetails: Array<{ name: string; phone: string | null; company: string | null; vehicleDescription: string | null }>;
+  goods: Array<{ name: string; detail: string | null; quantity: string }>;
+  logistics: NonNullable<OrderRequestDelivery["logistics"]> | null;
+  plannedDeliveryDate: string | null;
+  isDelivered: boolean;
+};
+
 export type OrderRequestDetail = OrderRequestListItem & {
   dueDate: string;
   /** Photos of the signed delivery note, and whether delivered/completed need one (absent from an older server). */
