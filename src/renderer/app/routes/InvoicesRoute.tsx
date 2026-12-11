@@ -66,7 +66,7 @@ import { useProductStockOverview } from "@renderer/shared/hooks/use-product-stoc
 import { computeLinePricing, computeServiceChargeAmount, isPriceBelowMinimum, lineOverrideCents, linePriceInSaleUnit } from "@renderer/shared/lib/cart-pricing";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { formatCents, fromCents, toCents, totalCentsToUnitCostText, unitCostToTotalCents } from "@renderer/shared/lib/money";
+import { formatCents, fromCents, toCents, totalCentsToUnitCostText, unitCostToTotalCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { groupItemsBySections, type NotesSection } from "@shared/lib/document-sections";
 import {
@@ -1764,7 +1764,7 @@ export function InvoicesRoute(): React.JSX.Element {
           productId: line.productId,
           quantity: line.quantity,
           discountAmountCents: toCents(line.discount),
-          unitPriceCents: line.priceOverride.trim() ? toCents(line.priceOverride) / factor : undefined,
+          unitPriceCents: line.priceOverride.trim() ? toPriceCents(line.priceOverride) / factor : undefined,
           unitCode: line.unitCode,
           isLocallySourced: line.isLocallySourced,
           localCostCents: line.isLocallySourced && line.localCost.trim() ? unitCostToTotalCents(line.localCost, line.quantity / factor) : undefined,
@@ -1868,7 +1868,7 @@ export function InvoicesRoute(): React.JSX.Element {
         productId: line.productId,
         quantity: line.quantity,
         discountAmountCents: toCents(line.discount),
-        unitPriceCents: line.priceOverride.trim() ? toCents(line.priceOverride) / unitFactor(productById.get(line.productId)?.unitConfig ?? null, line.unitCode) : undefined,
+        unitPriceCents: line.priceOverride.trim() ? toPriceCents(line.priceOverride) / unitFactor(productById.get(line.productId)?.unitConfig ?? null, line.unitCode) : undefined,
         unitCode: line.unitCode,
         isLocallySourced: line.isLocallySourced,
         // line.localCost is what the user typed as the PER-UNIT cost — localCostCents itself is
@@ -3669,7 +3669,7 @@ export function InvoicesRoute(): React.JSX.Element {
                               <input
                                 type="number"
                                 min={0}
-                                step="0.01"
+                                step="0.0001"
                                 value={line.priceOverride}
                                 onChange={(event) => updateCreatePriceOverride(line.key, event.target.value)}
                                 placeholder={fromCents(linePriceInSaleUnit(pricing.unitPriceCents, product, line.unitCode))}

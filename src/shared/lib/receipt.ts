@@ -4,10 +4,11 @@ import { displayLine } from "@shared/lib/product-units";
 import { computeAddedTaxCents, computeTaxBreakdown, withTaxableServiceCharges, type TaxBreakdownEntry } from "@shared/lib/tax-calculation";
 import type { Sale } from "@shared/types/sale";
 
-/** Formats integer cents for a receipt, e.g. 25050 -> "250.50". Usable from both main and renderer. */
+/** Formats cents for a receipt, e.g. 25050 -> "250.50"; a unit price with more decimals (up to 4) shows
+ * them. Usable from both main and renderer. */
 export function formatReceiptCents(cents: number | null): string {
   if (cents === null || !Number.isFinite(cents)) return "0.00";
-  return (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (Math.round(cents * 100) / 10_000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
 export type ReceiptLineItem = {

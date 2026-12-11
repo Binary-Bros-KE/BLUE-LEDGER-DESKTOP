@@ -5,16 +5,26 @@ export function toCents(value: string): number {
   return Math.round(parsed * 100);
 }
 
-/** Converts integer cents into a decimal string suitable for a text input, e.g. 25050 -> "250.50". */
+/** Converts cents into a decimal string suitable for a text input, e.g. 25050 -> "250.50", and a 4-decimal
+ * price back as it was typed: 22.13 -> "0.2213", 10.5 -> "0.105". */
 export function fromCents(cents: number | null): string {
   if (cents === null || !Number.isFinite(cents)) return "";
-  return (cents / 100).toFixed(2);
+  return (Math.round(cents * 100) / 10_000).toFixed(4).replace(/0{1,2}$/, "");
 }
 
-/** Formats integer cents for display, e.g. 25050 -> "250.50". Always 2 decimal places, no currency symbol. */
+/** Formats cents for display, e.g. 25050 -> "250.50", no currency symbol. A unit price can carry up to 4
+ * decimals (KES 0.2213 a gram = 22.13 cents): shown only when it has them, so totals still read 2 places. */
 export function formatCents(cents: number | null): string {
   if (cents === null || !Number.isFinite(cents)) return "—";
-  return (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (Math.round(cents * 100) / 10_000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+/** A typed PRICE (unit price, cost, selling/buying/minimum price) to cents, keeping up to 4 decimals:
+ * "0.2213" -> 22.13. Totals, payments and fees use toCents (whole cents). */
+export function toPriceCents(value: string): number {
+  const parsed = Number.parseFloat(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.round(parsed * 10_000) / 100;
 }
 
 /** The "Sourced from another shop" cost field is typed as a per-unit price (matching the "Price"

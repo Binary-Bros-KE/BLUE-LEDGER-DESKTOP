@@ -10,7 +10,7 @@ import { QuickCreateCategoryModal } from "@renderer/shared/components/QuickCreat
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { getDashboardVariant } from "@renderer/shared/lib/dashboard-role";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { toCents } from "@renderer/shared/lib/money";
+import { toCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
@@ -210,7 +210,7 @@ export function ProductCreateModal({
   /** Re-expresses typed prices and amounts when "Sold as" changes — see useProductUnits. */
   function handleUnitsKindChange(next: string): void {
     const { baseUnit, ratio } = units.changeKind(next, form.unitOfMeasure, form.sellingPrice);
-    const scalePrice = (text: string) => (text.trim() ? (Number.parseFloat(text) * ratio).toFixed(2) : text);
+    const scalePrice = (text: string) => (text.trim() ? String(Math.round(Number.parseFloat(text) * ratio * 10_000) / 10_000) : text);
     const scaleCount = (text: string) => {
       const count = Number.parseFloat(text);
       return Number.isFinite(count) ? String(Math.round((count / ratio) * 1000) / 1000) : text;
@@ -249,7 +249,7 @@ export function ProductCreateModal({
     // person filling this out sees it immediately instead of after a round trip. A minimum price
     // above the selling price can never actually be sold — checkout/invoices/quotations would
     // reject every sale of this product outright the moment it's created this way.
-    if (form.minimumPrice.trim() && toCents(form.minimumPrice) > toCents(form.sellingPrice)) {
+    if (form.minimumPrice.trim() && toPriceCents(form.minimumPrice) > toPriceCents(form.sellingPrice)) {
       const message = "Minimum price can't be higher than the selling price";
       setError(message);
       showErrorToast(message);
@@ -283,11 +283,11 @@ export function ProductCreateModal({
         unitOfMeasure: form.unitOfMeasure ? form.unitOfMeasure : null,
         unitConfig,
         // Typed per the price unit (per kg); stored per base unit (per g) — shared/lib/product-units.ts.
-        buyingPriceCents: toCents(form.buyingPrice) / units.priceFactor,
-        sellingPriceCents: toCents(form.sellingPrice) / units.priceFactor,
-        wholesalePriceCents: form.wholesalePrice.trim() ? toCents(form.wholesalePrice) / units.priceFactor : null,
+        buyingPriceCents: toPriceCents(form.buyingPrice) / units.priceFactor,
+        sellingPriceCents: toPriceCents(form.sellingPrice) / units.priceFactor,
+        wholesalePriceCents: form.wholesalePrice.trim() ? toPriceCents(form.wholesalePrice) / units.priceFactor : null,
         wholesaleMinQuantity: Math.round((Number(form.wholesaleMinQuantity) || 0) * units.priceFactor),
-        minimumPriceCents: form.minimumPrice.trim() ? toCents(form.minimumPrice) / units.priceFactor : null,
+        minimumPriceCents: form.minimumPrice.trim() ? toPriceCents(form.minimumPrice) / units.priceFactor : null,
         // taxRate is no longer the calculation driver (see tax-calculation.ts) — kept in sync with
         // taxType purely for any old code/report still reading it directly, never dropped from the
         // schema outright.

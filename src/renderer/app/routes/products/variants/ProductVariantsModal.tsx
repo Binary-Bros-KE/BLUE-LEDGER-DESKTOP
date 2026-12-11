@@ -6,7 +6,7 @@ import { Field } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { fromCents, toCents } from "@renderer/shared/lib/money";
+import { fromCents, toCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { variantCombinations, variantLabel } from "@shared/lib/variants";
 import type { ProductListItem, VariantGroupView, VariantOption, VariantStockMode } from "@shared/types/product";
@@ -152,7 +152,7 @@ export function ProductVariantsModal({
             return {
               key: r.key,
               values,
-              priceCents: r.price.trim() ? toCents(r.price.trim()) : null,
+              priceCents: r.price.trim() ? toPriceCents(r.price.trim()) : null,
               sku: r.sku.trim() || null,
               barcode: r.barcode.trim() || null,
               active: r.on
@@ -179,7 +179,7 @@ export function ProductVariantsModal({
               productId: memberId,
               values,
               name: !memberId && r.name.trim() ? r.name.trim() : null,
-              sellingPriceCents: toCents(r.price.trim() || "0"),
+              sellingPriceCents: toPriceCents(r.price.trim() || "0"),
               barcode: r.barcode.trim() || null
             }
           ];
