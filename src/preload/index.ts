@@ -197,6 +197,15 @@ const api: BlueLedgerApi = {
     setManualLock: (locationId, locked) => invoke("working-hours:set-manual-lock", locationId, locked),
     getMyLockStatus: () => invoke("working-hours:get-my-lock-status")
   },
+  shifts: {
+    getMine: () => invoke("shift:get-mine"),
+    start: () => invoke("shift:start"),
+    end: (input) => invoke("shift:end", input),
+    mySummary: (shiftId) => invoke("shift:my-summary", shiftId),
+    list: (query) => invoke("shift:list", query),
+    get: (id) => invoke("shift:get", id),
+    reopen: (id) => invoke("shift:reopen", id)
+  },
   customer: {
     list: () => invoke("customer:list"),
     get: (id) => invoke("customer:get", id),

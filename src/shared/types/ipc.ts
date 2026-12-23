@@ -42,6 +42,7 @@ import type {
 import type { PaymentMethod } from "./payment-method";
 import type { WorkingHoursLockStatus } from "../lib/working-hours-lock";
 import type { WorkingHours, WorkingHoursStorefrontEntry } from "./working-hours";
+import type { MyShiftState, ShiftItem, ShiftList, ShiftSummary } from "./shift";
 import type {
   MainStoreAllocationSummary,
   MainStoreProductDetail,
@@ -724,6 +725,13 @@ export type IpcInvokeMap = {
     args: [];
     result: WorkingHoursLockStatus;
   };
+  "shift:get-mine": { args: []; result: MyShiftState };
+  "shift:start": { args: []; result: MyShiftState };
+  "shift:end": { args: [{ shiftId: string; finishedAt?: string | null }]; result: { state: MyShiftState; shift: ShiftItem; summary: ShiftSummary } };
+  "shift:my-summary": { args: [string]; result: { shift: ShiftItem; summary: ShiftSummary } };
+  "shift:list": { args: [{ from?: string; to?: string }?]; result: ShiftList };
+  "shift:get": { args: [string]; result: { shift: ShiftItem; summary: ShiftSummary } };
+  "shift:reopen": { args: [string]; result: ShiftItem };
   "customer:list": {
     args: [];
     result: Customer[];
@@ -2032,6 +2040,15 @@ export type BlueLedgerApi = {
       locked: boolean
     ) => Promise<IpcInvokeMap["working-hours:set-manual-lock"]["result"]>;
     getMyLockStatus: () => Promise<IpcInvokeMap["working-hours:get-my-lock-status"]["result"]>;
+  };
+  shifts: {
+    getMine: () => Promise<IpcInvokeMap["shift:get-mine"]["result"]>;
+    start: () => Promise<IpcInvokeMap["shift:start"]["result"]>;
+    end: (input: { shiftId: string; finishedAt?: string | null }) => Promise<IpcInvokeMap["shift:end"]["result"]>;
+    mySummary: (shiftId: string) => Promise<IpcInvokeMap["shift:my-summary"]["result"]>;
+    list: (query?: { from?: string; to?: string }) => Promise<IpcInvokeMap["shift:list"]["result"]>;
+    get: (id: string) => Promise<IpcInvokeMap["shift:get"]["result"]>;
+    reopen: (id: string) => Promise<IpcInvokeMap["shift:reopen"]["result"]>;
   };
   customer: {
     list: () => Promise<IpcInvokeMap["customer:list"]["result"]>;

@@ -13,6 +13,7 @@ import { ensureDefaultRoles, ensureSuperAdminRole } from "@main/services/role-se
 import { ensureTenantContext } from "@main/services/tenant-service";
 import { checkInWithServer } from "@main/services/license-service";
 import { checkDrift, syncCycle } from "@main/services/sync-engine";
+import { reportPendingShifts } from "@main/services/shift-service";
 import { checkForUpdates, isUpdateInstallInProgress } from "@main/services/update-service";
 import { createMainWindow } from "@main/windows/main-window";
 
@@ -130,12 +131,13 @@ export async function bootstrap(): Promise<void> {
   // live: a second install activated against an existing tenant couldn't log in (no employees
   // pulled yet) and had no way to know a pull was even coming.
   void checkInWithServer();
-  void syncCycle();
+  // Shifts recorded while offline go to the cloud after each sync cycle (its sales first).
+  void syncCycle().finally(() => void reportPendingShifts());
   void checkDrift();
   void checkForUpdates();
   setInterval(() => {
     void checkInWithServer();
-    void syncCycle();
+    void syncCycle().finally(() => void reportPendingShifts());
   }, SYNC_INTERVAL_MS);
   setInterval(() => void checkDrift(), SYNC_DRIFT_CHECK_INTERVAL_MS);
   setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);

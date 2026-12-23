@@ -4,6 +4,7 @@ import { CashierDashboard } from "@renderer/app/routes/dashboard/CashierDashboar
 import { ManagerDashboard } from "@renderer/app/routes/dashboard/ManagerDashboard";
 import { StorekeeperDashboard } from "@renderer/app/routes/dashboard/StorekeeperDashboard";
 import { TeamDashboard } from "@renderer/app/routes/dashboard/TeamDashboard";
+import { ShiftClockCard } from "@renderer/app/routes/shifts/ShiftClockCard";
 import { SuperAdminDashboard } from "@renderer/app/routes/dashboard/SuperAdminDashboard";
 
 function greeting(): string {
@@ -31,6 +32,9 @@ export function DashboardRoute(): React.JSX.Element {
         {greeting()}
         {firstName ? `, ${firstName}` : ""}
       </h1>
+
+      {/* Custom profile "shiftTracking": the running shift clock (nothing for anyone else). */}
+      <ShiftClockCard />
 
       {variant === "superAdmin" ? (
         <SuperAdminDashboard />

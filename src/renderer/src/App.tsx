@@ -1,8 +1,8 @@
 import { AfterSalesRoute } from "@renderer/app/routes/AfterSalesRoute";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@renderer/app/layouts/AppShell";
-import { canViewNavItem, HIDDEN_WITH_EXPENSE_APPROVALS, HIDDEN_WITH_ORDER_APPROVALS, navItemsByKey } from "@renderer/app/layouts/navigation";
+import { canViewNavItem, HIDDEN_WITH_EXPENSE_APPROVALS, HIDDEN_WITH_ORDER_APPROVALS, navItemsByKey, SHIFTS_ONLY } from "@renderer/app/layouts/navigation";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { AccessDeniedRoute } from "@renderer/app/routes/AccessDeniedRoute";
 import { ActivationRoute } from "@renderer/app/routes/ActivationRoute";
@@ -50,6 +50,9 @@ import { StorefrontsRoute } from "@renderer/app/routes/StorefrontsRoute";
 import { SuppliersRoute } from "@renderer/app/routes/SuppliersRoute";
 import { TransactionsRoute } from "@renderer/app/routes/TransactionsRoute";
 import { WorkingHoursBlockedRoute } from "@renderer/app/routes/WorkingHoursBlockedRoute";
+import { ShiftGateRoute } from "@renderer/app/routes/ShiftGateRoute";
+import { ShiftsRoute } from "@renderer/app/routes/ShiftsRoute";
+import { useShiftStore } from "@renderer/shared/stores/shift-store";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { useRelabeledScreens } from "@renderer/shared/hooks/use-relabel";
 import { useAppStore } from "@renderer/shared/stores/app-store";
@@ -66,6 +69,11 @@ export function App(): React.JSX.Element {
   const activeNavKey = useUiStore((state) => state.activeNavKey);
   const { can } = usePermissions();
   const [workingHoursLockStatus, setWorkingHoursLockStatus] = useState<WorkingHoursLockStatus | null>(null);
+  const shiftState = useShiftStore((state) => state.state);
+  const setShiftState = useShiftStore((state) => state.setState);
+  const [shiftChecked, setShiftChecked] = useState(false);
+  const shiftTracking = hasProfileFeature(context?.tenant.customProfiles, "shiftTracking");
+  const signedInEmployeeId = useAuthStore((state) => state.session?.employee.id ?? null);
   useRelabeledScreens();
 
   useEffect(() => {
@@ -103,6 +111,25 @@ export function App(): React.JSX.Element {
       clearInterval(interval);
     };
   }, [authStatus]);
+
+  // Custom profile "shiftTracking": the signed-in employee's shift, checked every minute (main
+  // shift-service.ts asks the cloud when it can, else answers from this PC's records).
+  const checkShift = useCallback(() => {
+    void window.blueLedger.shifts
+      .getMine()
+      .then((state) => setShiftState(state))
+      .catch(() => undefined)
+      .finally(() => setShiftChecked(true));
+  }, [setShiftState]);
+
+  useEffect(() => {
+    setShiftState(null);
+    setShiftChecked(false);
+    if (authStatus !== "authenticated" || !shiftTracking) return undefined;
+    checkShift();
+    const interval = setInterval(checkShift, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [authStatus, shiftTracking, signedInEmployeeId, checkShift, setShiftState]);
 
   if (!context || authStatus === "loading") {
     return (
@@ -144,10 +171,26 @@ export function App(): React.JSX.Element {
     return <WorkingHoursBlockedRoute reason={workingHoursLockStatus.reason} />;
   }
 
+  // Nothing opens until today's shift is started (a Super Admin is never asked: required = false).
+  if (shiftTracking && !shiftChecked) {
+    return <div className="h-screen w-full bg-sidebar" />;
+  }
+  if (shiftTracking && shiftState?.required && !(shiftState.current && !shiftState.current.endedAt)) {
+    return (
+      <ShiftGateRoute
+        state={shiftState}
+        firstName={useAuthStore.getState().session?.employee.firstName ?? ""}
+        onChanged={setShiftState}
+        onRefresh={checkShift}
+      />
+    );
+  }
+
   const activeItem = navItemsByKey[activeNavKey];
   const isDashboard = activeNavKey === "dashboard" || !activeItem;
   // A business running Customer Order Requests has no Checkout or Receipts, however they're reached.
   const hiddenByOrderApprovals =
+    (!shiftTracking && SHIFTS_ONLY.has(activeNavKey)) ||
     (hasProfileFeature(context?.tenant.customProfiles, "orderApprovals") && HIDDEN_WITH_ORDER_APPROVALS.has(activeNavKey)) ||
     (hasProfileFeature(context?.tenant.customProfiles, "expenseApprovals") && HIDDEN_WITH_EXPENSE_APPROVALS.has(activeNavKey));
   const hasAccess = !hiddenByOrderApprovals && (isDashboard || canViewNavItem(activeItem, can, hasProfileFeature(context?.tenant.customProfiles, "orderApprovals")));
@@ -248,6 +291,8 @@ export function App(): React.JSX.Element {
         <ImportRoute />
       ) : activeNavKey === "payments" ? (
         <PaymentsRoute />
+      ) : activeNavKey === "shifts" ? (
+        <ShiftsRoute />
       ) : (
         <PlaceholderRoute
           icon={activeItem.icon}

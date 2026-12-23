@@ -24,6 +24,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "-- Second per-document toggle alongside include_tax_breakdown: when 0, every render of this -- document (preview, PDF, print, sync, share link) strips ALL shop identity — business name, -- logo, address, phone, header/footer text, KRA PIN — down to a generic heading (\"CASH -- RECEIPT\"/\"INVOICE\"/\"QUOTATION\"). Defaults to 1 (today's behavior, unchanged). Same -- set-at-creation/editable-afterward/synced lifecycle as include_tax_breakdown — see that -- column's own comment above. ALTER TABLE sales ADD COLUMN include_business_info INTEGER NOT NULL DEFAULT 1; ALTER TABLE quotations ADD COLUMN include_business_info INTEGER NOT NULL DEFAULT 1;",
     "-- Written once by a successful activation (see license-service.ts's activateInstallation) — -- the permanent, never-reused ordinal the server assigned this device (Device.sequenceNumber). -- Null until activation completes; used as the per-device tag baked into every document -- number this device generates from then on (see document-number-service.ts), so two offline -- devices for the same tenant can never independently mint the same receipt/invoice/etc number. ALTER TABLE workstations ADD COLUMN device_sequence INTEGER;",
     ". If this amount doesn't cover everything, whichever invoices come first in the priority below get paid off first — the rest stay outstanding.",
+    "./expenses/ApproveExpenseModal",
     "./expenses/ExpenseCategoriesManagerModal",
     "./expenses/ExpenseFormModal",
     "./expenses/PendingExpensesSection",
@@ -40,6 +41,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "A sale only counts once money has actually changed hands: retail and wholesale sales are paid in full at checkout, so they always count; an invoice only counts once it has received at least one payment. An invoice nobody has paid anything toward yet is an open order, not a transaction — it won't appear in the Transactions list or any total on this page.",
     "A storefront's own on-hand stock below this level is flagged \"Low\" throughout Main Store. Tax Mode only matters for Standard (VAT) products — Exempted and Zero-Rated have no tax either way.",
     "ALTER TABLE expenses ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'; ALTER TABLE expenses ADD COLUMN approval_decided_by TEXT; ALTER TABLE expenses ADD COLUMN approval_decided_at TEXT; ALTER TABLE expenses ADD COLUMN approval_note TEXT;",
+    "ALTER TABLE expenses ADD COLUMN borrowed_before_cents INTEGER; ALTER TABLE expenses ADD COLUMN amount_after_cents INTEGER; ALTER TABLE expenses ADD COLUMN payment_message TEXT;",
     "ALTER TABLE expenses ADD COLUMN service_provider TEXT;",
     "Adjust quantities to the available amount (0 leaves a line off), or mark it sourced from another shop, before completing the invoice.",
     "All daily expenses",
@@ -280,6 +282,7 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     "View receipt",
     "View requisition",
     "View service",
+    "View shift summary",
     "What the Main Store can supply this storefront — its earmarked stock plus unallocated stock",
     "Where this line's stock is taken from — Main Store uses this storefront's earmarked stock first, then unallocated",
     "Wholesale invoices and credit sales.",
@@ -372,6 +375,10 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
       "\" (sourced from another shop) before saving this invoice."
     ],
     [
+      "Expenses recorded (",
+      ")"
+    ],
+    [
       "From Main Store: ",
       ""
     ],
@@ -386,6 +393,10 @@ export const SOFTWARE_PHRASES: SoftwarePhrases = {
     [
       "Invoice Date: ",
       ""
+    ],
+    [
+      "Invoices issued (",
+      ")"
     ],
     [
       "Main Store Allocation — ",

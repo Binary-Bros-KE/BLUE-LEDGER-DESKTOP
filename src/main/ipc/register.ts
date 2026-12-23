@@ -139,6 +139,7 @@ import {
   setManualLock,
   upsertWorkingHours
 } from "@main/services/working-hours-service";
+import * as shiftService from "@main/services/shift-service";
 import {
   generateDeliveryNotePdf,
   generateInvoicePdf,
@@ -873,6 +874,14 @@ export function registerIpcHandlers(): void {
     setManualLock(locationId, locked)
   );
   ipcMain.handle(ipcChannels.workingHoursGetMyLockStatus, () => getMyLockStatus());
+  // Shifts (custom profile "shiftTracking", services/shift-service.ts).
+  ipcMain.handle(ipcChannels.shiftGetMine, () => shiftService.getMyShiftState());
+  ipcMain.handle(ipcChannels.shiftStart, () => shiftService.startShift());
+  ipcMain.handle(ipcChannels.shiftEnd, (_event, input: { shiftId: string; finishedAt?: string | null }) => shiftService.endShift(input));
+  ipcMain.handle(ipcChannels.shiftMySummary, (_event, shiftId: string) => shiftService.getMyShiftSummary(shiftId));
+  ipcMain.handle(ipcChannels.shiftList, (_event, query?: { from?: string; to?: string }) => shiftService.listShifts(query ?? {}));
+  ipcMain.handle(ipcChannels.shiftGet, (_event, id: string) => shiftService.getShift(id));
+  ipcMain.handle(ipcChannels.shiftReopen, (_event, id: string) => shiftService.reopenShift(id));
   ipcMain.handle(ipcChannels.customerList, () => listCustomers());
   ipcMain.handle(ipcChannels.customerGet, (_event, id: string) => getCustomer(id));
   ipcMain.handle(ipcChannels.customerCreate, (_event, input: unknown) => createCustomer(input));

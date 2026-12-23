@@ -30,6 +30,7 @@ import {
   ShoppingCart,
   Store,
   Tag,
+  Timer,
   Truck,
   Tv,
   Users,
@@ -67,6 +68,9 @@ export const HIDDEN_WITH_ORDER_APPROVALS = new Set([
  * (and its approval), so Daily Expenses isn't shown. */
 export const HIDDEN_WITH_EXPENSE_APPROVALS = new Set(["local-purchases"]);
 
+/** Screens only a business with custom profile feature "shiftTracking" has (everyone sees their own shifts). */
+export const SHIFTS_ONLY = new Set(["shifts"]);
+
 /** The one visibility rule for a nav item — shared by Sidebar and App's route guard. */
 export function canViewNavItem(
   item: NavItem,
@@ -75,6 +79,7 @@ export function canViewNavItem(
 ): boolean {
   return (
     item.key === "after-sales" ||
+    item.key === "shifts" ||
     // Customer Order Requests live on the Invoices screen: anyone who places or fulfils orders.
     (orderApprovals && item.key === "invoices" && (can("order_requests", "view") || can("order_fulfilment", "view"))) ||
     can(item.permissionModule, "view") ||
@@ -407,6 +412,13 @@ export const navGroups: NavGroup[] = [
         description: "Process payroll & payslips",
         icon: WalletMinimal,
         permissionModule: "salaries"
+      },
+      {
+        key: "shifts",
+        label: "Shifts",
+        description: "Start and end of work, hours",
+        icon: Timer,
+        permissionModule: "dashboard"
       }
     ]
   },

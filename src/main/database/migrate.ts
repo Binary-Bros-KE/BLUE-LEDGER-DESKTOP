@@ -4044,6 +4044,34 @@ END;
     sql: `
     ALTER TABLE purchases ADD COLUMN credit_notes TEXT NOT NULL DEFAULT '[]';
   `
+  },
+  {
+    // Shifts (custom profile "shiftTracking", services/shift-service.ts): recorded here first so they
+    // work offline, then reported to SERVER (employee_shifts). Not a synced table: no outbox triggers.
+    // reported = 1 when the cloud has this exact state; cloud_id = the cloud's id for the same shift.
+    version: 134,
+    name: "employee_shifts",
+    sql: `
+    CREATE TABLE IF NOT EXISTS employee_shifts (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      employee_id TEXT NOT NULL,
+      shift_date TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      ended_at TEXT,
+      closed_late_at TEXT,
+      reopened_at TEXT,
+      reopened_by_name TEXT,
+      start_device TEXT,
+      end_device TEXT,
+      cloud_id TEXT,
+      reported INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (tenant_id, employee_id, shift_date)
+    );
+    CREATE INDEX IF NOT EXISTS idx_employee_shifts_reported ON employee_shifts(tenant_id, reported);
+  `
   }
 ] as const;
 

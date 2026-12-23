@@ -21,7 +21,7 @@ import { usePurchaseRequisitionAlertsStore } from "@renderer/shared/stores/purch
 import { useSubscriptionAlertsStore } from "@renderer/shared/stores/subscription-alerts-store";
 import { cn } from "@renderer/shared/lib/cn";
 import { smallLogoBoxClassName } from "@renderer/shared/lib/logo";
-import { canViewNavItem, HIDDEN_WITH_EXPENSE_APPROVALS, HIDDEN_WITH_ORDER_APPROVALS, navGroups, type NavItem } from "./navigation";
+import { canViewNavItem, HIDDEN_WITH_EXPENSE_APPROVALS, HIDDEN_WITH_ORDER_APPROVALS, navGroups, SHIFTS_ONLY, type NavItem } from "./navigation";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import { useOrderRequestAlertsStore } from "@renderer/shared/stores/order-request-alerts-store";
 
@@ -47,6 +47,7 @@ export function Sidebar(): React.JSX.Element {
   const newOnlineOrderCount = useOnlineOrderAlertsStore((state) => state.newCount);
   const orderApprovals = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "orderApprovals"));
   const expenseApprovals = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "expenseApprovals"));
+  const shiftTracking = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "shiftTracking"));
   const ordersNeedingMe = useOrderRequestAlertsStore((state) => state.needsMeCount);
   const templateId = useWebsiteStore((state) => state.templateId);
   const setTemplateId = useWebsiteStore((state) => state.setTemplateId);
@@ -73,13 +74,14 @@ export function Sidebar(): React.JSX.Element {
               canViewNavItem(item, can, orderApprovals) &&
               (!orderApprovals || !HIDDEN_WITH_ORDER_APPROVALS.has(item.key)) &&
               (!expenseApprovals || !HIDDEN_WITH_EXPENSE_APPROVALS.has(item.key)) &&
+              (shiftTracking || !SHIFTS_ONLY.has(item.key)) &&
               (!DROPSHIP_KEYS.has(item.key) || hasDropship) &&
               (!WEBSITE_KEYS.has(item.key) || ecommerceEnabled) &&
               (!TEMPLATE_ONLY[item.key] || (templateId !== null && TEMPLATE_ONLY[item.key]!.includes(templateId)))
           )
         }))
         .filter((group) => group.items.length > 0),
-    [can, hasDropship, ecommerceEnabled, templateId, orderApprovals, expenseApprovals]
+    [can, hasDropship, ecommerceEnabled, templateId, orderApprovals, expenseApprovals, shiftTracking]
   );
 
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
