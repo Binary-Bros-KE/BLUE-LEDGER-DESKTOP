@@ -1,4 +1,4 @@
-import { assertMayChangeStockByHand, hidesPurchaseMoves } from "@main/services/order-approvals-guard";
+import { assertMayChangeStockByHand, assertNotOutOfMainStore, hidesPurchaseMoves } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as dropshipRepository from "@main/database/repositories/dropship-repository";
@@ -266,6 +266,10 @@ export function recordStockTransfer(input: unknown): StockTransferResult {
     throw new Error("Transfers go through Goods Received, so every one has a receipt");
   }
   const parsed = stockTransferInputSchema.parse(input);
+  assertNotOutOfMainStore(
+    locationRepository.findLocationRowById(parsed.fromLocationId)?.location_type,
+    locationRepository.findLocationRowById(parsed.toLocationId)?.location_type
+  );
   const { tenantId } = getCurrentTenant();
   const performedBy = getCurrentEmployeeId();
   const transferId = `transfer_${randomUUID()}`;

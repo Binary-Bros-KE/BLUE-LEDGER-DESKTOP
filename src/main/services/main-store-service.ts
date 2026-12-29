@@ -1,4 +1,4 @@
-import { assertMayChangeStockByHand } from "@main/services/order-approvals-guard";
+import { assertMayChangeStockByHand, mainStoreOutViaRequestsOn } from "@main/services/order-approvals-guard";
 import { randomUUID } from "node:crypto";
 import { runInTransaction } from "@main/database/connection";
 import * as inventoryRepository from "@main/database/repositories/inventory-repository";
@@ -448,6 +448,8 @@ export function distributeMainStoreStockCore(params: {
 export function distributeFromMainStore(input: unknown): MainStoreProductDetail {
   requirePermission("stock_transfers", "create");
   assertMayChangeStockByHand();
+  // Custom profile feature: out of the Main Store only through a stock request or Goods Received.
+  if (mainStoreOutViaRequestsOn()) throw new Error("Stock leaves the Main Store through a stock request or Goods Received");
   const parsed: MainStoreTransferInput = mainStoreTransferSchema.parse(input);
   const { tenantId } = getCurrentTenant();
   const employeeId = getCurrentEmployeeId();

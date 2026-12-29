@@ -6,6 +6,8 @@ import { Modal } from "@renderer/shared/components/Modal";
 import { cn } from "@renderer/shared/lib/cn";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
+import { useAppStore } from "@renderer/shared/stores/app-store";
+import { hasProfileFeature } from "@shared/lib/custom-profiles";
 import type { MainStoreProductRow } from "@shared/types/main-store";
 
 type Mode = "receive" | "distribute" | "return" | "reallocate" | "damage" | "adjust";
@@ -29,6 +31,8 @@ export function MainStoreStockModal({
   onChanged: () => void;
 }): React.JSX.Element {
   const [mode, setMode] = useState<Mode>("receive");
+  // Custom profile feature: stock leaves the Main Store only through a stock request or Goods Received.
+  const mainStoreOutViaRequests = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "mainStoreOutViaRequests"));
   const [receiveTarget, setReceiveTarget] = useState<"main_store" | "storefront">("main_store");
 
   const [storefrontId, setStorefrontId] = useState("");
@@ -182,7 +186,7 @@ export function MainStoreStockModal({
       widthClassName="max-w-lg"
     >
       <div className="flex flex-wrap gap-1.5 rounded-lg border border-line bg-soft p-1">
-        {MODE_TABS.map((tab) => (
+        {MODE_TABS.filter((tab) => !(mainStoreOutViaRequests && tab.value === "distribute")).map((tab) => (
           <button
             key={tab.value}
             type="button"

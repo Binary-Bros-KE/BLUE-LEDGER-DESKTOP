@@ -61,6 +61,18 @@ export function hidesPurchaseMoves(): boolean {
   return !getCurrentIsSuperAdmin() && hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "superAdminPurchaseLedger");
 }
 
+/** Custom profile feature: the Main Store sends stock out only through a stock request or Goods
+ * Received (each with its own record). Mirrors SERVER's recordStockTransfer check. */
+export function mainStoreOutViaRequestsOn(): boolean {
+  return hasProfileFeature(tenantRepository.customProfileCodes(tenantRepository.findTenantRow()), "mainStoreOutViaRequests");
+}
+
+export function assertNotOutOfMainStore(fromLocationType: string | undefined, toLocationType: string | undefined): void {
+  if (mainStoreOutViaRequestsOn() && fromLocationType === "distribution_center" && toLocationType !== "distribution_center") {
+    throw new Error("Stock leaves the Main Store through a stock request or Goods Received, not a transfer");
+  }
+}
+
 export function assertMayRecordPayment(): void {
   if (!mayRecordInvoicePayments()) throw new Error("Only a Super Admin records payments on invoices at this business");
 }

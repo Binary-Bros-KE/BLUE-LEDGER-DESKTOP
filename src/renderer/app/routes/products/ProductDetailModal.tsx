@@ -101,6 +101,8 @@ export function ProductDetailModal({
   // Custom profile feature: transfers only through Goods Received, which always records a receipt.
   const receiptOnlyTransfers = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "receiptOnlyTransfers"));
   const canRecordTransfer = can("stock_transfers", "create") && !receiptOnlyTransfers;
+  // Custom profile feature: the Main Store is never a transfer source (stock requests / Goods Received).
+  const mainStoreOutViaRequests = useAppStore((state) => hasProfileFeature(state.context?.tenant.customProfiles, "mainStoreOutViaRequests"));
   const canRecordAny = canRecordMovement || canRecordTransfer;
   const canExport = can("inventory", "export");
 
@@ -467,7 +469,9 @@ export function ProductDetailModal({
                     onChange={(value) => updateTransferField("fromLocationId", value)}
                     options={[
                       { value: "", label: "Choose location" },
-                      ...locations.map((location) => ({ value: location.id, label: location.locationName }))
+                      ...locations
+                        .filter((location) => !(mainStoreOutViaRequests && location.locationType === "distribution_center"))
+                        .map((location) => ({ value: location.id, label: location.locationName }))
                     ]}
                   />
                   <SelectField
