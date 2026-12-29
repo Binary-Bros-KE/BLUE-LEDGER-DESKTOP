@@ -41,9 +41,9 @@ export function useShiftAlerts(): void {
         const news: Array<{ item: ShiftItem; title: string; body: string }> = [];
         for (const item of list.items) {
           if (!previous.has(item.id)) {
-            news.push({ item, title: `🟢 ${item.employeeName} started shift`, body: `Started ${clockTime(item.startedAt)}` });
+            news.push({ item, title: "🟢 SHIFT STARTED", body: `${item.employeeName} started at ${clockTime(item.startedAt)}` });
           } else if (item.endedAt && !previous.get(item.id)) {
-            news.push({ item, title: `🔴 ${item.employeeName} ended shift · ${hoursLabel(item.minutes)}`, body: `${clockTime(item.startedAt)} – ${clockTime(item.endedAt)}` });
+            news.push({ item, title: "🔴 SHIFT ENDED", body: `${item.employeeName} ended · ${hoursLabel(item.minutes)} · ${clockTime(item.startedAt)} – ${clockTime(item.endedAt)}` });
           }
         }
         if (news.length === 0) return;
