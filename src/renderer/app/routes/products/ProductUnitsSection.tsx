@@ -55,6 +55,16 @@ export function useProductUnits(initial: { unitOfMeasure: string | null; unitCon
     return { baseUnit: nextBase, ratio };
   }
 
+  /** Replaces everything with a saved product's units (a catalogue pick on Create Product). */
+  function load(unitOfMeasure: string | null, next: ProductUnitConfig | null): void {
+    setKind(next?.kind === "pack" ? "pack" : next?.kind === "measure" ? (MEASURE_FAMILIES.find((f) => f.base === unitOfMeasure)?.key ?? "") : "");
+    setPackRows(
+      next?.kind === "pack" ? next.units.map((u) => ({ code: u.code, factor: String(u.factor), price: u.priceCents === null ? "" : String(u.priceCents / 100) })) : []
+    );
+    setPackDefaultUnit(next?.kind === "pack" ? next.defaultSaleUnit : null);
+    setConversionNotice(null);
+  }
+
   /** What's in the form as a unit config; a string is what's wrong with it. */
   function buildConfig(): ProductUnitConfig | null | string {
     if (family) {
@@ -89,6 +99,7 @@ export function useProductUnits(initial: { unitOfMeasure: string | null; unitCon
     setPackDefaultUnit,
     conversionNotice,
     changeKind,
+    load,
     buildConfig
   };
 }

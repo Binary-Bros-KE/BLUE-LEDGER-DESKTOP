@@ -425,6 +425,8 @@ export const ipcChannels = {
   orderRequestTeamDashboard: "order-request:team-dashboard",
   orderRequestRecentDecisions: "order-request:recent-decisions",
   exchangeRateLatest: "exchange-rate:latest",
+  catalogueSearch: "catalogue:search",
+  catalogueDownloadImage: "catalogue:download-image",
   orderRequestComments: "order-request:comments",
   orderRequestAddComment: "order-request:add-comment",
   orderRequestColleagues: "order-request:colleagues",

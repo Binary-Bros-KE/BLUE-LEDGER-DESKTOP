@@ -143,6 +143,7 @@ import type {
 } from "./import";
 import type { ShareDocumentEntity } from "./share";
 import type { CheckoutLayout } from "./checkout-layout";
+import type { CatalogueProduct } from "./catalogue";
 import type { CustomerStatementViewModel } from "./statement";
 import type { SupplierStatementViewModel } from "./supplier-statement";
 
@@ -168,6 +169,8 @@ export type IpcInvokeMap = {
   "order-request:team-dashboard": { args: []; result: TeamDashboard };
   "order-request:recent-decisions": { args: []; result: CloudApprovalDecision[] };
   "exchange-rate:latest": { args: []; result: { rate: number; rateDate: string } | null };
+  "catalogue:search": { args: [query: string]; result: CatalogueProduct[] };
+  "catalogue:download-image": { args: [url: string]; result: string | null };
   "order-request:comments": { args: [string]; result: OrderComment[] };
   "order-request:add-comment": { args: [string, string, string[]]; result: OrderComment[] };
   "order-request:colleagues": { args: []; result: Colleague[] };
@@ -2558,6 +2561,12 @@ export type BlueLedgerApi = {
   /** Today's USD → KES rate for purchase forms (last known when offline). */
   exchangeRate: {
     latest: () => Promise<{ rate: number; rateDate: string } | null>;
+  };
+  /** The shared product catalogue (SERVER lib/product-catalogue.ts) for Create Product; needs internet. */
+  catalogue: {
+    search: (query: string) => Promise<CatalogueProduct[]>;
+    /** Saves a catalogue photo as a product image; null when it can't be fetched. */
+    downloadImage: (url: string) => Promise<string | null>;
   };
   orderRequest: {
     list: (status?: OrderRequestStatus, paymentRange?: PaymentDateRange) => Promise<OrderRequestListItem[]>;

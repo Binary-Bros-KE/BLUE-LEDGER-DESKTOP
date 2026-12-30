@@ -2,7 +2,10 @@ import { useMayChangeStockByHand } from "@renderer/shared/hooks/use-may-change-s
 import { BrandField } from "@renderer/shared/components/BrandField";
 import { ProductUnitsSection, useProductUnits } from "./ProductUnitsSection";
 import { useEffect, useMemo, useState } from "react";
-import { ImagePlus, Loader2, Package, Plus, X } from "lucide-react";
+import { Globe, ImagePlus, Loader2, Package, Plus, X } from "lucide-react";
+import { CatalogueSearch } from "./CatalogueSearch";
+import { displayPriceCents } from "@shared/lib/product-units";
+import type { CatalogueProduct } from "@shared/types/catalogue";
 import { Button } from "@renderer/shared/components/Button";
 import { CheckboxField, Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
@@ -10,7 +13,7 @@ import { QuickCreateCategoryModal } from "@renderer/shared/components/QuickCreat
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { getDashboardVariant } from "@renderer/shared/lib/dashboard-role";
 import { getErrorMessage } from "@renderer/shared/lib/errors";
-import { toCents, toPriceCents } from "@renderer/shared/lib/money";
+import { fromCents, toCents, toPriceCents } from "@renderer/shared/lib/money";
 import { showErrorToast, showSuccessToast } from "@renderer/shared/lib/toast";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { hasProfileFeature } from "@shared/lib/custom-profiles";
@@ -137,6 +140,8 @@ export function ProductCreateModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quickCreateCategoryOpen, setQuickCreateCategoryOpen] = useState(false);
+  // The shared-catalogue product this one was filled from (see CatalogueSearch).
+  const [picked, setPicked] = useState<CatalogueProduct | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -148,6 +153,8 @@ export function ProductCreateModal({
     });
     setOpeningStock({});
     setError(null);
+    setPicked(null);
+    units.load(null, null);
     // Shows the SKU this product will most likely get; the service mints the real one on save.
     void window.blueLedger.product.nextSku().then((sku) => {
       setForm((prev) => (prev.sku === "" ? { ...prev, sku } : prev));
@@ -225,6 +232,50 @@ export function ProductCreateModal({
       wholesaleMinQuantity: scaleCount(prev.wholesaleMinQuantity),
       reorderLevel: scaleCount(prev.reorderLevel)
     }));
+  }
+
+  /** Fills the form from a catalogue product the way an edit loads a saved one (prices per the price
+   * unit). Stock, where it's sold and the stock settings stay as they are: never copied. */
+  function fillFromCatalogue(product: CatalogueProduct): void {
+    units.load(product.unitOfMeasure, product.unitConfig);
+    const priceText = (cents: number) => (cents > 0 ? fromCents(displayPriceCents(cents, product.unitConfig)) : "");
+    const selling = priceText(product.sellingPriceCents);
+    const buying = priceText(product.buyingPriceCents);
+    const category = product.categoryName ? categories.find((c) => c.name.toLowerCase() === product.categoryName!.toLowerCase()) : undefined;
+    setPriceFollowing(initialPriceFollowing(buying, selling, strictMp));
+    setForm((prev) => ({
+      ...prev,
+      name: product.name,
+      barcode: product.barcode ?? "",
+      brand: product.brand ?? "",
+      description: product.description ?? "",
+      categoryId: category?.id ?? "",
+      unitOfMeasure: product.unitOfMeasure ?? "",
+      sellingPrice: selling,
+      buyingPrice: buying,
+      wholesalePrice: "",
+      minimumPrice: "",
+      taxType: (TAX_TYPE_OPTIONS.some((option) => option.value === product.taxType) ? product.taxType : "vat") as ProductTaxType,
+      taxMode: product.pricesTaxInclusive === null ? "inherit" : product.pricesTaxInclusive ? "inclusive" : "exclusive",
+      imagePath: null
+    }));
+    setPicked(product);
+    if (product.image) {
+      setImageBusy(true);
+      void window.blueLedger.catalogue
+        .downloadImage(product.image.url)
+        .then((relativePath) => {
+          if (relativePath) setForm((prev) => (prev.imagePath === null ? { ...prev, imagePath: relativePath } : prev));
+        })
+        .finally(() => setImageBusy(false));
+    }
+  }
+
+  function clearCatalogue(): void {
+    setPicked(null);
+    units.load(null, null);
+    setPriceFollowing(null);
+    setForm((prev) => ({ ...emptyForm(), sku: prev.sku, storefrontId: prev.storefrontId }));
   }
 
   async function handlePickImage(): Promise<void> {
@@ -331,6 +382,25 @@ export function ProductCreateModal({
             {error}
           </div>
         )}
+
+        <div className="mb-5">
+          {picked ? (
+            <div className="flex items-start gap-2 rounded-lg border border-accent/25 bg-accent/5 px-3 py-2.5 text-xs font-semibold text-ink">
+              <Globe className="mt-0.5 size-4 flex-none text-accent" aria-hidden="true" />
+              <span className="flex-1">
+                Filled from the catalogue. The prices are what shops usually charge and pay: check them, and enter your own stock.
+                {picked.categoryName && !categories.some((c) => c.name.toLowerCase() === picked.categoryName!.toLowerCase()) && (
+                  <> Its category &ldquo;{picked.categoryName}&rdquo; isn&apos;t one of yours yet: add it with New Category if you want it.</>
+                )}
+              </span>
+              <button type="button" onClick={clearCatalogue} className="flex-none cursor-pointer font-extrabold text-accent hover:underline">
+                Clear
+              </button>
+            </div>
+          ) : (
+            <CatalogueSearch onPick={fillFromCatalogue} />
+          )}
+        </div>
 
         <div className="flex items-center gap-4">
           <div className="relative grid size-20 flex-none place-items-center overflow-hidden rounded-lg border border-line bg-soft">

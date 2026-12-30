@@ -513,6 +513,10 @@ const api: BlueLedgerApi = {
   exchangeRate: {
     latest: () => invoke("exchange-rate:latest")
   },
+  catalogue: {
+    search: (query) => invoke("catalogue:search", query),
+    downloadImage: (url) => invoke("catalogue:download-image", url)
+  },
   orderRequest: {
     list: (status, paymentRange) => invoke("order-request:list", status, paymentRange),
     get: (id) => invoke("order-request:get", id),

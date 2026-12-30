@@ -195,6 +195,7 @@ import { exportReportToExcel, exportReportToPdf } from "@main/services/report-ex
 import { createStockReceipt, getStockReceipt, listStockReceipts } from "@main/services/stock-receipt-service";
 import { assertMayExport, receiptsNeedApproval } from "@main/services/order-approvals-guard";
 import { latestUsdRate } from "@main/services/exchange-rate-service";
+import { downloadCatalogueImage, searchCatalogue } from "@main/services/catalogue-service";
 import {
   approveStockRequest,
   createStockRequest,
@@ -1335,6 +1336,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.orderRequestTeamDashboard, () => teamDashboard());
   ipcMain.handle(ipcChannels.orderRequestRecentDecisions, () => recentApprovalDecisions());
   ipcMain.handle(ipcChannels.exchangeRateLatest, () => latestUsdRate());
+  ipcMain.handle(ipcChannels.catalogueSearch, (_event, query: string) => searchCatalogue(String(query ?? "").slice(0, 100)));
+  ipcMain.handle(ipcChannels.catalogueDownloadImage, (_event, url: string) => downloadCatalogueImage(String(url ?? "")));
   ipcMain.handle(ipcChannels.orderRequestComments, (_event, id: string) => listOrderComments(id));
   ipcMain.handle(ipcChannels.orderRequestAddComment, (_event, id: string, body: string, mentionedIds: string[]) => addOrderComment(id, body, mentionedIds));
   ipcMain.handle(ipcChannels.orderRequestColleagues, () => listColleagues());

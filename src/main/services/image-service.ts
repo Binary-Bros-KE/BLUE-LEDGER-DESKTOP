@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, isAbsolute, join } from "node:path";
 import electron from "electron";
@@ -161,6 +161,24 @@ function createManagedImageStore(options: {
     return toManagedRelativePath(filename);
   }
 
+  /** Saves an image fetched from a web link (a shared-catalogue photo) the same way pickAndStore
+   * saves a picked file. Throws when it can't be fetched or isn't a supported image. */
+  async function storeFromUrl(url: string): Promise<string> {
+    if (!/^https:\/\//i.test(url)) throw new Error("Only https image links can be saved");
+    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error("The image couldn't be downloaded");
+    const type = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    const ext = Object.entries(MIME_BY_EXTENSION).find(([extension, mime]) => mime === type && allowedExtensions.has(extension))?.[0];
+    if (!ext) throw new Error("Unsupported image type");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > maxBytes) throw new Error("Image is too large");
+    const destDir = getManagedDir();
+    mkdirSync(destDir, { recursive: true });
+    const filename = `${randomUUID()}${ext}`;
+    writeFileSync(join(destDir, filename), bytes);
+    return toManagedRelativePath(filename);
+  }
+
   async function pickAndStore(): Promise<string | null> {
     const result = await dialog.showOpenDialog({
       title: options.dialogTitle,
@@ -224,7 +242,7 @@ function createManagedImageStore(options: {
     }
   }
 
-  return { pickAndStore, readPreview, remove, finalize };
+  return { pickAndStore, storeFromUrl, readPreview, remove, finalize };
 }
 
 const productImageStore = createManagedImageStore({
@@ -236,6 +254,8 @@ const productImageStore = createManagedImageStore({
 export const pickAndStoreProductImage = productImageStore.pickAndStore;
 /** Reads a previously-stored managed product image (relative path) for renderer preview. */
 export const readManagedProductImagePreview = productImageStore.readPreview;
+/** Downloads an image link into managed storage (a shared-catalogue photo). Returns the relative path. */
+export const downloadProductImage = productImageStore.storeFromUrl;
 /** Removes a managed product image from disk. Safe to call even if the file no longer exists. */
 export const deleteManagedProductImage = productImageStore.remove;
 /** Renames a just-picked product image to be named after the product's own id — see finalize's own doc comment. */
