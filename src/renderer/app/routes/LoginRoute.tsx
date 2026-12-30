@@ -181,7 +181,7 @@ export function LoginRoute(): React.JSX.Element {
             {balanceReminder && (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-xs font-bold text-warning">
                 <AlertTriangle className="mt-0.5 size-4 flex-none" aria-hidden="true" />
-                <span>{paymentDueReminderText(balanceReminder, (cents) => `${context?.tenant.currency ?? ""} ${formatCents(cents)}`)}</span>
+                <span>{paymentDueReminderText(balanceReminder, context?.tenant.subscriptionType === "monthly")}</span>
               </div>
             )}
 

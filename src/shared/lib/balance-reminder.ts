@@ -40,9 +40,19 @@ export function computeBalanceReminder(
   return { dueDate: nextDueDate, daysUntilDue, balanceCents, priceCents: price, shortByCents: price - balanceCents };
 }
 
-/** The reminder's sentence; `money` formats cents with the currency. */
-export function paymentDueReminderText(reminder: BalanceReminder, money: (cents: number) => string): string {
-  const when = `in ${reminder.daysUntilDue} day${reminder.daysUntilDue === 1 ? "" : "s"}`;
+function dueIn(reminder: BalanceReminder): string {
+  return `in ${reminder.daysUntilDue} day${reminder.daysUntilDue === 1 ? "" : "s"}`;
+}
+
+/** The reminder as every employee sees it (login screen, in-app notice): NEVER an amount, since
+ * staff must not learn what the business pays Blue Ledger; the figures are on Payments only. */
+export function paymentDueReminderText(reminder: BalanceReminder, monthly: boolean): string {
+  return `Your ${monthly ? "monthly subscription" : "yearly maintenance fee"} is due ${dueIn(reminder)}. Please pay to avoid any inconvenience.`;
+}
+
+/** The reminder with its amounts, for the Payments page only; `money` formats cents with the currency. */
+export function paymentDueReminderDetail(reminder: BalanceReminder, money: (cents: number) => string): string {
+  const when = dueIn(reminder);
   return reminder.balanceCents > 0
     ? `Your balance won't cover the ${money(reminder.priceCents)} payment due ${when}. Top up at least ${money(reminder.shortByCents)}.`
     : `Your Blue Ledger payment of ${money(reminder.priceCents)} is due ${when}. Please pay to avoid any inconvenience.`;

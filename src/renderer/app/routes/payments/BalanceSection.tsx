@@ -6,7 +6,7 @@ import { PayNowModal } from "@renderer/shared/components/PayNowModal";
 import { cn } from "@renderer/shared/lib/cn";
 import { formatCents } from "@renderer/shared/lib/money";
 import { useAppStore } from "@renderer/shared/stores/app-store";
-import { computeBalanceReminder, paymentDueReminderText } from "@shared/lib/balance-reminder";
+import { computeBalanceReminder, paymentDueReminderDetail } from "@shared/lib/balance-reminder";
 import type { WalletEntry, WalletSummary } from "@shared/types/subscription-payment";
 
 const KIND_LABEL: Record<string, string> = { TOPUP: "Top-up", DEDUCTION: "Paid", ADJUSTMENT: "Adjustment" };
@@ -115,7 +115,7 @@ export function BalanceSection({ onChanged }: { onChanged: () => void }): React.
           {reminder && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-xs font-bold text-ink">
               <AlertTriangle className="mt-0.5 size-4 flex-none text-warning" aria-hidden="true" />
-              {paymentDueReminderText(reminder, (cents) => `${wallet.currency} ${formatCents(cents)}`)}
+              {paymentDueReminderDetail(reminder, (cents) => `${wallet.currency} ${formatCents(cents)}`)}
             </div>
           )}
 
