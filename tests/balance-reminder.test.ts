@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeBalanceReminder } from "../src/shared/lib/balance-reminder.ts";
+import { computeBalanceReminder, paymentDueReminderText } from "../src/shared/lib/balance-reminder.ts";
 
 const now = new Date("2026-11-26T10:00:00");
 const due = "2026-12-01T00:00:00";
@@ -21,9 +21,14 @@ test("nothing when the balance covers it, or more than a week out", () => {
   assert.equal(computeBalanceReminder(base, new Date("2026-11-20T10:00:00")), null);
 });
 
-test("a business that never topped up keeps its old warnings only", () => {
-  assert.equal(computeBalanceReminder({ ...base, walletBalanceCents: 0 }, now), null);
-  assert.equal(computeBalanceReminder({ ...base, walletBalanceCents: null }, now), null);
+test("a business with no balance is reminded of the whole payment", () => {
+  const reminder = computeBalanceReminder({ ...base, walletBalanceCents: 0 }, now);
+  assert.equal(reminder?.shortByCents, 150_000);
+  assert.equal(computeBalanceReminder({ ...base, walletBalanceCents: null }, now)?.balanceCents, 0);
+  assert.equal(
+    paymentDueReminderText(reminder!, (cents) => `KES ${cents / 100}`),
+    "Your Blue Ledger payment of KES 1500 is due in 5 days. Please pay to avoid any inconvenience."
+  );
 });
 
 test("nothing during a trial, once overdue, or without a recurring price", () => {

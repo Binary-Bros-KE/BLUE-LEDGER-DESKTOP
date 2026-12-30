@@ -5,7 +5,7 @@ import { Field } from "@renderer/shared/components/form-fields";
 import { useAppStore } from "@renderer/shared/stores/app-store";
 import { useAuthStore } from "@renderer/shared/stores/auth-store";
 import { computeGraceStatus } from "@shared/lib/grace-period";
-import { computeBalanceReminder } from "@shared/lib/balance-reminder";
+import { computeBalanceReminder, paymentDueReminderText } from "@shared/lib/balance-reminder";
 import { formatCents } from "@renderer/shared/lib/money";
 
 const PUNCH_COUNT = 3;
@@ -33,8 +33,8 @@ export function LoginRoute(): React.JSX.Element {
     ? computeGraceStatus(context.tenant.nextDueDate, context.tenant.subscriptionType, context.tenant.licenseStatus)
     : { state: "current" as const };
 
-  // Prepaid balance short of the next payment (shared/lib/balance-reminder.ts) — from the cached
-  // check-in, so it shows offline too. Only for a business that has topped up before.
+  // A payment due within a week that the prepaid balance doesn't cover (shared/lib/balance-reminder.ts)
+  // — from the cached check-in, so it shows offline too.
   const balanceReminder = context && grace.state === "current" ? computeBalanceReminder(context.tenant) : null;
 
   // The exact overdue-period count, for a specific "you have N overdue invoices" message instead
@@ -181,11 +181,7 @@ export function LoginRoute(): React.JSX.Element {
             {balanceReminder && (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-xs font-bold text-warning">
                 <AlertTriangle className="mt-0.5 size-4 flex-none" aria-hidden="true" />
-                <span>
-                  Your balance won't cover the payment due in {balanceReminder.daysUntilDue} day
-                  {balanceReminder.daysUntilDue === 1 ? "" : "s"}. Top up at least {context?.tenant.currency}{" "}
-                  {formatCents(balanceReminder.shortByCents)} from Payments.
-                </span>
+                <span>{paymentDueReminderText(balanceReminder, (cents) => `${context?.tenant.currency ?? ""} ${formatCents(cents)}`)}</span>
               </div>
             )}
 

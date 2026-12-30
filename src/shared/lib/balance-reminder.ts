@@ -13,13 +13,12 @@ export type BalanceReminder = {
 };
 
 /**
- * "Your balance won't cover the next payment" — the prepaid balance (SERVER subscription-wallet-
- * service.ts) pays each period automatically on its due date, so the only thing worth saying ahead of
- * time is when it won't be enough. Pure, from the last check-in's cached fields, so it works offline.
- *
- * Only for a business that has topped up (a balance above zero): one that never uses the balance keeps
- * exactly the warnings it always had. Nothing during a trial, nothing once it's overdue (the grace
- * warning in shared/lib/grace-period.ts takes over), nothing more than BALANCE_REMINDER_DAYS ahead.
+ * "Your payment is due in N days" — within BALANCE_REMINDER_DAYS of the due date, unless the prepaid
+ * balance (SERVER subscription-wallet-service.ts, which pays each period automatically on its due
+ * date) already covers it. A business with no balance is reminded of the whole payment, one with a
+ * short balance of what it still needs (paymentDueReminderText). Pure, from the last check-in's
+ * cached fields, so it works offline. Nothing during a trial, nothing once it's overdue (the grace
+ * warning in shared/lib/grace-period.ts takes over).
  */
 export function computeBalanceReminder(
   tenant: {
@@ -31,11 +30,20 @@ export function computeBalanceReminder(
   now: Date = new Date()
 ): BalanceReminder | null {
   const { nextDueDate, walletBalanceCents: balance, pricePerPeriodCents: price } = tenant;
-  if (tenant.licenseStatus === "trial" || !nextDueDate || balance === null || balance <= 0 || !price || price <= 0) return null;
-  if (balance >= price) return null;
+  if (tenant.licenseStatus === "trial" || !nextDueDate || !price || price <= 0) return null;
+  const balanceCents = Math.max(balance ?? 0, 0);
+  if (balanceCents >= price) return null;
   const msUntilDue = new Date(nextDueDate).getTime() - now.getTime();
   if (msUntilDue <= 0) return null;
   const daysUntilDue = Math.ceil(msUntilDue / MS_PER_DAY);
   if (daysUntilDue > BALANCE_REMINDER_DAYS) return null;
-  return { dueDate: nextDueDate, daysUntilDue, balanceCents: balance, priceCents: price, shortByCents: price - balance };
+  return { dueDate: nextDueDate, daysUntilDue, balanceCents, priceCents: price, shortByCents: price - balanceCents };
+}
+
+/** The reminder's sentence; `money` formats cents with the currency. */
+export function paymentDueReminderText(reminder: BalanceReminder, money: (cents: number) => string): string {
+  const when = `in ${reminder.daysUntilDue} day${reminder.daysUntilDue === 1 ? "" : "s"}`;
+  return reminder.balanceCents > 0
+    ? `Your balance won't cover the ${money(reminder.priceCents)} payment due ${when}. Top up at least ${money(reminder.shortByCents)}.`
+    : `Your Blue Ledger payment of ${money(reminder.priceCents)} is due ${when}. Please pay to avoid any inconvenience.`;
 }
