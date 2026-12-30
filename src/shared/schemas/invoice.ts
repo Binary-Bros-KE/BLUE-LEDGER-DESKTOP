@@ -92,7 +92,11 @@ export const recordPaymentSchema = z.object({
   paymentMethodId: z.string().trim().min(1, "Select a payment method"),
   amountCents: z.coerce.number().int().positive("Amount must be greater than 0"),
   reference: optionalText(120),
-  notes: optionalText(500)
+  notes: optionalText(500),
+  /** Withholding VAT the customer kept (shared/lib/withholding-vat.ts); absent = worked out for a
+   * withholding customer, 0 = none. */
+  withheldVatCents: z.coerce.number().int().min(0).optional(),
+  withholdingCertificate: optionalText(100)
 });
 
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;

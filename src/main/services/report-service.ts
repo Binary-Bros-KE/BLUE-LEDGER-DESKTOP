@@ -1,5 +1,6 @@
 import { isSupplierHidden } from "@main/services/supplier-service";
 import { mpesaStatusForCode, parseMpesaVerifications } from "@shared/lib/mpesa-verification";
+import { isWithholdingPayment } from "@shared/lib/withholding-vat";
 import * as locationRepository from "@main/database/repositories/location-repository";
 import * as purchaseRepository from "@main/database/repositories/purchase-repository";
 import * as reportRepository from "@main/database/repositories/report-repository";
@@ -802,6 +803,8 @@ export function getPaymentTransactions(input: unknown): PaymentTransactionRow[] 
 
     if (row.invoice_number !== null) {
       for (const payment of parseSalePaymentsJson(row.payments)) {
+        // Withholding VAT is no money moving (shared/lib/withholding-vat.ts).
+        if (isWithholdingPayment(payment)) continue;
         results.push({
           id: `${row.id}:${payment.id}`,
           transactionCode: payment.reference ?? row.invoice_number ?? row.id,
@@ -878,6 +881,8 @@ export function getPaymentTransactions(input: unknown): PaymentTransactionRow[] 
   );
   for (const row of cancellationRows) {
     for (const payment of parseSalePaymentsJson(row.payments)) {
+      // The customer never paid the withheld VAT to the shop, so none of it is refunded.
+      if (isWithholdingPayment(payment)) continue;
       results.push({
         id: `${row.id}:${payment.id}`,
         transactionCode: payment.reference ?? row.invoice_number ?? row.sale_id,

@@ -40,6 +40,7 @@ import { getCurrentTenant } from "@main/services/tenant-service";
 import type { NotesSection } from "@shared/lib/document-sections";
 import { computePaymentStatus } from "@shared/lib/invoice";
 import { isRepeatPayment } from "@shared/lib/repeat-payment";
+import { hasWithholding, isWithholdingPayment, WITHHOLDING_VAT_METHOD_ID, WITHHOLDING_VAT_METHOD_NAME, withholdingVatCents } from "@shared/lib/withholding-vat";
 import { optionalText } from "@shared/schemas/common";
 import {
   createInvoiceSchema,
@@ -57,6 +58,15 @@ const markPaidSchema = z.object({
   reference: optionalText(120),
   notes: optionalText(500)
 });
+
+/** Withholding VAT still to be taken on an invoice (shared/lib/withholding-vat.ts): 0 unless its
+ * customer withholds and none has been taken yet. */
+export function suggestedWithholdingCents(row: SaleRow, tenantId: string): number {
+  if (!row.customer_id || hasWithholding(JSON.parse(row.payments))) return 0;
+  const customer = customerRepository.findCustomerRowById(row.customer_id);
+  if (!customer || customer.tenant_id !== tenantId || customer.withholds_vat !== 1) return 0;
+  return withholdingVatCents(row.tax_amount_cents, getCurrentTenant().vatRatePercent, row.balance_due_cents);
+}
 
 function generateInvoiceNumber(tenantId: string): string {
   return generateDocumentNumber({
@@ -107,7 +117,16 @@ export function requireInvoiceRow(id: string, tenantId: string): SaleRow {
 function applyPayment(
   tenantId: string,
   saleId: string,
-  payment: { paymentMethodId: string; amountCents: number; reference: string | null; notes: string | null }
+  payment: {
+    paymentMethodId: string;
+    amountCents: number;
+    reference: string | null;
+    notes: string | null;
+    /** Withholding VAT kept with this payment; undefined = the customer's 2% when they withhold, as
+     * much as fits beside the cash (shared/lib/withholding-vat.ts). */
+    withheldVatCents?: number | undefined;
+    withholdingCertificate?: string | null | undefined;
+  }
 ): Sale {
   const employeeId = getCurrentEmployeeId();
   if (!employeeId) {
@@ -128,9 +147,17 @@ function applyPayment(
   if (row.balance_due_cents <= 0) {
     throw new Error("This invoice is already fully paid");
   }
-  if (payment.amountCents > row.balance_due_cents) {
+  const suggested = suggestedWithholdingCents(row, tenantId);
+  const withheldCents =
+    payment.withheldVatCents === undefined ? Math.min(suggested, Math.max(0, row.balance_due_cents - payment.amountCents)) : payment.withheldVatCents;
+  if (withheldCents > 0 && suggested === 0) {
+    throw new Error("This customer isn't set to withhold VAT, or it was already taken on this invoice");
+  }
+  if (payment.amountCents + withheldCents > row.balance_due_cents) {
     throw new Error(
-      `Amount exceeds the outstanding balance of ${(row.balance_due_cents / 100).toFixed(2)}`
+      withheldCents > 0
+        ? `The payment and the withholding VAT together exceed the outstanding balance of ${(row.balance_due_cents / 100).toFixed(2)}`
+        : `Amount exceeds the outstanding balance of ${(row.balance_due_cents / 100).toFixed(2)}`
     );
   }
 
@@ -152,7 +179,22 @@ function applyPayment(
     receivedAt: now,
     notes: payment.notes
   };
-  const payments = [...existingPayments, newPayment];
+  // Withheld VAT settles its share of the invoice as its own entry, never as money received.
+  const withholdingEntry: SalePayment | null =
+    withheldCents > 0
+      ? {
+          id: `${newPayment.id}_wht`,
+          paymentMethodId: WITHHOLDING_VAT_METHOD_ID,
+          paymentMethodName: WITHHOLDING_VAT_METHOD_NAME,
+          amountCents: withheldCents,
+          reference: payment.withholdingCertificate || null,
+          receivedBy: employeeId,
+          receivedByName,
+          receivedAt: now,
+          notes: null
+        }
+      : null;
+  const payments = [...existingPayments, ...(withholdingEntry ? [withholdingEntry] : []), newPayment];
 
   const amountPaidCents = payments.reduce((sum, entry) => sum + entry.amountCents, 0);
   // Credit notes already took their share off what's owed (shared/lib/credit-note.ts).
@@ -578,15 +620,41 @@ export function markInvoicePaid(saleId: string, input: unknown): Sale {
   const row = requireInvoiceRow(saleId, tenantId);
   assertStrictVerification(row.location_id, input);
 
+  // A withholding customer pays the balance less the 2% they keep, recorded with it.
+  const withheld = suggestedWithholdingCents(row, tenantId);
   return stampSaleVerifications(
     applyPayment(tenantId, saleId, {
       paymentMethodId: parsed.paymentMethodId,
-      amountCents: row.balance_due_cents,
+      amountCents: row.balance_due_cents - withheld,
       reference: parsed.reference,
-      notes: parsed.notes
+      notes: parsed.notes,
+      withheldVatCents: withheld
     }),
     input
   );
+}
+
+/** The KRA certificate number for an invoice's withholding VAT, once the customer sends it. */
+export function setWithholdingCertificate(saleId: string, certificate: string): Sale {
+  requirePermission("sales", "edit");
+  const { tenantId } = getCurrentTenant();
+  const row = requireInvoiceRow(saleId, tenantId);
+  const payments = JSON.parse(row.payments) as SalePayment[];
+  if (!payments.some(isWithholdingPayment)) throw new Error("This invoice has no withholding VAT");
+  saleRepository.appendPaymentToSaleRow({
+    id: saleId,
+    payments: payments.map((p) => (isWithholdingPayment(p) ? { ...p, reference: certificate.trim() || null } : p)),
+    amountPaidCents: row.amount_paid_cents,
+    balanceDueCents: row.balance_due_cents,
+    paymentStatus: row.payment_status as Parameters<typeof saleRepository.appendPaymentToSaleRow>[0]["paymentStatus"]
+  });
+  return getSaleDetail(saleId);
+}
+
+/** What Record Payment pre-fills as withholding VAT for this invoice (0 = none). */
+export function invoiceSuggestedWithholding(saleId: string): number {
+  const { tenantId } = getCurrentTenant();
+  return suggestedWithholdingCents(requireInvoiceRow(saleId, tenantId), tenantId);
 }
 
 // Direct invoice cancellation (restock + refund) now lives in invoice-cancellation-service.ts's

@@ -30,6 +30,8 @@ export type CustomerInputFields = {
   salesRegion: string | null;
   /** Default payment terms (custom profile "customerPaymentTerms"): 0 = cash before delivery, else days; null = per order. */
   paymentTermsDays?: number | null;
+  /** A KRA withholding VAT agent: keeps 2% of each invoice's pre-VAT value (shared/lib/withholding-vat.ts). */
+  withholdsVat?: boolean;
   /** First names of the salespeople handling them (custom profile feature "ownRecordsOnly"); set by listCustomers. */
   salesPeople?: string[];
   email: string | null;

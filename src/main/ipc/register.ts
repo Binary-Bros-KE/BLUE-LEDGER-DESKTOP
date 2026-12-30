@@ -81,6 +81,8 @@ import {
   getInvoiceSummary,
   listInvoices,
   markInvoicePaid,
+  setWithholdingCertificate,
+  invoiceSuggestedWithholding,
   recordInvoicePayment,
   updateInvoice
 } from "@main/services/invoice-service";
@@ -1040,6 +1042,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(ipcChannels.invoiceMarkPaid, (_event, id: string, input: unknown) =>
     markInvoicePaid(id, input)
   );
+  ipcMain.handle(ipcChannels.invoiceWithholdingCertificate, (_event, id: string, certificate: string) =>
+    setWithholdingCertificate(id, String(certificate ?? "").slice(0, 100))
+  );
+  ipcMain.handle(ipcChannels.invoiceSuggestedWithholding, (_event, id: string) => invoiceSuggestedWithholding(id));
   ipcMain.handle(ipcChannels.invoiceCancellationList, () => listInvoiceCancellations());
   ipcMain.handle(ipcChannels.invoiceCancellationGet, (_event, id: string) => getInvoiceCancellation(id));
   ipcMain.handle(ipcChannels.invoiceCancellationRequest, (_event, input: unknown) => requestInvoiceCancel(input));

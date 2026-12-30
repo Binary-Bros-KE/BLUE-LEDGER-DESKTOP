@@ -1,6 +1,7 @@
 import { useMayExport } from "@renderer/shared/hooks/use-may-export";
 import { ExcelExportButton } from "@renderer/shared/components/ExcelExportModal";
 import { presentDocumentPrices } from "@shared/lib/document-prices";
+import { WITHHOLDING_VAT_METHOD_ID } from "@shared/lib/withholding-vat";
 import { orderNeedsAttention } from "@shared/lib/order-request-attention";
 import { PaymentDateFilter } from "@renderer/shared/components/PaymentDateFilter";
 import { initialPaymentDateSelection, localDateKey, paymentDateRange, matchesPaymentDate } from "@shared/lib/payment-date-filter";
@@ -419,6 +420,12 @@ export function InvoicesRoute(): React.JSX.Element {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
+  // Withholding VAT the customer keeps (shared/lib/withholding-vat.ts): pre-filled 2%, editable.
+  // suggestedWithholding > 0 only for a withholding customer's invoice with none taken yet.
+  const [suggestedWithholding, setSuggestedWithholding] = useState(0);
+  const [withheldVat, setWithheldVat] = useState("");
+  const [withholdingCertificate, setWithholdingCertificate] = useState("");
+  const [certificateDraft, setCertificateDraft] = useState("");
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
@@ -779,6 +786,23 @@ export function InvoicesRoute(): React.JSX.Element {
   function openRecordPayment(): void {
     setPaymentMethodId("");
     setPaymentAmount(viewingSale ? fromCents(viewingSale.balanceDueCents) : "");
+    setSuggestedWithholding(0);
+    setWithheldVat("");
+    setWithholdingCertificate("");
+    // A withholding customer pays the balance less the 2% they keep.
+    if (viewingSale) {
+      const sale = viewingSale;
+      void window.blueLedger.invoice
+        .suggestedWithholding(sale.id)
+        .then((cents) => {
+          setSuggestedWithholding(cents);
+          if (cents > 0) {
+            setWithheldVat(fromCents(cents));
+            setPaymentAmount(fromCents(sale.balanceDueCents - cents));
+          }
+        })
+        .catch(() => {});
+    }
     setPaymentReference("");
     resetMpesaVerification();
     setPaymentNotes("");
@@ -788,12 +812,13 @@ export function InvoicesRoute(): React.JSX.Element {
 
   /** A payment can't be taken back once recorded (only by cancelling the whole invoice), so both
    * Record Payment (pre-filled with the full balance) and Mark as Paid ask once more. */
-  function confirmPayment(sale: Sale, amountCents: number, methodId: string): Promise<boolean> {
+  function confirmPayment(sale: Sale, amountCents: number, methodId: string, withheldCents = 0): Promise<boolean> {
     const methodName = activePaymentMethods.find((method) => method.id === methodId)?.name ?? "the selected method";
-    const balanceAfterCents = Math.max(0, sale.balanceDueCents - amountCents);
+    const balanceAfterCents = Math.max(0, sale.balanceDueCents - amountCents - withheldCents);
+    const withheldText = withheldCents > 0 ? ` Plus ${currency} ${formatCents(withheldCents)} withholding VAT kept by the customer.` : "";
     return confirm({
       title: "Record this payment?",
-      message: `${currency} ${formatCents(amountCents)} received from ${sale.customerName ?? "the customer"} by ${methodName} on ${sale.invoiceNumber}. Balance after: ${currency} ${formatCents(balanceAfterCents)}${balanceAfterCents === 0 ? " (fully paid)" : ""}.`,
+      message: `${currency} ${formatCents(amountCents)} received from ${sale.customerName ?? "the customer"} by ${methodName} on ${sale.invoiceNumber}.${withheldText} Balance after: ${currency} ${formatCents(balanceAfterCents)}${balanceAfterCents === 0 ? " (fully paid)" : ""}.`,
       tone: "primary",
       confirmLabel: "Yes, Record It",
       cancelLabel: "Go Back"
@@ -803,7 +828,8 @@ export function InvoicesRoute(): React.JSX.Element {
   async function submitRecordPayment(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!viewingSale) return;
-    if (!(await confirmPayment(viewingSale, toCents(paymentAmount), paymentMethodId))) return;
+    const withheldCents = suggestedWithholding > 0 && withheldVat.trim() ? toCents(withheldVat) : 0;
+    if (!(await confirmPayment(viewingSale, toCents(paymentAmount), paymentMethodId, withheldCents))) return;
     setPaymentSaving(true);
     setPaymentError(null);
     try {
@@ -812,7 +838,10 @@ export function InvoicesRoute(): React.JSX.Element {
         amountCents: toCents(paymentAmount),
         reference: paymentReference,
         notes: paymentNotes,
-        mpesaVerifications
+        mpesaVerifications,
+        // Always sent, so 0 means the customer kept nothing this time.
+        withheldVatCents: withheldCents,
+        withholdingCertificate: withholdingCertificate.trim() || null
       });
       attachMpesaClaim(viewingSale.id);
       setRecordPaymentOpen(false);
@@ -839,7 +868,9 @@ export function InvoicesRoute(): React.JSX.Element {
   async function submitMarkPaid(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!viewingSale) return;
-    if (!(await confirmPayment(viewingSale, viewingSale.balanceDueCents, markPaidMethodId))) return;
+    // A withholding customer pays the balance less the 2% they keep (recorded with it in main).
+    const withheldCents = await window.blueLedger.invoice.suggestedWithholding(viewingSale.id).catch(() => 0);
+    if (!(await confirmPayment(viewingSale, viewingSale.balanceDueCents - withheldCents, markPaidMethodId, withheldCents))) return;
     setMarkPaidSaving(true);
     setMarkPaidError(null);
     try {
@@ -860,6 +891,18 @@ export function InvoicesRoute(): React.JSX.Element {
       showErrorToast(message);
     } finally {
       setMarkPaidSaving(false);
+    }
+  }
+
+  async function saveWithholdingCertificate(): Promise<void> {
+    if (!viewingSale || !certificateDraft.trim()) return;
+    try {
+      await window.blueLedger.invoice.setWithholdingCertificate(viewingSale.id, certificateDraft.trim());
+      setCertificateDraft("");
+      await refreshViewing(viewingSale.id);
+      showSuccessToast("Certificate saved");
+    } catch (err) {
+      showErrorToast(getErrorMessage(err, "Failed to save the certificate"));
     }
   }
 
@@ -2547,7 +2590,12 @@ export function InvoicesRoute(): React.JSX.Element {
                         <p className="text-[11px] font-semibold text-muted">
                           {formatDateTime(payment.receivedAt)} · {payment.receivedByName}
                         </p>
-                        {payment.reference && (
+                        {payment.paymentMethodId === WITHHOLDING_VAT_METHOD_ID && (
+                          <p className="text-[11px] font-bold text-warning">
+                            Kept by the customer for KRA, not cash received{payment.reference ? "" : " · certificate not added yet"}
+                          </p>
+                        )}
+                        {payment.reference && payment.paymentMethodId !== WITHHOLDING_VAT_METHOD_ID && (
                           <MpesaSaleCodeActions
                             saleId={viewingSale.id}
                             code={payment.reference}
@@ -2565,6 +2613,20 @@ export function InvoicesRoute(): React.JSX.Element {
                 </div>
               )}
             </div>
+
+            {canEdit && viewingSale.payments.some((p) => p.paymentMethodId === WITHHOLDING_VAT_METHOD_ID && !p.reference) && (
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={certificateDraft}
+                  onChange={(event) => setCertificateDraft(event.target.value)}
+                  placeholder="KRA withholding certificate no."
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-accent"
+                />
+                <Button type="button" onClick={() => void saveWithholdingCertificate()} disabled={!certificateDraft.trim()} className="h-9 text-xs disabled:opacity-50">
+                  Save
+                </Button>
+              </div>
+            )}
 
             {canEdit && recordsPayments && viewingSale.paymentStatus !== "cancelled" && viewingSale.paymentStatus !== "paid" && (
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -2893,6 +2955,26 @@ export function InvoicesRoute(): React.JSX.Element {
             required
             className="mt-4"
           />
+          {suggestedWithholding > 0 && viewingSale && (
+            <div className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3">
+              <p className="text-xs font-extrabold text-ink">Withholding VAT kept by the customer (2%)</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Field
+                  label="Withheld"
+                  type="number"
+                  value={withheldVat}
+                  onChange={(value) => {
+                    // The cash due moves with it, so the two always add up to the balance.
+                    setWithheldVat(value);
+                    setPaymentAmount(fromCents(Math.max(0, viewingSale.balanceDueCents - (value.trim() ? toCents(value) : 0))));
+                  }}
+                  placeholder="0.00"
+                />
+                <Field label="Certificate No." value={withholdingCertificate} onChange={setWithholdingCertificate} placeholder="Later is fine" />
+              </div>
+              <p className="mt-1.5 text-[11px] font-semibold text-muted">Settles that much of the invoice; it isn&apos;t cash received. Set it to 0 if they didn&apos;t withhold.</p>
+            </div>
+          )}
           {selectedRecordMethod?.requiresReference && (
             <Field
               label="Reference"

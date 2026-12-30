@@ -1,4 +1,5 @@
 import { getDatabase } from "@main/database/connection";
+import { WITHHOLDING_VAT_METHOD_ID } from "@shared/lib/withholding-vat";
 import type { ShiftItem, ShiftMethodLine } from "@shared/types/shift";
 
 /** This PC's own shift records (migration 134, services/shift-service.ts). */
@@ -206,6 +207,8 @@ export function summariseShiftWindow(
     if (voided.has(invoice.id)) continue;
     let counted = false;
     for (const p of payments(invoice.payments)) {
+      // Withholding VAT is never money in the till (shared/lib/withholding-vat.ts).
+      if (p.paymentMethodId === WITHHOLDING_VAT_METHOD_ID) continue;
       if (!p.receivedAt || p.receivedAt < from || p.receivedAt > to || p.receivedBy !== employeeId) continue;
       credit(p.paymentMethodId, p.paymentMethodName, p.amountCents ?? 0);
       if (!counted) salesCount += 1;

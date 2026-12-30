@@ -1136,6 +1136,8 @@ export type IpcInvokeMap = {
     args: [string, Record<string, unknown>];
     result: Sale;
   };
+  "invoice:withholding-certificate": { args: [string, string]; result: Sale };
+  "invoice:suggested-withholding": { args: [string]; result: number };
   "invoice-cancellation:list": {
     args: [];
     result: InvoiceCancellation[];
@@ -2264,6 +2266,10 @@ export type BlueLedgerApi = {
       id: string,
       input: Record<string, unknown>
     ) => Promise<IpcInvokeMap["invoice:mark-paid"]["result"]>;
+    /** The KRA certificate number for the invoice's withholding VAT. */
+    setWithholdingCertificate: (id: string, certificate: string) => Promise<Sale>;
+    /** Withholding VAT Record Payment pre-fills (0 unless the customer withholds and none taken yet). */
+    suggestedWithholding: (id: string) => Promise<number>;
   };
   invoiceCancellation: {
     list: () => Promise<IpcInvokeMap["invoice-cancellation:list"]["result"]>;

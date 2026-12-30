@@ -516,6 +516,7 @@ const PAYLOAD_BUILDERS: Record<SyncEntity, (id: string) => Record<string, unknow
       companyName: c.companyName,
       salesRegion: c.salesRegion,
       paymentTermsDays: c.paymentTermsDays ?? null,
+      withholdsVat: c.withholdsVat ?? false,
       kraPin: c.kraPin,
       physicalAddress: c.physicalAddress,
       creditLimitCents: c.creditLimitCents,
@@ -2026,6 +2027,8 @@ const APPLY_CONFIG: Partial<Record<SyncEntity, EntityApplyConfig>> = {
       { local: "sales_region", cloud: "salesRegion" },
       // Migration 131.
       { local: "payment_terms_days", cloud: "paymentTermsDays" },
+      // Migration 135.
+      { local: "withholds_vat", cloud: "withholdsVat", type: "bool" },
       { local: "kra_pin", cloud: "kraPin" },
       { local: "physical_address", cloud: "physicalAddress" },
       { local: "credit_limit_cents", cloud: "creditLimitCents" },

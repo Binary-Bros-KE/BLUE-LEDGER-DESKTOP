@@ -28,6 +28,8 @@ export const customerInputSchema = z.object({
     .refine((days) => CUSTOMER_PAYMENT_TERMS.includes(days), "Choose cash or 7, 14, 30, 60 or 90 days")
     .nullable()
     .optional(),
+  /** A withholding VAT agent (shared/lib/withholding-vat.ts). Absent = unchanged. */
+  withholdsVat: z.boolean().optional(),
   email: optionalText(150),
   kraPin: optionalText(50),
   physicalAddress: optionalText(500),

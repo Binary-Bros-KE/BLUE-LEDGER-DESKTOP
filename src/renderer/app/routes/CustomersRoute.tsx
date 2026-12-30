@@ -5,7 +5,7 @@ import { Eye, Loader2, Pencil, Plus, Power, PowerOff, Search, Users } from "luci
 import { Button } from "@renderer/shared/components/Button";
 import { DashedPill } from "@renderer/shared/components/DashedPill";
 import { ExportMenu } from "@renderer/shared/components/ExportMenu";
-import { Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
+import { CheckboxField, Field, SelectField, TextAreaField } from "@renderer/shared/components/form-fields";
 import { Modal } from "@renderer/shared/components/Modal";
 import { usePermissions } from "@renderer/shared/hooks/use-permissions";
 import { cn } from "@renderer/shared/lib/cn";
@@ -29,6 +29,8 @@ type FormState = {
   physicalAddress: string;
   creditLimit: string;
   paymentTermsDays: string;
+  /** A withholding VAT agent (shared/lib/withholding-vat.ts). */
+  withholdsVat: boolean;
   notes: string;
 };
 
@@ -43,6 +45,7 @@ const emptyForm: FormState = {
   physicalAddress: "",
   creditLimit: "",
   paymentTermsDays: "",
+  withholdsVat: false,
   notes: ""
 };
 
@@ -58,6 +61,7 @@ function toFormState(customer: Customer): FormState {
     physicalAddress: customer.physicalAddress ?? "",
     creditLimit: fromCents(customer.creditLimitCents),
     paymentTermsDays: customer.paymentTermsDays == null ? "" : String(customer.paymentTermsDays),
+    withholdsVat: customer.withholdsVat ?? false,
     notes: customer.notes ?? ""
   };
 }
@@ -183,6 +187,7 @@ export function CustomersRoute(): React.JSX.Element {
       physicalAddress: form.physicalAddress,
       creditLimitCents: form.creditLimit.trim() === "" ? null : toCents(form.creditLimit),
       ...(termsOn && maySetTerms ? { paymentTermsDays: form.paymentTermsDays === "" ? null : Number(form.paymentTermsDays) } : {}),
+      withholdsVat: form.withholdsVat,
       notes: form.notes
     };
 
@@ -562,6 +567,15 @@ export function CustomersRoute(): React.JSX.Element {
               placeholder="Any other remarks about this customer"
               className="mt-4"
             />
+
+            <div className="mt-4">
+              <CheckboxField
+                label="Withholds VAT (2%)"
+                description="A KRA withholding agent (government, large companies): their payments keep 2% of the pre-VAT value for KRA."
+                checked={form.withholdsVat}
+                onChange={(checked) => updateField("withholdsVat", checked)}
+              />
+            </div>
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-3 border-t border-line pt-5">

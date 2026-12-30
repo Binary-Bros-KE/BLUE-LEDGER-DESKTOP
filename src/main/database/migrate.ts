@@ -4072,6 +4072,15 @@ END;
     );
     CREATE INDEX IF NOT EXISTS idx_employee_shifts_reported ON employee_shifts(tenant_id, reported);
   `
+  },
+  {
+    // Withholding VAT (SERVER Customer.withholdsVat; shared/lib/withholding-vat.ts): a KRA withholding
+    // agent keeps 2% of each invoice's pre-VAT value. Off for every customer until set.
+    version: 135,
+    name: "customer_withholds_vat",
+    sql: `
+    ALTER TABLE customers ADD COLUMN withholds_vat INTEGER NOT NULL DEFAULT 0;
+  `
   }
 ] as const;
 

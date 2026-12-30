@@ -17,6 +17,8 @@ export type CustomerRow = {
   company_name: string | null;
   sales_region: string | null;
   payment_terms_days: number | null;
+  /** Migration 135: a withholding VAT agent (0/1). */
+  withholds_vat?: number | null;
   kra_pin: string | null;
   physical_address: string | null;
   credit_limit_cents: number | null;
@@ -139,6 +141,7 @@ export function updateCustomerRow(id: string, input: CustomerInput): CustomerRow
         notes = ?,
         sales_region = CASE WHEN ? = 1 THEN ? ELSE sales_region END,
         payment_terms_days = CASE WHEN ? = 1 THEN ? ELSE payment_terms_days END,
+        withholds_vat = CASE WHEN ? = 1 THEN ? ELSE withholds_vat END,
         sync_status = 'pending',
         updated_at = ?
       WHERE id = ?
@@ -160,6 +163,9 @@ export function updateCustomerRow(id: string, input: CustomerInput): CustomerRow
       // Same rule: absent = unchanged (customer-service drops it for people who may not set it).
       input.paymentTermsDays === undefined ? 0 : 1,
       input.paymentTermsDays ?? null,
+      // Absent = unchanged, like the two above.
+      input.withholdsVat === undefined ? 0 : 1,
+      input.withholdsVat ? 1 : 0,
       now,
       id
     );
@@ -240,6 +246,7 @@ export function mapCustomerRow(row: CustomerRow): Customer {
     companyName: row.company_name,
     salesRegion: row.sales_region,
     paymentTermsDays: row.payment_terms_days ?? null,
+    withholdsVat: row.withholds_vat === 1,
     kraPin: row.kra_pin,
     physicalAddress: row.physical_address,
     creditLimitCents: row.credit_limit_cents,
